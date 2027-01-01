@@ -17,9 +17,12 @@ Usage:
 """
 
 import argparse
+import contextlib
 import json
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Dict
 
@@ -49,13 +52,14 @@ class TutorialSmokeRunner:
             return True
 
         examples_dir = self.repo_root / "examples"
-        example_files = [
-            "00_minimal_column.py",
-            "02_spectrolaminar_oddball_scaffold.py",
-            "03_single_neuron_multimodal_probe.py",
-            "04_two_neuron_ei_multimodal.py",
-            "05_network_100_ei_multimodal.py",
-        ]
+        if not examples_dir.exists():
+            self.report["examples"]["errors"].append("examples/: directory not found")
+            return False
+
+        example_files = sorted(p.name for p in examples_dir.glob("*.py"))
+        if not example_files:
+            self.report["examples"]["errors"].append("examples/: no .py files found")
+            return False
 
         all_ok = True
         for example in example_files:
@@ -207,7 +211,7 @@ class TutorialSmokeRunner:
                     )
                     all_ok = False
 
-            for match in re.finditer(r"\artifacts/legacy/notebooks/(\d+_\S+\.ipynb)", content):
+            for match in re.finditer(r"artifacts/legacy/notebooks/(\d+_\S+\.ipynb)", content):
                 ref = match.group(1)
                 path = self.repo_root / "artifacts/legacy" / "notebooks" / ref
                 if not path.exists():
@@ -269,10 +273,25 @@ class TutorialSmokeRunner:
         print()
 
     def save_json_report(self, path: str) -> None:
-        """Save report as JSON."""
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w") as f:
-            json.dump(self.report, f, indent=2)
+        """Save report as JSON atomically with UTF-8 encoding."""
+        dest = Path(path)
+        if dest.is_symlink():
+            raise OSError(f"refusing to write symlink: {dest}")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(self.report, indent=2)
+        fd, tmp_name = tempfile.mkstemp(
+            prefix=f".{dest.name}.", suffix=".tmp", dir=dest.parent
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+                f.write(payload)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_name, dest)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp_name)
+            raise
         print(f"Report saved to {path}")
 
 

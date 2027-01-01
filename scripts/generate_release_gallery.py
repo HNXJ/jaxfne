@@ -30,6 +30,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+import jax
 import jax.numpy as jnp
 import jaxfne as jtfne
 from jaxfne.emitters import EdgeList, IzhikevichParams
@@ -37,9 +38,10 @@ from scripts._eol import write_text_keep_eol  # noqa: E402
 
 matplotlib.rcdefaults()  # a machine's matplotlibrc must not change the committed images
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+if "site-packages" in (getattr(sys.modules["jaxfne"], "__file__", None) or ""):
+    raise RuntimeError(
+        "P-025: expected the repo jaxfne on sys.path, not site-packages"
+    )
 
 
 def generate_gallery(output_dir: Path) -> dict:
@@ -156,14 +158,15 @@ def generate_gallery(output_dir: Path) -> dict:
     sim4 = jtfne.simulation(duration_ms=200.0, dt_ms=0.5, seed=7, runtime=rc4, record_sources=True)
     _ = jtfne.simulate(model2, sim4)
     diag4 = getattr(model2, "_last_hdp_diag", None)
-    H_trace = np.asarray(diag4["H_trace"]) if diag4 and diag4.get("H_trace") is not None else None
+    if not diag4 or diag4.get("H_trace") is None:
+        raise RuntimeError("Panel 04 requires model2._last_hdp_diag['H_trace']")
+    H_trace = np.asarray(diag4["H_trace"])
+    if H_trace.ndim < 2 or H_trace.shape[1] < 1:
+        raise RuntimeError("Panel 04 requires H_trace with shape (T, >=1)")
 
     fig, ax = plt.subplots(figsize=(8, 4))
-    if H_trace is not None and H_trace.ndim >= 2:
-        for i in range(min(5, H_trace.shape[1])):
-            ax.plot(time_ms, H_trace[:, i], lw=1.5, label=f"Neuron {i}")
-    else:
-        ax.plot(time_ms, np.ones_like(time_ms), lw=1.5, label="H (quiescent)")
+    for i in range(min(5, H_trace.shape[1])):
+        ax.plot(time_ms, H_trace[:, i], lw=1.5, label=f"Neuron {i}")
     ax.set_xlabel("Time (ms)")
     ax.set_ylabel("RBS State H")
     ax.set_title("04: Relative Biophysical State (RBD Dynamics)")
@@ -221,8 +224,6 @@ def generate_gallery(output_dir: Path) -> dict:
     # -------------------------------------------------------------
     # 06: Finite-Delay Timing
     # -------------------------------------------------------------
-    # 06: Finite-Delay Timing
-    # -------------------------------------------------------------
     # Build 2-neuron coupled circuit with 10 ms delay (20 steps at dt=0.5 ms)
     p6 = IzhikevichParams(
         a=jnp.array([0.02, 0.02], dtype=jnp.float32),
@@ -245,7 +246,6 @@ def generate_gallery(output_dir: Path) -> dict:
         tau_ms=jnp.array([5.0], dtype=jnp.float32),
         delay_steps=jnp.array([20], dtype=jnp.int32),
     )
-    import jax
     v6, spk6, _, state6 = jtfne.emitters.simulate_edge_recurrent_izhikevich(
         p6, el6, n_steps=120, dt_ms=0.5, key=jax.random.PRNGKey(1), record_edge_current=True
     )
@@ -302,13 +302,14 @@ def generate_gallery(output_dir: Path) -> dict:
     # 07: Multi-Area / Laminar Network
     # -------------------------------------------------------------
     edges1 = model1.edge_table()
+    if len(edges1) == 0:
+        raise RuntimeError("Panel 07 requires non-empty edges from model1.edge_table()")
     fig, ax = plt.subplots(figsize=(6, 5))
-    if len(edges1) > 0:
-        pre_idx = [e["pre"] for e in edges1]
-        post_idx = [e["post"] for e in edges1]
-        weights = [e["weight"] for e in edges1]
-        sc = ax.scatter(pre_idx, post_idx, c=weights, cmap="coolwarm", s=8, alpha=0.8)
-        fig.colorbar(sc, ax=ax, label="Synaptic Weight")
+    pre_idx = [e["pre"] for e in edges1]
+    post_idx = [e["post"] for e in edges1]
+    weights = [e["weight"] for e in edges1]
+    sc = ax.scatter(pre_idx, post_idx, c=weights, cmap="coolwarm", s=8, alpha=0.8)
+    fig.colorbar(sc, ax=ax, label="Synaptic Weight")
     ax.set_xlabel("Presynaptic Neuron")
     ax.set_ylabel("Postsynaptic Neuron")
     ax.set_title("07: Multi-Area Laminar Connectivity Matrix")
@@ -343,13 +344,22 @@ def generate_gallery(output_dir: Path) -> dict:
 
     t8 = np.asarray(sig8.time_ms)
     v8 = np.asarray(sig8.V_m)[:, 0]  # Fast neural state X
-    H8 = np.asarray(diag8["H_trace"])[:, 0] if diag8 and diag8.get("H_trace") is not None else np.ones_like(t8)
+    if not diag8 or diag8.get("H_trace") is None:
+        raise RuntimeError("Panel 08 requires m8._last_hdp_diag['H_trace']")
+    H_trace8 = np.asarray(diag8["H_trace"])
+    if H_trace8.ndim < 2 or H_trace8.shape[1] < 1:
+        raise RuntimeError("Panel 08 requires H_trace with shape (T, >=1)")
+    H8 = H_trace8[:, 0]
     # Mean weight across outgoing edges of neuron 0
     el8 = m8.params["edge_list"]
     pre8 = np.asarray(el8.pre)
     edge_idx_0 = np.where(pre8 == 0)[0]
-    w_trace8 = np.asarray(diag8["w_trace"]) if diag8 and diag8.get("w_trace") is not None else None
-    w8_mean = np.mean(w_trace8[:, edge_idx_0], axis=1) if w_trace8 is not None and len(edge_idx_0) > 0 else np.ones_like(t8)
+    if diag8.get("w_trace") is None:
+        raise RuntimeError("Panel 08 requires m8._last_hdp_diag['w_trace']")
+    if len(edge_idx_0) == 0:
+        raise RuntimeError("Panel 08 requires at least one outgoing edge from neuron 0")
+    w_trace8 = np.asarray(diag8["w_trace"])
+    w8_mean = np.mean(w_trace8[:, edge_idx_0], axis=1)
 
     fig, (ax_fast, ax_slow_h, ax_slow_w) = plt.subplots(3, 1, figsize=(8, 6), sharex=True)
     ax_fast.plot(t8, v8, color="#1f77b4", lw=1.2, label="Fast Neural State V_m (millisecond scale)")

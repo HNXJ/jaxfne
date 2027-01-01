@@ -18,11 +18,14 @@ the least-tried kind.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import math
+import os
 import statistics
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -200,8 +203,20 @@ def main(argv=None) -> int:
         print(f"refused: {e}", file=sys.stderr)
         return 2
     if a.write:
+        if a.out.is_symlink():
+            raise OSError(f"refusing to write symlink: {a.out}")
         a.out.parent.mkdir(parents=True, exist_ok=True)
-        a.out.write_text(text, encoding="utf-8", newline="\n")
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{a.out.name}.", suffix=".tmp", dir=a.out.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp_name, a.out)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp_name)
+            raise
         print(f"wrote {a.out}")
         return 0
     if not a.out.is_file() or a.out.read_text(encoding="utf-8") != text:

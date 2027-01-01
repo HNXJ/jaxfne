@@ -33,9 +33,10 @@ import jax.numpy as jnp
 import numpy as np
 import jaxfne as jtfne
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+if "site-packages" in (getattr(sys.modules["jaxfne"], "__file__", None) or ""):
+    raise RuntimeError(
+        "P-025: expected the repo jaxfne on sys.path, not site-packages"
+    )
 
 # Configuration from environment
 SMOKE_MODE = os.environ.get("TFNE_SMOKE", "1") == "1"
@@ -272,15 +273,19 @@ def main():
         regularized_baseline_mean_rate_hz = float(np.mean(regularized_baseline_rates_all))
         regularized_baseline_min_rate_hz = float(np.min(regularized_baseline_rates_all))
 
-        # For AGSDR tuning, use regularized rates (with floor for stable objective)
-        # But gates will evaluate against observed rates
-        baseline_rates_all = regularized_baseline_rates_all  # Used for objective
+        # For AGSDR tuning, use regularized rates (with floor for stable objective).
+        # Legacy reporting fields, figures, and gates use OBSERVED unfloored rates.
+        baseline_mean_rate_hz = observed_baseline_mean_rate_hz
+        baseline_min_rate_hz = observed_baseline_min_rate_hz
 
-        baseline_mean_rate_hz = regularized_baseline_mean_rate_hz
-        baseline_min_rate_hz = regularized_baseline_min_rate_hz
-
-        print(f"  ✓ Baseline mean rate: {baseline_mean_rate_hz:.2f} Hz")
-        print(f"  ✓ Baseline min rate: {baseline_min_rate_hz:.2f} Hz")
+        print(f"  ✓ Observed baseline mean rate: {observed_baseline_mean_rate_hz:.2f} Hz")
+        print(f"  ✓ Observed baseline min rate: {observed_baseline_min_rate_hz:.2f} Hz")
+        if min_rate_floor_hz is not None:
+            print(
+                f"  · Regularized baseline (floor={min_rate_floor_hz:.2f} Hz, objective only): "
+                f"mean={regularized_baseline_mean_rate_hz:.2f} Hz, "
+                f"min={regularized_baseline_min_rate_hz:.2f} Hz"
+            )
 
         # Step 5: AGSDR tuning
         print("Step 5: AGSDR connectivity-gain tuning...")
@@ -299,7 +304,7 @@ def main():
         for gain_idx, gain in enumerate(candidate_gains):
             result = agsdr_objective(
                 gain,
-                baseline_rates_all,
+                regularized_baseline_rates_all,
                 GLOBAL["agsdr_target_mean_rate_hz"],
                 GLOBAL["agsdr_min_neuron_rate_hz"],
             )
@@ -311,8 +316,8 @@ def main():
 
         print(f"  ✓ Evaluated {len(candidate_gains)} candidates")
         print(f"  ✓ Best gain: {best_result['candidate_gain']:.3f}")
-        print(f"  ✓ Best mean rate: {best_result['mean_rate_hz']:.2f} Hz")
-        print(f"  ✓ Best min rate: {best_result['min_rate_hz']:.2f} Hz")
+        print(f"  ✓ Best mean rate (regularized objective): {best_result['mean_rate_hz']:.2f} Hz")
+        print(f"  ✓ Best min rate (regularized objective): {best_result['min_rate_hz']:.2f} Hz")
         print(f"  ✓ Best score: {best_result['score']:.4f}")
 
         # Step 6: Create metrics with AGSDR info
@@ -422,13 +427,17 @@ def main():
             "regularized_baseline_min_neuron_rate_hz": regularized_baseline_min_rate_hz,
             "regularized_mean_rate_hz": regularized_best_tuned_mean_rate_hz,
             "regularized_min_neuron_rate_hz": regularized_best_tuned_min_rate_hz,
+            "regularized_best_mean_rate_hz": best_result["mean_rate_hz"],
+            "regularized_best_min_neuron_rate_hz": best_result["min_rate_hz"],
+            "regularized_mean_rate_error_hz": best_result["mean_error_hz"],
             "baseline_rate_floor_hz": min_rate_floor_hz,
-            # Legacy fields (for backward compatibility)
+            # Legacy fields (observed unfloored spike-derived basis)
+            "legacy_rate_fields_basis": "observed_spike_rate",
             "baseline_mean_rate_hz": baseline_mean_rate_hz,
             "baseline_min_neuron_rate_hz": baseline_min_rate_hz,
-            "best_mean_rate_hz": best_result["mean_rate_hz"],
-            "best_min_neuron_rate_hz": best_result["min_rate_hz"],
-            "mean_rate_error_hz": best_result["mean_error_hz"],
+            "best_mean_rate_hz": observed_best_tuned_mean_rate_hz,
+            "best_min_neuron_rate_hz": observed_best_tuned_min_rate_hz,
+            "mean_rate_error_hz": abs(observed_best_tuned_mean_rate_hz - GLOBAL["agsdr_target_mean_rate_hz"]),
             # GATE EVALUATION (based on OBSERVED metrics only)
             "min_rate_gate_pass": min_rate_pass,
             "target_gate_pass": target_pass,
@@ -459,15 +468,15 @@ def main():
             gains = [r["candidate_gain"] for r in results]
             scores = [r["score"] for r in results]
             mean_rates = [r["mean_rate_hz"] for r in results]
-            tuned_rates_for_histogram = baseline_rates_all * best_result["candidate_gain"]
+            tuned_rates_for_histogram = observed_best_tuned_rates
 
             fig = jtfne.vis.agsdr_rate_tuning_panel_grid(
                 gains=gains, scores=scores, mean_rates=mean_rates,
                 best_score=best_result["score"], best_gain=best_result["candidate_gain"],
                 target_rate_hz=GLOBAL["agsdr_target_mean_rate_hz"],
                 rate_tolerance_hz=GLOBAL["agsdr_mean_rate_tolerance_hz"],
-                baseline_vals=[baseline_mean_rate_hz, baseline_min_rate_hz],
-                tuned_vals=[best_result["mean_rate_hz"], best_result["min_rate_hz"]],
+                baseline_vals=[observed_baseline_mean_rate_hz, observed_baseline_min_rate_hz],
+                tuned_vals=[observed_best_tuned_mean_rate_hz, observed_best_tuned_min_rate_hz],
                 min_neuron_rate_gate_hz=GLOBAL["agsdr_min_neuron_rate_hz"],
                 tuned_rates_histogram=tuned_rates_for_histogram,
             )
@@ -487,9 +496,10 @@ def main():
         print("Step 10: Validating JSON outputs...")
         json_files = list(OUTPUT_DIR.glob("*.json"))
         for jf in json_files:
-            with open(jf) as f:
+            with open(jf, encoding="utf-8") as f:
                 data = json.load(f)
-            assert data is not None
+            if data is None:
+                raise ValueError(f"JSON file parsed to null: {jf}")
         print(f"  ✓ {len(json_files)} JSON files validated")
 
         # Summary
@@ -501,10 +511,11 @@ def main():
         print()
         print("AGSDR Tuning Results:")
         print(f"  Best gain: {best_result['candidate_gain']:.3f}")
-        print(f"  Baseline mean rate: {baseline_mean_rate_hz:.2f} Hz")
-        print(f"  Tuned mean rate: {best_result['mean_rate_hz']:.2f} Hz")
+        print(f"  Baseline mean rate (observed): {observed_baseline_mean_rate_hz:.2f} Hz")
+        print(f"  Tuned mean rate (observed): {observed_best_tuned_mean_rate_hz:.2f} Hz")
         print(f"  Target: {GLOBAL['agsdr_target_mean_rate_hz']} ± {GLOBAL['agsdr_mean_rate_tolerance_hz']} Hz")
-        print(f"  Min neuron rate (tuned): {best_result['min_rate_hz']:.2f} Hz")
+        print(f"  Min neuron rate (tuned, observed): {observed_best_tuned_min_rate_hz:.2f} Hz")
+        print(f"  Regularized objective mean/min: {best_result['mean_rate_hz']:.2f} / {best_result['min_rate_hz']:.2f} Hz")
         print(f"  Min neuron rate gate (≥ 1.0 Hz): {'PASS' if min_rate_pass else 'FAIL'}")
         print(f"  Target gate: {'PASS' if target_pass else 'FAIL'}")
         print(f"  Tuning status: {tuning_status}")
@@ -519,7 +530,7 @@ def main():
 
         return 0 if tuning_status in ["pass", "smoke_not_decisive"] else 1
 
-    except Exception as e:
+    except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as e:
         print(f"\n✗ ERROR: {e}", file=sys.stderr)
         import traceback
         traceback.print_exc()

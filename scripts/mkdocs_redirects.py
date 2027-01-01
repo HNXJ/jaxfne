@@ -8,22 +8,45 @@ is refused.
 
 from __future__ import annotations
 
+import contextlib
+import html
+import json
+import os
 import posixpath
+import tempfile
 from pathlib import Path
 
 from mkdocs.exceptions import PluginError
 
 PAGE = (
     "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
-    "<title>Moved</title><link rel=\"canonical\" href=\"{href}\">"
-    "<meta http-equiv=\"refresh\" content=\"0; url={href}\">"
-    "<script>location.replace(\"{href}\" + location.hash)</script></head>"
-    "<body><p>This page moved to <a href=\"{href}\">{href}</a>.</p></body></html>\n"
+    "<title>Moved</title><link rel=\"canonical\" href=\"{html_href}\">"
+    "<meta http-equiv=\"refresh\" content=\"0; url={html_href}\">"
+    "<script>location.replace({js_href} + location.hash)</script></head>"
+    "<body><p>This page moved to <a href=\"{html_href}\">{html_href}</a>.</p></body></html>\n"
 )
+
+
+def _atomic_write_text(path: Path, payload: str) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write symlink: {path}")
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
 
 
 def page_url(src: str, use_directory_urls: bool) -> str:
     """Site-relative URL of a markdown page, as mkdocs builds it."""
+    if not src.endswith(".md"):
+        raise ValueError(f"expected a .md page path, got {src!r}")
     stem = src[:-3]
     if not use_directory_urls:
         return stem + ".html"
@@ -49,4 +72,6 @@ def on_post_build(config, **kwargs):
         if new_url.endswith("/") and not href.endswith("/"):
             href += "/"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(PAGE.format(href=href), encoding="utf-8")
+        html_href = html.escape(href, quote=True)
+        js_href = json.dumps(href).replace("<", "\\u003c")
+        _atomic_write_text(out, PAGE.format(html_href=html_href, js_href=js_href))

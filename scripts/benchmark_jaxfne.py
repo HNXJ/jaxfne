@@ -12,7 +12,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import contextlib
 import json
+import os
+import tempfile
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -21,9 +24,10 @@ import jax
 
 import jaxfne as jtfne
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+if "site-packages" in (getattr(sys.modules["jaxfne"], "__file__", None) or ""):
+    raise RuntimeError(
+        "P-025: expected the repo jaxfne on sys.path, not site-packages"
+    )
 
 
 @dataclass(frozen=True)
@@ -188,8 +192,22 @@ def main():
     }
 
     output_file = output_dir / "benchmark_report.json"
-    with open(output_file, "w") as f:
-        json.dump(report, f, indent=2, allow_nan=False)
+    if output_file.is_symlink():
+        raise OSError(f"refusing to write symlink: {output_file}")
+    payload = json.dumps(report, indent=2, allow_nan=False)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{output_file.name}.", suffix=".tmp", dir=output_file.parent
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(payload)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, output_file)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
 
     print(f"\nBenchmark complete. Report: {output_file}")
 
