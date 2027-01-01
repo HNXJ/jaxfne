@@ -189,10 +189,13 @@ def validate_model(model: Model, *, strict: bool = False) -> list[str]:
 
     - ``params["edge_list"]`` (when present, sparse/edge_list backend): every
       ``pre``/``post`` index in bounds for the emitter's neuron count,
-      ``weight``/``tau_ms`` finite (no NaN/inf), and compact weight metadata
+      ``weight``/``tau_ms`` finite (no NaN/inf), compact weight metadata
       (``weight_magnitude`` / ``mechanism_weight_magnitude_table``) present
       and finite for ``sign_from_receptor`` and
-      ``magnitude_times_presynaptic_sign`` storage.
+      ``magnitude_times_presynaptic_sign`` storage, ``mechanism_tau_table``
+      present and finite for ``from_mechanism_table`` tau storage (skipping
+      derivable ``sign_from_receptor``), and ``uniform_delay_steps >= 0``
+      for ``uniform`` delay storage.
     - ``params["emitter"].v0`` finite (catches a blown-up/NaN initial state
       before a single simulate() call wastes compute on it).
 
@@ -246,8 +249,24 @@ def validate_model(model: Model, *, strict: bool = False) -> list[str]:
                 )
         elif edge_list.weight.size and not bool(jnp.all(jnp.isfinite(edge_list.weight))):
             warnings.append("edge_list.weight contains non-finite values")
-        if edge_list.tau_ms.size and not bool(jnp.all(jnp.isfinite(edge_list.tau_ms))):
+        if edge_list.tau_storage == "from_mechanism_table":
+            if edge_list.mechanism_tau_table is None:
+                if edge_list.n_edges:
+                    warnings.append(
+                        "edge_list.mechanism_tau_table is missing for "
+                        "tau_storage='from_mechanism_table'"
+                    )
+            elif not bool(jnp.all(jnp.isfinite(jnp.asarray(edge_list.mechanism_tau_table)))):
+                warnings.append("edge_list.mechanism_tau_table contains non-finite values")
+        elif edge_list.tau_storage == "sign_from_receptor":
+            pass
+        elif edge_list.tau_ms.size and not bool(jnp.all(jnp.isfinite(edge_list.tau_ms))):
             warnings.append("edge_list.tau_ms contains non-finite values")
+        if edge_list.delay_storage == "uniform" and int(edge_list.uniform_delay_steps) < 0:
+            warnings.append(
+                f"edge_list.uniform_delay_steps must be >= 0 for "
+                f"delay_storage='uniform' (got {int(edge_list.uniform_delay_steps)})"
+            )
 
     if strict and warnings:
         raise ValueError(f"validate_model: {warnings[0]}")
@@ -750,7 +769,15 @@ def canonical_compact_summary(
     edge_list = model.params.get("edge_list")
     n_edges_realized = int(edge_list.n_edges) if edge_list is not None and hasattr(edge_list, "n_edges") else 0
     W_size = n_edges_realized  # weights; tau catalog kept separate
-    tau_catalog_size = int(jnp.asarray(edge_list.tau_ms).size) if edge_list is not None else 0
+    if edge_list is None:
+        tau_catalog_size = 0
+    elif getattr(edge_list, "tau_storage", "per_edge") == "from_mechanism_table":
+        _tau_table = getattr(edge_list, "mechanism_tau_table", None)
+        tau_catalog_size = int(jnp.asarray(_tau_table).size) if _tau_table is not None else 0
+    elif getattr(edge_list, "tau_storage", "per_edge") == "sign_from_receptor":
+        tau_catalog_size = 2
+    else:
+        tau_catalog_size = int(jnp.asarray(edge_list.tau_ms).size)
 
     # positions: geometry (N,3) – existing API: params['positions']
     positions = model.params.get("positions")
@@ -975,12 +1002,24 @@ def canonical_compact_summary(
     _history_delay_buffer = 0
     _history_delay_unknown_reason: Any = None
     try:
-        import numpy as _np_hist
-        if edge_list is not None and getattr(edge_list, "delay_steps", None) is not None:
-            _dh = _np_hist.asarray(edge_list.delay_steps)
-            if _dh.size:
-                _history_delay_max = int(_np_hist.max(_dh))
-                _history_delay_buffer = int((_history_delay_max + 1) * n_neurons_realized) if _history_delay_max > 0 else 0
+        if edge_list is not None:
+            _ds = getattr(edge_list, "delay_steps", None)
+            _ds_mode = getattr(edge_list, "delay_storage", None)
+            if _ds_mode is not None and _ds_mode != "uniform_zero":
+                from .emitters import _edge_max_delay_steps
+
+                _history_delay_max = int(_edge_max_delay_steps(edge_list))
+            elif _ds is not None:
+                import numpy as _np_hist
+
+                _dh = _np_hist.asarray(_ds)
+                if _dh.size:
+                    _history_delay_max = int(_np_hist.max(_dh))
+            _history_delay_buffer = (
+                int((_history_delay_max + 1) * n_neurons_realized)
+                if _history_delay_max > 0
+                else 0
+            )
     except (AttributeError, TypeError, ValueError) as exc:
         # Unknown delay, never "no delay": 0 is the real no-delay value.
         _history_delay_max = None

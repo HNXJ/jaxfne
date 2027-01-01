@@ -2944,11 +2944,9 @@ def _apply_velocity_delays_izhi(model: Model, tensor: NeuronalTensor, rows: Sequ
     )
     if not velocity:
         return model
-    n_edges = int(np.asarray(edges.pre).reshape(-1).shape[0])
-    if edges.delay_storage == "per_edge":
-        steps = np.asarray(edges.delay_steps, dtype=np.int64)
-    else:
-        steps = np.full(n_edges, int(edges.uniform_delay_steps), dtype=np.int64)
+    from .emitters import resolve_edge_delay_steps
+
+    steps = np.asarray(resolve_edge_delay_steps(edges), dtype=np.int64).copy()
     for _, _, delays, _ in velocity:
         for edge_idx, ms in delays.items():
             steps[edge_idx] = delay_steps_from_ms(ms, dt_ms)

@@ -168,8 +168,18 @@ def _edge_info(model: Any) -> Optional[dict[str, Any]]:
                     presynaptic_sign=getattr(emitter, "sign", None),
                 )
             )
-        tau = _to_numpy(edge.tau_ms) if hasattr(edge, "tau_ms") else None
-        delay = _to_numpy(edge.delay_steps) if hasattr(edge, "delay_steps") else None
+        from jaxfne.emitters import resolve_edge_delay_steps, resolve_edge_tau_ms
+
+        tau = (
+            _to_numpy(resolve_edge_tau_ms(edge, edge.weight.dtype))
+            if hasattr(edge, "tau_ms")
+            else None
+        )
+        delay = (
+            _to_numpy(resolve_edge_delay_steps(edge))
+            if hasattr(edge, "delay_steps")
+            else None
+        )
         return {"pre": pre, "post": post, "weight": w, "tau_ms": tau, "delay_steps": delay, "n_edges": int(pre.shape[0]) if pre is not None else 0}
     except Exception:
         return None

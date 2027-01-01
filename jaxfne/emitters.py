@@ -1329,9 +1329,18 @@ def resolve_edge_delay_steps(edges: EdgeList) -> jax.Array:
     u = _uniform_delay_value(edges)
     if u is not None:
         return jnp.full((n,), u, dtype=jnp.int32)
+    if edges.delay_storage != "per_edge":
+        raise ValueError(
+            f"unsupported edge_list.delay_storage={edges.delay_storage!r}; "
+            "expected 'per_edge', 'uniform', or 'uniform_zero'"
+        )
     ds = edges.delay_steps
     if ds is None or int(ds.shape[0]) != n:
-        return jnp.zeros((n,), dtype=jnp.int32)
+        shape = None if ds is None else ds.shape
+        raise ValueError(
+            f"edge_list.delay_steps has shape {shape}, expected ({n},) "
+            "or a derivable delay_storage mode"
+        )
     return ds.astype(jnp.int32)
 
 

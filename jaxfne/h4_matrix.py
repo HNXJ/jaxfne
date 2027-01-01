@@ -14,7 +14,7 @@ from typing import Any, Literal, Mapping, Sequence
 import jax.numpy as jnp
 import numpy as np
 
-from jaxfne.emitters import EdgeList, IzhikevichParams
+from jaxfne.emitters import EdgeList, IzhikevichParams, resolve_edge_delay_steps
 from jaxfne.h3_decodability import (
     H3ProtocolConfig,
     area_above_shuffle,
@@ -167,7 +167,7 @@ def ring_delay_pattern(
 
 def loop_return_time_ms(edges: EdgeList, *, dt_ms: float) -> float:
     r"""``T_loop = sum_{e in loop} tau_e`` with ``tau_e = delay_steps[e] * dt_ms``."""
-    delays = np.asarray(edges.delay_steps, dtype=np.int64)
+    delays = np.asarray(resolve_edge_delay_steps(edges), dtype=np.int64)
     return float(delays.sum() * float(dt_ms))
 
 
