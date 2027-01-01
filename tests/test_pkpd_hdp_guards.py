@@ -20,6 +20,7 @@ from jaxfne.multiscale.pkpd import (
     CompartmentPKParams,
     hill_occupancy,
     step_compartment_pk,
+    validate_pk_params,
 )
 
 
@@ -340,3 +341,132 @@ def test_pkpd_rule_no_washout_hysteresis_at_upper_and_lower_w_bounds() -> None:
         assert math.isclose(float(jnp.abs(w[0])), w_base, rel_tol=1e-3, abs_tol=1e-6), (
             f"Washout hysteresis corrupted w_base={w_base}: recovered {float(jnp.abs(w[0]))}"
         )
+
+
+def test_hill_occupancy_rejects_bool_and_out_of_range_c_eps() -> None:
+    c32 = jnp.asarray(1.0, dtype=jnp.float32)
+    for bad_bool in (True, np.bool_(True), jnp.asarray(False)):
+        with pytest.raises(ValueError, match="bool"):
+            hill_occupancy(c32, 1.0, 1.0, 1.0, grad_mode="regularized", c_eps=bad_bool)
+        with pytest.raises(ValueError, match="bool"):
+            hill_occupancy(c32, 1.0, 1.0, 1.0, grad_mode="exact", c_eps=bad_bool)
+
+    # Underflows to 0.0 in float32 (0/0 = NaN) and overflows to inf in float32 (NaN).
+    for bad_eps in (1e-46, 1e40):
+        with pytest.raises(ValueError, match="c_eps"):
+            hill_occupancy(c32, 1.0, 1.0, 1.0, grad_mode="regularized", c_eps=bad_eps)
+
+    ok = hill_occupancy(c32, 1.0, 1.0, 1.0, grad_mode="regularized", c_eps=1e-4)
+    assert math.isfinite(float(ok))
+
+
+def test_hill_occupancy_exact_jvp_cusp_sign_and_inf_concentration() -> None:
+    c0 = jnp.asarray(0.0, dtype=jnp.float32)
+    ec = jnp.asarray(1.0, dtype=jnp.float32)
+    n_cusp = jnp.asarray(0.5, dtype=jnp.float32)
+
+    _, neg_dot = jax.jvp(
+        lambda c: hill_occupancy(c, ec, n_cusp, -2.0, grad_mode="exact"),
+        (c0,),
+        (jnp.asarray(1.0, dtype=jnp.float32),),
+    )
+    assert math.isinf(float(neg_dot)) and float(neg_dot) < 0.0
+
+    _, zero_dot = jax.jvp(
+        lambda c: hill_occupancy(c, ec, n_cusp, 0.0, grad_mode="exact"),
+        (c0,),
+        (jnp.asarray(1.0, dtype=jnp.float32),),
+    )
+    assert float(zero_dot) == 0.0
+
+    _, pos_dot = jax.jvp(
+        lambda c: hill_occupancy(c, ec, n_cusp, 2.0, grad_mode="exact"),
+        (c0,),
+        (jnp.asarray(1.0, dtype=jnp.float32),),
+    )
+    assert math.isinf(float(pos_dot)) and float(pos_dot) > 0.0
+
+    # c_e == +inf must not produce 0.0 * inf = NaN in df/dn.
+    c_inf = jnp.asarray(jnp.inf, dtype=jnp.float32)
+    y_inf, dn_inf = jax.jvp(
+        lambda n: hill_occupancy(c_inf, ec, n, 1.0, grad_mode="exact"),
+        (jnp.asarray(2.0, dtype=jnp.float32),),
+        (jnp.asarray(1.0, dtype=jnp.float32),),
+    )
+    assert float(y_inf) == 1.0
+    assert float(dn_inf) == 0.0
+
+    gc, gec, gn, gem = jax.grad(
+        lambda c, e, n, em: hill_occupancy(c, e, n, em, grad_mode="exact"),
+        argnums=(0, 1, 2, 3),
+    )(c_inf, ec, jnp.asarray(2.0, dtype=jnp.float32), jnp.asarray(1.0, dtype=jnp.float32))
+    assert all(math.isfinite(float(g)) for g in (gc, gec, gn, gem))
+    assert float(gc) == 0.0 and float(gec) == 0.0 and float(gn) == 0.0 and float(gem) == 1.0
+
+
+@pytest.mark.parametrize("integrator", ["rk4", "exp"])
+def test_step_compartment_pk_promotes_int_state_and_validates_shape(integrator: str) -> None:
+    pk = CompartmentPKParams(
+        rate_matrix_per_s=jnp.asarray([[-0.5]], dtype=jnp.float32),
+        input_scale=1.0,
+        k_e0_per_s=0.8,
+        volumes_L=jnp.asarray([0.5], dtype=jnp.float32),
+    )
+    st_int = jnp.array([0, 0], dtype=jnp.int32)
+    st_flt = jnp.array([0.0, 0.0], dtype=jnp.float32)
+    inf = jnp.asarray(1.5, dtype=jnp.float32)
+
+    ns_int, ce_int = step_compartment_pk(st_int, inf, 0.1, pk, integrator=integrator)
+    ns_flt, ce_flt = step_compartment_pk(st_flt, inf, 0.1, pk, integrator=integrator)
+    assert jnp.issubdtype(ns_int.dtype, jnp.floating)
+    assert jnp.issubdtype(ce_int.dtype, jnp.floating)
+    np.testing.assert_allclose(np.asarray(ns_int), np.asarray(ns_flt), rtol=1e-6, atol=1e-7)
+    np.testing.assert_allclose(float(ce_int), float(ce_flt), rtol=1e-6, atol=1e-7)
+
+    # Short, long, and wrong-rank states must raise ValueError instead of silently clamping.
+    for bad_state in (
+        jnp.zeros((1,), dtype=jnp.float32),
+        jnp.zeros((3,), dtype=jnp.float32),
+        jnp.zeros((1, 2), dtype=jnp.float32),
+    ):
+        with pytest.raises(ValueError, match="state"):
+            step_compartment_pk(bad_state, inf, 0.1, pk, integrator=integrator)
+
+
+def test_validate_pk_params_rejects_bool_complex_and_nonscalar() -> None:
+    good_A = jnp.asarray([[-0.5]], dtype=jnp.float32)
+    good_V = jnp.asarray([1.0], dtype=jnp.float32)
+
+    for bad_scalar in (
+        True,
+        np.bool_(False),
+        jnp.asarray(True),
+        1 + 2j,
+        np.complex64(1 + 0j),
+        jnp.asarray(1 + 0j),
+        [1.0, 2.0],
+        jnp.asarray([1.0]),
+    ):
+        with pytest.raises(ValueError, match="input_scale"):
+            validate_pk_params(CompartmentPKParams(good_A, bad_scalar, 0.5, good_V))
+        with pytest.raises(ValueError, match="k_e0_per_s"):
+            validate_pk_params(CompartmentPKParams(good_A, 1.0, bad_scalar, good_V))
+
+    for bad_A in (
+        [[True]],
+        [[True, 0.0], [0.0, -1.0]],
+        [[1 + 2j]],
+    ):
+        vols = jnp.ones((len(bad_A),), dtype=jnp.float32)
+        with pytest.raises(ValueError, match="rate_matrix_per_s"):
+            validate_pk_params(CompartmentPKParams(bad_A, 1.0, 0.5, vols))
+
+    for bad_V in ([True], [True, 1.0], [1 + 2j]):
+        A = jnp.eye(len(bad_V), dtype=jnp.float32) * -0.5
+        with pytest.raises(ValueError, match="volumes_L"):
+            validate_pk_params(CompartmentPKParams(A, 1.0, 0.5, bad_V))
+
+    # Traced bool, complex, and non-scalar parameters under jax.jit still raise ValueError.
+    for bad_traced in (jnp.asarray(True), jnp.asarray(1.0 + 0j), jnp.asarray([1.0, 2.0])):
+        with pytest.raises(ValueError, match="input_scale"):
+            jax.jit(lambda x: validate_pk_params(CompartmentPKParams(good_A, x, 0.5, good_V)))(bad_traced)

@@ -31,20 +31,47 @@ class CompartmentPKParams:
     volumes_L: jax.Array
 
 
+def _is_bool_like(value: Any) -> bool:
+    for leaf in jax.tree_util.tree_leaves(value):
+        if isinstance(leaf, bool):
+            return True
+        if hasattr(leaf, "dtype") and bool(jnp.issubdtype(leaf.dtype, jnp.bool_)):
+            return True
+    return False
+
+
+def _is_complex_like(value: Any) -> bool:
+    for leaf in jax.tree_util.tree_leaves(value):
+        if isinstance(leaf, complex):
+            return True
+        if hasattr(leaf, "dtype") and bool(jnp.issubdtype(leaf.dtype, jnp.complexfloating)):
+            return True
+    return False
+
+
 def _scalar_refused(value: Any) -> bool:
-    """True when a scalar parameter is negative or not finite.
+    """True when a scalar parameter is bool, complex, non-scalar, negative, or not finite.
 
     A fixed value is evaluated at compile time, so it is judged inside ``jax.jit`` as it is eagerly.
     A traced value is judged when it carries a concrete value (``jax.grad``, ``jax.jvp``) and passes when it
     does not (``jax.jit``).
     """
-    if isinstance(value, jax.core.Tracer):
+    if _is_bool_like(value) or _is_complex_like(value):
+        return True
+    arr = _asarray_fixed(value)
+    if (
+        arr.ndim != 0
+        or jnp.issubdtype(arr.dtype, jnp.bool_)
+        or jnp.issubdtype(arr.dtype, jnp.complexfloating)
+    ):
+        return True
+    if _holds_tracer(arr):
         try:
-            return bool(value < 0.0 or not jnp.isfinite(value))
+            return bool(arr < 0.0 or not jnp.isfinite(arr))
         except jax.errors.ConcretizationTypeError:
             return False
     with jax.ensure_compile_time_eval():
-        return bool(value < 0.0 or not jnp.isfinite(value))
+        return bool(arr < 0.0 or not jnp.isfinite(arr))
 
 
 def validate_pk_params(params: CompartmentPKParams) -> None:
@@ -59,6 +86,24 @@ def validate_pk_params(params: CompartmentPKParams) -> None:
         raise ValueError(f"rate_matrix_per_s must be square (K, K) with K>=1, got {A.shape}")
     if V.shape != (A.shape[0],):
         raise ValueError(f"volumes_L must have shape ({A.shape[0]},), got {V.shape}")
+    if (
+        _is_bool_like(params.rate_matrix_per_s)
+        or _is_complex_like(params.rate_matrix_per_s)
+        or jnp.issubdtype(A.dtype, jnp.bool_)
+        or jnp.issubdtype(A.dtype, jnp.complexfloating)
+    ):
+        raise ValueError(
+            f"rate_matrix_per_s must be real numeric, not bool or complex, got dtype {A.dtype}"
+        )
+    if (
+        _is_bool_like(params.volumes_L)
+        or _is_complex_like(params.volumes_L)
+        or jnp.issubdtype(V.dtype, jnp.bool_)
+        or jnp.issubdtype(V.dtype, jnp.complexfloating)
+    ):
+        raise ValueError(
+            f"volumes_L must be real numeric, not bool or complex, got dtype {V.dtype}"
+        )
     # Inside jit a jnp operation on a fixed array is traced unless it is evaluated at compile time.
     with jax.ensure_compile_time_eval():
         if not isinstance(A, jax.core.Tracer) and not bool(jnp.all(jnp.isfinite(A))):
@@ -87,20 +132,27 @@ def step_compartment_pk(
     """
     if integrator not in ("rk4", "exp"):
         raise ValueError(f"integrator must be 'rk4' or 'exp', got {integrator!r}")
-    A = jnp.asarray(params.rate_matrix_per_s, dtype=state.dtype)
-    V1 = jnp.asarray(params.volumes_L[0], dtype=state.dtype)
+    state_arr = jnp.asarray(state)
+    dtype = jnp.result_type(state_arr, jnp.float32)
+    state = jnp.asarray(state_arr, dtype=dtype)
+    A = jnp.asarray(params.rate_matrix_per_s, dtype=dtype)
+    if A.ndim != 2 or A.shape[0] != A.shape[1] or A.shape[0] < 1:
+        raise ValueError(f"rate_matrix_per_s must be square (K, K) with K>=1, got {A.shape}")
     K = A.shape[0]
-    dt = jnp.asarray(dt_s, dtype=state.dtype)
-    k_e0 = jnp.asarray(params.k_e0_per_s, dtype=state.dtype)
-    inp = jnp.asarray(params.input_scale, dtype=state.dtype) * jnp.asarray(infusion_rate, dtype=state.dtype) / V1
+    if state.shape != (K + 1,):
+        raise ValueError(f"state must have shape ({K + 1},), got {state.shape}")
+    V1 = jnp.asarray(params.volumes_L[0], dtype=dtype)
+    dt = jnp.asarray(dt_s, dtype=dtype)
+    k_e0 = jnp.asarray(params.k_e0_per_s, dtype=dtype)
+    inp = jnp.asarray(params.input_scale, dtype=dtype) * jnp.asarray(infusion_rate, dtype=dtype) / V1
 
     if integrator == "exp":
-        M = jnp.zeros((K + 2, K + 2), dtype=state.dtype)
+        M = jnp.zeros((K + 2, K + 2), dtype=dtype)
         M = M.at[:K, :K].set(A)
         M = M.at[K, 0].set(k_e0)
         M = M.at[K, K].set(-k_e0)
         M = M.at[0, K + 1].set(inp)
-        aug0 = jnp.concatenate([state, jnp.ones((1,), dtype=state.dtype)], axis=0)
+        aug0 = jnp.concatenate([state, jnp.ones((1,), dtype=dtype)], axis=0)
         aug1 = jnp.matmul(jax.scipy.linalg.expm(M * dt), aug0)
         next_state = aug1[: K + 1]
         return next_state, next_state[K]
@@ -122,15 +174,6 @@ def step_compartment_pk(
 
 
 _HILL_GRAD_MODES = ("exact", "regularized", "surrogate_zero")
-
-
-def _is_bool_like(value: Any) -> bool:
-    for leaf in jax.tree_util.tree_leaves(value):
-        if isinstance(leaf, bool):
-            return True
-        if hasattr(leaf, "dtype") and bool(jnp.issubdtype(leaf.dtype, jnp.bool_)):
-            return True
-    return False
 
 
 def _finite_refused(value: Any) -> bool:
@@ -214,11 +257,14 @@ def _hill_unregularized_impl(
         # Exact partials for c > 0 using p * (1 - p) without squaring denom
         df_dc_pos = em_in * n_in * dp / safe_c
         df_dec_pos = -em_in * n_in * dp / ec
-        df_dn_pos = em_in * dp * log_diff
+        df_dn_pos = jnp.where(dp > zero, em_in * dp * log_diff, zero)
 
         # Exact right derivative f'(0+) at c == 0:
-        #   n > 1 -> 0; n == 1 -> e_max / ec; 0 < n < 1 -> +inf (exact) or 0 (surrogate_zero)
-        cusp_val = zero if surrogate_zero_cusp else jnp.asarray(jnp.inf, dtype=dtype)
+        #   n > 1 -> 0; n == 1 -> e_max / ec; 0 < n < 1 -> sign(e_max) * inf (exact) or 0 (surrogate_zero)
+        inf_signed = jnp.where(
+            em_in == zero, zero, jnp.sign(em_in) * jnp.asarray(jnp.inf, dtype=dtype)
+        )
+        cusp_val = zero if surrogate_zero_cusp else inf_signed
         df_dc_zero = jnp.where(
             n_in > one,
             zero,
@@ -345,6 +391,8 @@ def hill_occupancy(
     """
     if grad_mode not in _HILL_GRAD_MODES:
         raise ValueError(f"grad_mode must be one of {_HILL_GRAD_MODES}, got {grad_mode!r}")
+    if _is_bool_like(c_eps):
+        raise ValueError(f"c_eps must be numeric, not bool, got {c_eps!r}")
     eps_f = float(c_eps)
     if not (math.isfinite(eps_f) and eps_f >= 0.0):
         raise ValueError(f"c_eps must be finite and >= 0.0, got {c_eps!r}")
@@ -368,6 +416,8 @@ def hill_occupancy(
     )
     c_arr = c_arr.astype(dtype)
 
+    if grad_mode == "regularized" and _positive_finite_refused(_cast_for_check(c_eps, dtype)):
+        raise ValueError(f"c_eps must be finite and strictly positive in {dtype}, got {c_eps!r}")
     if _positive_finite_refused(_cast_for_check(ec50, dtype)):
         raise ValueError(f"ec50 must be finite and strictly positive in {dtype}, got {ec50!r}")
     if _positive_finite_refused(_cast_for_check(hill_n, dtype)):
