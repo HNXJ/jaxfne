@@ -83,6 +83,7 @@ def test_spikes_are_edge_triggered_not_a_level_indicator():
         tau_x_ms=jnp.array(1.0), tau_G_ms=jnp.array(200.0), tau_H_ms=jnp.array(1000.0),
         G_min=jnp.array(-5.0), G_max=jnp.array(5.0), H_min=jnp.array(0.1), H_max=jnp.array(10.0),
         source_scale=jnp.array([1.0]),
+        labels=("E",),
     )
     voltages, spikes, sources, G_hist, H_hist, diag = simulate_homeostatic_ei(
         params, n_steps=200, dt_ms=0.5, key=jax.random.PRNGKey(0),

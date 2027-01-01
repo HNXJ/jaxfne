@@ -5,8 +5,10 @@ operate on state vectors y and dynamics functions dy_dt = f(y, t), NOT on field
 PDEs or spatial structures. Use for neural state evolution only.
 """
 
+import math
 import jax
 import jax.numpy as jnp
+import numpy as np
 from jax import lax
 from typing import Callable, Tuple, Optional
 from dataclasses import dataclass
@@ -28,7 +30,23 @@ def _checked_steps(t_start: float, t_end: float, dt: float) -> int:
     Same rule as agent._checked_time: the span must be a whole number
     of dt steps within 1e-9 relative tolerance.
     """
+    if not (math.isfinite(t_start) and math.isfinite(t_end) and math.isfinite(dt)):
+        raise ValueError(
+            f"Time grid bounds and dt must be finite (P-028): "
+            f"t_start={t_start!r}, t_end={t_end!r}, dt={dt!r}."
+        )
+    if dt <= 0.0:
+        raise ValueError(f"dt must be > 0 (P-028): got dt={dt!r}.")
+    if t_end < t_start:
+        raise ValueError(
+            f"t_end must be >= t_start (P-028): got [{t_start!r}, {t_end!r}]."
+        )
     span = (t_end - t_start) / dt
+    if not math.isfinite(span):
+        raise ValueError(
+            f"Time grid step count is not finite (P-028): "
+            f"t_start={t_start!r}, t_end={t_end!r}, dt={dt!r}."
+        )
     if abs(span - round(span)) > 1e-9 * max(1.0, span):
         raise ValueError(
             f"[{t_start}, {t_end}] is not a whole number of dt={dt} steps "
@@ -143,6 +161,12 @@ def solve_ode(
                 f"rtol={config.rtol!r}, atol={config.atol!r}. Use method='diffrax' "
                 "or leave the defaults."
             )
+        if config.solver_type is not None:
+            raise ValueError(
+                f"solver_type is not consumed by method='euler' (P-028): got "
+                f"solver_type={config.solver_type!r}. Use method='diffrax' "
+                "or leave solver_type=None."
+            )
         solver = EulerSolver(dt=config.dt)
         return solver.solve(dydt_fn, y_init, t_start, t_end)
     elif config.method == "diffrax":
@@ -179,8 +203,17 @@ def euler_scan(
     dydt_fn: Callable[[jax.Array, float], jax.Array]
 ) -> Tuple[jax.Array, jax.Array]:
     """Forward Euler integration scan (backward compatibility)."""
+    if (
+        isinstance(n_steps, (bool, np.bool_))
+        or not isinstance(n_steps, (int, np.integer))
+        or int(n_steps) < 0
+    ):
+        raise ValueError(
+            f"euler_scan needs a non-negative integer n_steps; got {n_steps!r}"
+        )
+    n_steps_i = int(n_steps)
     solver = EulerSolver(dt=dt)
-    return solver.solve(dydt_fn, y_init, t_start, t_start + n_steps * dt)
+    return solver.solve(dydt_fn, y_init, t_start, t_start + n_steps_i * dt)
 
 
 def solve_volume_conductor_experimental(*args, **kwargs):
