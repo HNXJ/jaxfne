@@ -81,7 +81,7 @@ def test_teaching_control_resonance_source_rejects_bad_dt_ms(bad_dt) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 5. optax_loops: overflow-safe midpoint lows + 0.5 * (highs - lows)
+# 5. optax_loops: overflow-safe midpoint 0.5 * lows + 0.5 * highs
 # ---------------------------------------------------------------------------
 
 
@@ -89,18 +89,27 @@ def test_optax_loops_midpoint_formula_is_overflow_safe() -> None:
     lows = jnp.asarray([2e38], dtype=jnp.float32)
     highs = jnp.asarray([3e38], dtype=jnp.float32)
     naive = 0.5 * (lows + highs)
-    safe = lows + 0.5 * (highs - lows)
+    safe = 0.5 * lows + 0.5 * highs
     assert not math.isfinite(float(naive[0]))
     assert math.isfinite(float(safe[0]))
     assert float(safe[0]) == pytest.approx(2.5e38, rel=1e-5)
 
-    # Guard that optax_loops.py uses the overflow-safe formula (not 0.5 * (lows + highs)).
+    # Opposite-sign extremes overflow highs - lows, while 0.5 * lows + 0.5 * highs stays finite.
+    neg_low = jnp.asarray([-3e38], dtype=jnp.float32)
+    pos_high = jnp.asarray([3e38], dtype=jnp.float32)
+    diff_form = neg_low + 0.5 * (pos_high - neg_low)
+    split_form = 0.5 * neg_low + 0.5 * pos_high
+    assert not math.isfinite(float(diff_form[0]))
+    assert math.isfinite(float(split_form[0]))
+    assert float(split_form[0]) == 0.0
+
+    # Guard that optax_loops.py uses the overflow-safe split midpoint formula.
     import inspect
     from jaxfne.optim import optax_loops
 
     src = inspect.getsource(optax_loops)
     assert "0.5 * (lows + highs)" not in src
-    assert "lows + 0.5 * (highs - lows)" in src
+    assert "0.5 * lows + 0.5 * highs" in src
 
 
 # ---------------------------------------------------------------------------
