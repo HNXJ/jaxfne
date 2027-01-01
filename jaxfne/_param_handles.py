@@ -82,11 +82,52 @@ ADEx_CELL_FIELDS = (
 
 _CELL_MATCH_KEYS = frozenset({"area", "layer", "cell_type", "type"})
 _EDGE_MATCH_KEYS = frozenset({"receptor", "pre", "post"})
-_REJECTED_VALUE_DTYPE_KINDS = ("b", "c", "U", "S", "O")
+_REJECTED_VALUE_DTYPE_KINDS = ("b", "c", "U", "S", "O", "M", "m")
+_REJECTED_SCALAR_TYPES = (
+    bool,
+    np.bool_,
+    str,
+    bytes,
+    bytearray,
+    memoryview,
+    complex,
+    np.complexfloating,
+)
+
+
+def _check_sequence_leaves(value: Any, path: str, *, allow_tracer: bool) -> bool:
+    """Recursively reject invalid leaves inside Python lists/tuples; return True if a tracer is seen."""
+    import jax
+
+    saw_tracer = False
+    for item in value:
+        if isinstance(item, (list, tuple)):
+            saw_tracer = _check_sequence_leaves(item, path, allow_tracer=allow_tracer) or saw_tracer
+        elif isinstance(item, jax.core.Tracer):
+            if not allow_tracer:
+                raise ValueError(
+                    f"Parameter path {path!r} requires a concrete numeric value, not a tracer"
+                )
+            dtype = getattr(item, "dtype", None)
+            if dtype is not None and np.dtype(dtype).kind in _REJECTED_VALUE_DTYPE_KINDS:
+                raise ValueError(
+                    f"Parameter path {path!r} requires a real numeric value, got dtype {dtype!r}"
+                )
+            saw_tracer = True
+        elif item is None or isinstance(item, _REJECTED_SCALAR_TYPES):
+            raise ValueError(
+                f"Parameter path {path!r} requires a finite real numeric value, got {item!r}"
+            )
+        elif isinstance(item, (jax.Array, np.ndarray)):
+            if np.dtype(item.dtype).kind in _REJECTED_VALUE_DTYPE_KINDS:
+                raise ValueError(
+                    f"Parameter path {path!r} requires a real numeric value, got dtype {item.dtype!r}"
+                )
+    return saw_tracer
 
 
 def _validate_numeric_value(value: Any, path: str, *, allow_tracer: bool) -> Any:
-    """Reject bool, complex, string, bytes, object, and non-finite values.
+    """Reject bool, complex, string, bytes, memoryview, object, temporal, and non-finite values.
 
     Preserves ``jax.core.Tracer`` values when ``allow_tracer=True`` so
     ``jax.grad`` flows through cell, drive, and dense-``W`` writes.
@@ -104,13 +145,13 @@ def _validate_numeric_value(value: Any, path: str, *, allow_tracer: bool) -> Any
                 f"Parameter path {path!r} requires a real numeric value, got dtype {dtype!r}"
             )
         return value
-    if (
-        value is None
-        or isinstance(value, (bool, np.bool_, str, bytes, bytearray, complex, np.complexfloating))
-    ):
+    if value is None or isinstance(value, _REJECTED_SCALAR_TYPES):
         raise ValueError(
             f"Parameter path {path!r} requires a finite real numeric value, got {value!r}"
         )
+    if isinstance(value, (list, tuple)):
+        if _check_sequence_leaves(value, path, allow_tracer=allow_tracer):
+            return value
     if isinstance(value, jax.Array):
         if np.dtype(value.dtype).kind in _REJECTED_VALUE_DTYPE_KINDS:
             raise ValueError(

@@ -12,10 +12,10 @@ import math
 from typing import Any, Optional, Sequence
 
 import jax.numpy as jnp
-import numpy as np
 
 from .fields import probe_laminar_modes
 from .io import config_hash, json_safe
+from ._runtime_config import is_finite_real_scalar
 from ._signals import ReadoutResult, ReadoutSpec, RunReceipt, Signals, _grid_step_index, emits_no_spikes
 from ._model import _JAXFNE_VERSION, _KNOWN_READOUT_METRICS, _RECEIPT_SCHEMA_VERSION
 
@@ -179,9 +179,9 @@ def compute_readout(
             meta_dt = signals.metadata.get("dt_ms")
             if meta_dt is None:
                 dt_ms = 1.0
+            elif not is_finite_real_scalar(meta_dt):
+                raise ValueError(f"signals dt_ms must be finite and > 0, got {meta_dt!r}")
             else:
-                if isinstance(meta_dt, (bool, np.bool_)):
-                    raise ValueError(f"signals dt_ms must be finite and > 0, got {meta_dt!r}")
                 dt_ms = float(meta_dt)
         if not math.isfinite(dt_ms) or dt_ms <= 0.0:
             raise ValueError(f"signals dt_ms must be finite and > 0, got {dt_ms!r}")

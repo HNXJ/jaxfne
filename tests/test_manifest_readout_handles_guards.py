@@ -436,3 +436,61 @@ def test_list_parameters_guards_negative_receptor_index():
     paths = [e["path"] for e in list_parameters(m)]
     assert "edges.weight[receptor=-1]" in paths
     assert "edges.weight[receptor=gaba]" not in paths
+
+
+@pytest.mark.parametrize(
+    "meta_dt",
+    [
+        True,
+        False,
+        np.bool_(True),
+        jnp.bool_(True),
+        np.array(True),
+        np.array([0.5]),
+        "0.5",
+        b"0.5",
+        bytearray(b"0.5"),
+        1 + 2j,
+        10**400,
+    ],
+)
+def test_compute_readout_rejects_bad_metadata_dt_ms_scalar_matrix(meta_dt):
+    model = _izh_model()
+    sig = Signals(
+        time_ms=jnp.asarray([0.0], dtype=jnp.float32),
+        V_m=jnp.zeros((1, 4), dtype=jnp.float32),
+        spikes=jnp.zeros((1, 4), dtype=jnp.float32),
+        sources=None,
+        field=None,
+        metadata={"dt_ms": meta_dt},
+    )
+    with pytest.raises(ValueError, match="dt_ms"):
+        model.compute_readout(sig, [jtfne.readout_spec("r", "spike_rate_hz")])
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        [1.0, True],
+        (1.0, False),
+        [[1.0, True]],
+        [1.0, np.bool_(True)],
+        [1.0, jnp.bool_(True)],
+        [1.0, np.array(True)],
+        [1.0, "2.0"],
+        [1.0, b"2.0"],
+        [1.0, bytearray(b"2.0")],
+        [1.0, memoryview(b"12")],
+        [1.0, 1 + 2j],
+        memoryview(b"12"),
+        np.array([np.datetime64("2020-01-01")]),
+        np.array([np.timedelta64(1, "ms")]),
+    ],
+)
+def test_set_parameter_rejects_bad_sequences_memoryview_and_temporal_dtypes(bad):
+    model = _izh_model()
+    with pytest.raises(ValueError):
+        jtfne.set_parameter(model, "cells.izhikevich.a[0:2]", bad)
+    el_model = _edge_list_izh_model()
+    with pytest.raises(ValueError):
+        jtfne.set_parameter(el_model, "edges.weight[0:2]", bad)
