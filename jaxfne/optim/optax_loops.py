@@ -124,6 +124,7 @@ def _tune_matrix_agsdr_optax(
     -------
     TuneResult
     """
+    from .._model_evaluate import _InvalidRateWindowError
     from .core import _CANDIDATE_FAILURES, _agsdr_candidates_from_noise, require_optax
 
     # Guard: require Optax for inner loop
@@ -235,6 +236,8 @@ def _tune_matrix_agsdr_optax(
             else:
                 # Fallback: mean V_m should be near threshold
                 loss = jnp.mean(jnp.abs(sigs.V_m - (-45.0)))
+        except _InvalidRateWindowError:
+            raise
         except _CANDIDATE_FAILURES:
             loss = jnp.asarray(float("inf"), dtype=_wdtype_outer)
         return loss
@@ -426,6 +429,8 @@ def _tune_matrix_agsdr_optax(
                             current_W, opt_state, fallback_keys
                         )
                         fallback_counts["inner_loop_step_failed"] += int(inner_failed_count)
+                    except _InvalidRateWindowError:
+                        raise
                     except _CANDIDATE_FAILURES:
                         fallback_counts["inner_loop_step_failed"] += 1
 
@@ -446,6 +451,8 @@ def _tune_matrix_agsdr_optax(
                         new_params = dict(candidate_model.params)
                         new_params["emitter"] = new_emitter
                         candidate_model = _replace(candidate_model, params=new_params)
+                except _InvalidRateWindowError:
+                    raise
                 except _CANDIDATE_FAILURES:
                     fallback_counts["candidate_refinement_failed"] += 1  # Fall back to unrefined AGSDR candidate
 

@@ -179,3 +179,21 @@ def test_matrix_inner_loop_passes_the_window_and_simulates_past_the_burn_in(monk
     assert got["burn_in_ms"] == 60.0 and got["window_end_ms"] is None and got["weights"] == {"all": 2.0}
     assert run(80.0, burn_in_ms=60.0)["duration_ms"] == 80.0
     assert run(200.0)["duration_ms"] == 50.0, "without a burn-in the inner loop is unchanged"
+
+
+def test_matrix_inner_loop_propagates_empty_rate_window():
+    import optax
+
+    with pytest.raises(ValueError, match="empty rate window"):
+        _model().tune(
+            objectives=_objective(burn_in_ms=100.0),
+            optimizer=jtfne.agsdr(
+                parameters={"w": jtfne.matrix_parameter(mask="all", bounds=(0.3, 3.0))},
+                generations=1,
+                population_size=1,
+                inner_optimizer=optax.adam(1e-2),
+                inner_steps=1,
+                seed=0,
+            ),
+            simulation=jtfne.simulation(duration_ms=100.0, dt_ms=DT, seed=0),
+        )

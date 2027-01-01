@@ -22,8 +22,9 @@ def _log10_objective(candidate):
 # Baseline candidates, pinned by running the loop with
 # parameter_bounds={"x": (0.1, 10.0)}, n_generations=2, n_population=4, seed=0.
 # Updated from 0.5 * (lows + highs) after core.py switched center_arr to the
-# overflow-safe form lows + 0.5 * (highs - lows) (1 float32 ULP shift at [2, 8):
-# 5.050000190734863 -> 5.049999713897705; candidate 1 in [8, 16) is unchanged).
+# overflow-safe form lows + 0.5 * (highs - lows) (shift of 2**-21: 1 float32
+# ULP on [4, 8), 2 ULPs on [2, 4); 5.050000190734863 -> 5.049999713897705;
+# candidate 1 in [8, 16) is unchanged).
 _BASELINE_CANDIDATES = [
     5.049999713897705,
     8.659021377563477,
