@@ -409,6 +409,46 @@ def test_m5_delayed_hdp_validates_step_indices_and_init_state():
             params, edges, 3, 0.5, jax.random.PRNGKey(0), init_state=incomplete
         )
 
+    with_offset = {
+        **incomplete,
+        "H_final": jnp.ones((3,), dtype=jnp.float32),
+        "continuation_step_offset": jnp.asarray(1, dtype=jnp.int32),
+    }
+    with pytest.raises(ValueError, match="delay_state"):
+        simulate_edge_recurrent_izhikevich_hdp(
+            params, edges, 3, 0.5, jax.random.PRNGKey(0), init_state=with_offset
+        )
+
+    bad_delay_with_hw = {
+        **incomplete,
+        "H_final": jnp.ones((3,), dtype=jnp.float32),
+        "delay_state": jnp.zeros((1, 3), dtype=jnp.float32),
+    }
+    with pytest.raises(ValueError, match="delay_state must have shape"):
+        simulate_edge_recurrent_izhikevich_hdp(
+            params, edges, 3, 0.5, jax.random.PRNGKey(0), init_state=bad_delay_with_hw
+        )
+
+    partial_hw = {
+        **incomplete,
+        "H_final": jnp.zeros((3,), dtype=jnp.float32),
+        "w_final": jnp.full((2,), 0.25, dtype=jnp.float32),
+    }
+    _, _, _, diag = jax.jit(
+        lambda st: simulate_edge_recurrent_izhikevich_hdp(
+            params,
+            edges,
+            3,
+            0.5,
+            jax.random.PRNGKey(0),
+            K_HDP=0.0,
+            K_w_ctrl=0.0,
+            init_state=st,
+        )
+    )(partial_hw)
+    assert np.all(np.asarray(diag["H_trace"])[0] < 0.5)
+    assert np.allclose(np.asarray(diag["w_final"]), 0.25)
+
 
 # --- M6: weight_storage validation ---
 

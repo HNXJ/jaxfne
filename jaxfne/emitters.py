@@ -5353,8 +5353,21 @@ def simulate_edge_recurrent_izhikevich_hdp(
         bufsize = max_delay + 1
         delay_steps_arr = resolve_edge_delay_steps(edges)
         time_step_offset = _rbd_continuation_step_offset_array(init_state)
-        if init_state is not None and (
-            "v" in init_state or "delay_state" in init_state or "spike_history" in init_state
+        # Partial H/W initializer from Model.with_hdp_initial_state() carries
+        # v/u/prev_spikes/syn_state plus H_final and/or w_final with no delay or
+        # continuation-offset keys; keep strict validation for continuations.
+        _is_hdp_partial_hw_init = (
+            init_state is not None
+            and ("H_final" in init_state or "w_final" in init_state)
+            and set(init_state.keys())
+            <= {"v", "u", "prev_spikes", "syn_state", "H_final", "w_final"}
+        )
+        if (
+            init_state is not None
+            and not _is_hdp_partial_hw_init
+            and (
+                "v" in init_state or "delay_state" in init_state or "spike_history" in init_state
+            )
         ):
             _validate_delayed_init_state(
                 init_state, bufsize=bufsize, n_neurons=n_neurons, n_edges=edges.n_edges
