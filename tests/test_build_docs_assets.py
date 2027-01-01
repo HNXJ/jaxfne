@@ -994,6 +994,34 @@ def test_check_copies_validates_source_symlink_and_containment(tmp_path, monkeyp
     assert len(probs) == 1 and "regular file" in probs[0]
 
 
+def test_run_copies_refuses_symlink_dest_and_symlink_parent(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "repo"
+    (root / "docs" / "realdir").mkdir(parents=True)
+    (root / "artifacts").mkdir(parents=True)
+    (root / "artifacts" / "fig.png").write_bytes(b"new-bytes")
+    real = root / "docs" / "real.png"
+    real.write_bytes(b"keep-real")
+    (root / "docs" / "sym.png").symlink_to(real)
+    real_child = root / "docs" / "realdir" / "f.png"
+    real_child.write_bytes(b"keep-child")
+    (root / "docs" / "linkdir").symlink_to(root / "docs" / "realdir")
+    dangling_target = root / "docs" / "new_target.png"
+    (root / "docs" / "dangling.png").symlink_to(dangling_target)
+    monkeypatch.setattr(bda, "ROOT", root)
+
+    reg = _copies_registry([
+        {"dest": "docs/sym.png", "source": "artifacts/fig.png"},
+        {"dest": "docs/linkdir/f.png", "source": "artifacts/fig.png"},
+        {"dest": "docs/dangling.png", "source": "artifacts/fig.png"},
+    ])
+    assert bda.run_copies(reg) == 3
+    out = capsys.readouterr().out
+    assert out.count("symlink") == 3, out
+    assert real.read_bytes() == b"keep-real"
+    assert real_child.read_bytes() == b"keep-child"
+    assert not dangling_target.exists()
+
+
 def test_check_site_figures_rejects_path_escape(tmp_path):
     site = tmp_path / "site"
     site.mkdir()

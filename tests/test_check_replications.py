@@ -1495,6 +1495,9 @@ def test_gate_etude_no_resim_fail_closed(tmp_path, monkeypatch):
         "subproc_alias.py": "import subprocess as sp\ndef helper():\n    return sp.run(['python', 'x.py'])\n",
         "subproc_from.py": "from subprocess import check_output as co\ndef helper():\n    return co(['ls'])\n",
         "subproc_shell.py": "import subprocess\ndef helper():\n    return subprocess.run(['git', 'status'], shell=True)\n",
+        "subproc_shell_var.py": "import subprocess\ndef helper(flag):\n    return subprocess.run(['git', 'status'], shell=flag)\n",
+        "subproc_shell_int.py": "import subprocess\ndef helper():\n    return subprocess.run(['git', 'status'], shell=1)\n",
+        "subproc_kwargs.py": "import subprocess\ndef helper(kw):\n    return subprocess.run(['git', 'status'], **kw)\n",
         "transitive.py": "def outer():\n    return inner()\ndef inner():\n    return model.simulate()\n",
         "mod_level.py": "x = model.simulate()\n",
         "class_body.py": "class C:\n    x = model.simulate()\n",
@@ -1517,6 +1520,8 @@ def test_gate_etude_no_resim_fail_closed(tmp_path, monkeypatch):
         "import subprocess\n"
         "def _git_head():\n"
         "    return subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True)\n"
+        "def _git_status():\n"
+        "    return subprocess.run(['git', 'status'], shell=False)\n"
         "def main():\n"
         "    return model.simulate()\n"
         "if __name__ == '__main__':\n"

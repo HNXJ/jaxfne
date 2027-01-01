@@ -766,3 +766,26 @@ def test_wheel_smoke_code_checks_path_parts_and_excludes_repo_package(repo, monk
         _run_prefix("/tmp/my-site-packages-checkout/jaxfne/__init__.py")
     _run_prefix("/tmp/venv/lib/python3.14/site-packages/jaxfne/__init__.py")
     _run_prefix("/usr/lib/python3/dist-packages/jaxfne/__init__.py")
+
+
+@pytest.mark.parametrize(
+    "payload, expected",
+    [
+        ('{"a": NaN}', "non-standard JSON constant"),
+        ('{"a": Infinity}', "non-standard JSON constant"),
+        ('{"a": -Infinity}', "non-standard JSON constant"),
+        ('{"a": 1, "a": 2}', "duplicate JSON key"),
+    ],
+)
+def test_gh_json_rejects_non_strict_constants_and_duplicate_keys(monkeypatch, payload, expected):
+    monkeypatch.setattr(rtg, "_gh", lambda *args: _Proc(0, payload, ""))
+    data, why = rtg._gh_json("run", "list")
+    assert data is None
+    assert expected in why
+
+
+def test_gh_json_accepts_valid_json(monkeypatch):
+    monkeypatch.setattr(rtg, "_gh", lambda *args: _Proc(0, '{"ok": true}', ""))
+    data, why = rtg._gh_json("run", "list")
+    assert data == {"ok": True}
+    assert why == ""

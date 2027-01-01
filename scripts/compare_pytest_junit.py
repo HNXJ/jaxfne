@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -203,11 +204,18 @@ def main(argv: list[str] | None = None) -> int:
                     help="CI Python major.minor (e.g. 3.11) for version-specific skips")
     ap.add_argument("--json", action="store_true", help="emit full report as JSON")
     args = ap.parse_args(argv)
-    report = compare(
-        load_many([Path(p) for p in args.rc]),
-        load(Path(args.ci)),
-        ci_python=args.ci_python,
-    )
+    try:
+        report = compare(
+            load_many([Path(p) for p in args.rc]),
+            load(Path(args.ci)),
+            ci_python=args.ci_python,
+        )
+    except ValueError as exc:
+        if args.json:
+            print(json.dumps({"pass": False, "error": str(exc)}, indent=2))
+        else:
+            print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
     if args.json:
         print(json.dumps(report, indent=2))
     else:

@@ -360,3 +360,43 @@ def test_compare_cli_accepts_ci_python(tmp_path):
     ci = _junit(tmp_path / "ci.xml", [("tests.test_jnwb_view::t", "skipped", "No module named 'jnwb'")])
     assert cmp_main(["--rc", str(rc), "--ci", str(ci), "--ci-python", "3.11"]) == 0
     assert cmp_main(["--rc", str(rc), "--ci", str(ci), "--ci-python", "3.14"]) == 1
+
+
+@pytest.mark.parametrize(
+    "xml_text, expected",
+    [
+        (
+            '<?xml version="1.0" ?><testsuites><testsuite errors="1">'
+            '<testcase classname="a" name="t1"/></testsuite></testsuites>',
+            "errors=1",
+        ),
+        (
+            '<?xml version="1.0" ?><testsuites><testsuite/></testsuites>',
+            "no testcase",
+        ),
+        (
+            '<?xml version="1.0" ?><testsuites><testsuite>'
+            '<testcase classname="a" name="t1"/><testcase classname="a" name="t1"/>'
+            "</testsuite></testsuites>",
+            "duplicate",
+        ),
+    ],
+    ids=["nonzero-errors", "empty-suite", "duplicate-node"],
+)
+def test_compare_cli_handles_load_error_with_and_without_json(tmp_path, capsys, xml_text, expected):
+    from scripts.compare_pytest_junit import main as cmp_main
+
+    bad = tmp_path / "bad.xml"
+    bad.write_text(xml_text, encoding="utf-8")
+    good = _junit(tmp_path / "good.xml", [("a::t1", "passed", "")])
+
+    assert cmp_main(["--rc", str(bad), "--ci", str(good), "--json"]) == 1
+    out = capsys.readouterr().out
+    payload = json.loads(out)
+    assert payload["pass"] is False
+    assert expected in payload["error"]
+
+    assert cmp_main(["--rc", str(good), "--ci", str(bad)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert expected in captured.err

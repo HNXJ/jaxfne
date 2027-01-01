@@ -101,7 +101,11 @@ def _collect_aliases(
 
 def _is_git_subprocess_call(call: ast.Call) -> bool:
     for kw in call.keywords:
-        if kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True:
+        if kw.arg is None:
+            return False
+        if kw.arg == "shell" and not (
+            isinstance(kw.value, ast.Constant) and kw.value.value is False
+        ):
             return False
     arg: ast.expr | None = call.args[0] if call.args else None
     if arg is None:

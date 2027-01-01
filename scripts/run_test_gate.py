@@ -1184,7 +1184,7 @@ def _gh_json(*args: str) -> tuple[object | None, str]:
     if res.returncode != 0:
         return None, f"gh failed ({res.stderr.strip()})"
     try:
-        return json.loads(res.stdout), ""
+        return _json_loads_strict(res.stdout), ""
     except ValueError as e:
         return None, f"gh printed no JSON ({e})"
 

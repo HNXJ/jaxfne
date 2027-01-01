@@ -428,6 +428,13 @@ def run_copies(registry: dict) -> int:
             dest = _resolve_contained(ROOT, entry["dest"], f"copies dest {entry.get('dest')!r}")
             if not dest.is_relative_to(docs_root) or dest == docs_root:
                 raise ValueError(f"copies dest outside docs/: {entry['dest']!r}")
+            dest_parts = Path(entry["dest"]).parts
+            cur = ROOT
+            for idx, part in enumerate(dest_parts):
+                cur = cur / part
+                if cur.is_symlink():
+                    kind = "dest" if idx == len(dest_parts) - 1 else "dest parent"
+                    raise ValueError(f"copies {kind} must not be a symlink: {entry['dest']!r}")
             src = _resolve_contained(ROOT, entry["source"], f"copies source {entry.get('source')!r}")
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dest)
