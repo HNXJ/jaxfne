@@ -136,6 +136,13 @@ def audit_edge_list_storage(
     delay_resolved = np.asarray(resolve_edge_delay_steps(edges))
     if edges.weight_storage == "per_edge":
         weight_resolved = np.asarray(edges.weight)
+    elif edges.weight_storage == "sign_from_receptor":
+        if edges.weight_magnitude is None:
+            weight_resolved = np.asarray(edges.weight)
+        else:
+            weight_resolved = np.asarray(
+                resolve_edge_weight(edges, edges.weight.dtype)
+            )
     elif presynaptic_sign is not None:
         weight_resolved = np.asarray(
             resolve_edge_weight(
@@ -212,7 +219,7 @@ def weight_matches_sign_receptor_magnitude(
     if edges.n_edges == 0:
         return True
     if edges.weight_storage == "sign_from_receptor":
-        return True
+        return edges.weight_magnitude is not None
     if edges.weight_storage == "magnitude_times_presynaptic_sign":
         return False
     ri = np.asarray(resolve_receptor_index(edges), dtype=np.int32)
@@ -237,7 +244,10 @@ def weight_matches_presynaptic_sign_magnitude(
     if edges.n_edges == 0:
         return True
     if edges.weight_storage == "magnitude_times_presynaptic_sign":
-        return True
+        return (
+            edges.mechanism_weight_magnitude_table is not None
+            or edges.weight_magnitude is not None
+        )
     pre = np.asarray(edges.pre, dtype=np.int64)
     w = _resolved_weight_numpy(edges, presynaptic_sign)
     sign_pre = np.asarray(presynaptic_sign, dtype=np.float64)[pre]

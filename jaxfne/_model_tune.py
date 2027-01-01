@@ -161,7 +161,14 @@ def _candidate_state_evidence(model: "Model", state_diagnostics: Any) -> dict[st
     """Return compact W0/Wfinal/H evidence for one candidate evaluation."""
     evidence: dict[str, Any] = {}
     if "edge_list" in model.params:
-        evidence["W0"] = _array_evidence(model.params["edge_list"].weight)
+        edges = model.params["edge_list"]
+        emitter = model.params.get("emitter")
+        resolved_w = resolve_edge_weight(
+            edges,
+            edges.weight.dtype,
+            presynaptic_sign=getattr(emitter, "sign", None) if emitter is not None else None,
+        )
+        evidence["W0"] = _array_evidence(resolved_w)
     if state_diagnostics:
         evidence["W_final"] = _array_evidence(state_diagnostics.get("w_final"))
         evidence["H_final"] = _array_evidence(state_diagnostics.get("H_final"))
@@ -171,10 +178,12 @@ def _candidate_state_evidence(model: "Model", state_diagnostics: Any) -> dict[st
 
 CANDIDATE_BATCH_STATUS = (
     "opt_in_vmap_scalar: scalar black-box sweeps on eligible fixed-topology dense "
-    "Izhikevich routes (source_scale, drive_gain, synaptic_gain, gAMPA) support "
+    "and zero-delay edge_list Izhikevich routes (source_scale, drive_gain, "
+    "synaptic_gain, gAMPA; compact-weight gAMPA falls back to serial) support "
     "batch_candidates=True via jax.vmap; default stays serial, ineligible routes "
-    "(edge_list, external drives, ablations) fall back to serial, and the generational "
-    "AGSDR loop is adaptive across generations so it stays serial."
+    "(delayed or non-Izhikevich edge_list, external drives, ablations) fall back "
+    "to serial, and the generational AGSDR loop is adaptive across generations so "
+    "it stays serial."
 )
 
 

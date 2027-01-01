@@ -117,7 +117,7 @@ def _tune_matrix_agsdr_optax(
         json_safe = _io.json_safe
 
     from jaxfne._model_evaluate import _soft_rate_options
-    from jaxfne.emitters import is_placeholder_dense_W
+    from jaxfne.emitters import is_placeholder_dense_W, resolve_edge_weight
 
     emitter0 = model.params["emitter"]
     if is_placeholder_dense_W(emitter0.W, emitter0.n_neurons) and "edge_list" in model.params:
@@ -266,8 +266,13 @@ def _tune_matrix_agsdr_optax(
                     )
                     if _placeholder_w:
                         w_dtype = edges.weight.dtype if hasattr(edges.weight, "dtype") else _wdtype_outer
-                        W_init = jnp.asarray(edges.weight, dtype=w_dtype).reshape(-1)
-                        w_shape = edges.weight.shape
+                        resolved_w = resolve_edge_weight(
+                            edges,
+                            w_dtype,
+                            presynaptic_sign=getattr(emitter, "sign", None),
+                        )
+                        W_init = jnp.asarray(resolved_w, dtype=w_dtype).reshape(-1)
+                        w_shape = resolved_w.shape
                     else:
                         W_init = jnp.asarray(
                             emitter.W,
@@ -282,7 +287,13 @@ def _tune_matrix_agsdr_optax(
                         """Differentiable inner-loop objective over flattened weights."""
                         if _placeholder_w:
                             new_weight = W_flat.reshape(w_shape)
-                            new_edges = _replace(edges, weight=new_weight)
+                            new_edges = _replace(
+                                edges,
+                                weight=new_weight,
+                                weight_storage="per_edge",
+                                weight_magnitude=None,
+                                mechanism_weight_magnitude_table=None,
+                            )
                             new_params = dict(candidate_model.params)
                             new_params["edge_list"] = new_edges
                         else:
@@ -350,7 +361,13 @@ def _tune_matrix_agsdr_optax(
                     refined = current_W.reshape(w_shape)
                     if _placeholder_w:
                         new_params = dict(candidate_model.params)
-                        new_params["edge_list"] = _replace(edges, weight=refined)
+                        new_params["edge_list"] = _replace(
+                            edges,
+                            weight=refined,
+                            weight_storage="per_edge",
+                            weight_magnitude=None,
+                            mechanism_weight_magnitude_table=None,
+                        )
                         candidate_model = _replace(candidate_model, params=new_params)
                     else:
                         new_emitter = _replace(emitter, W=refined)

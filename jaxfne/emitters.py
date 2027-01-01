@@ -1916,8 +1916,11 @@ def _izhikevich_event_edges_fingerprint(
         digest.update(c.tobytes())
     raw_fields: list[Any] = []
     if ws == "sign_from_receptor":
-        if edges.weight_magnitude is not None:
-            raw_fields.append(jnp.asarray(edges.weight_magnitude, dtype=jdtype).reshape(()))
+        if edges.weight_magnitude is None:
+            raise ValueError(
+                "edge_list.weight_storage='sign_from_receptor' requires weight_magnitude"
+            )
+        raw_fields.append(jnp.asarray(edges.weight_magnitude, dtype=jdtype).reshape(()))
         raw_fields.append(resolve_receptor_index(edges))
     elif ws == "magnitude_times_presynaptic_sign":
         raw_fields.append(resolve_receptor_index(edges))
@@ -1925,6 +1928,11 @@ def _izhikevich_event_edges_fingerprint(
             raw_fields.append(jnp.asarray(edges.mechanism_weight_magnitude_table, dtype=jdtype))
         elif edges.weight_magnitude is not None:
             raw_fields.append(jnp.asarray(edges.weight_magnitude, dtype=jdtype).reshape(()))
+        else:
+            raise ValueError(
+                "edge_list.weight_storage='magnitude_times_presynaptic_sign' requires "
+                "weight_magnitude or mechanism_weight_magnitude_table"
+            )
     else:
         raw_fields.append(edges.weight.astype(jdtype))
     for field in raw_fields:

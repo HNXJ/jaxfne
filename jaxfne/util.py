@@ -216,9 +216,35 @@ def validate_model(model: Model, *, strict: bool = False) -> list[str]:
                         f"edge_list.{name} has an index out of bounds for "
                         f"n_units={n_units} (range [{int(jnp.min(idx))}, {int(jnp.max(idx))}])"
                     )
-        for name, arr in (("weight", edge_list.weight), ("tau_ms", edge_list.tau_ms)):
-            if arr.size and not bool(jnp.all(jnp.isfinite(arr))):
-                warnings.append(f"edge_list.{name} contains non-finite values")
+        if edge_list.weight_storage == "sign_from_receptor":
+            if edge_list.weight_magnitude is None:
+                if edge_list.n_edges:
+                    warnings.append(
+                        "edge_list.weight_magnitude is missing for "
+                        "weight_storage='sign_from_receptor'"
+                    )
+            elif not bool(jnp.all(jnp.isfinite(jnp.asarray(edge_list.weight_magnitude)))):
+                warnings.append("edge_list.weight_magnitude contains non-finite values")
+        elif edge_list.weight_storage == "magnitude_times_presynaptic_sign":
+            if edge_list.mechanism_weight_magnitude_table is not None:
+                if not bool(
+                    jnp.all(jnp.isfinite(jnp.asarray(edge_list.mechanism_weight_magnitude_table)))
+                ):
+                    warnings.append(
+                        "edge_list.mechanism_weight_magnitude_table contains non-finite values"
+                    )
+            elif edge_list.weight_magnitude is not None:
+                if not bool(jnp.all(jnp.isfinite(jnp.asarray(edge_list.weight_magnitude)))):
+                    warnings.append("edge_list.weight_magnitude contains non-finite values")
+            elif edge_list.n_edges:
+                warnings.append(
+                    "edge_list has no weight magnitude metadata for "
+                    "weight_storage='magnitude_times_presynaptic_sign'"
+                )
+        elif edge_list.weight.size and not bool(jnp.all(jnp.isfinite(edge_list.weight))):
+            warnings.append("edge_list.weight contains non-finite values")
+        if edge_list.tau_ms.size and not bool(jnp.all(jnp.isfinite(edge_list.tau_ms))):
+            warnings.append("edge_list.tau_ms contains non-finite values")
 
     if strict and warnings:
         raise ValueError(f"validate_model: {warnings[0]}")
@@ -253,7 +279,19 @@ def model_diff(a: Model, b: Model, *, atol: float = 1e-6) -> dict[str, Any]:
         if la.n_edges != lb.n_edges:
             diff["n_edges"] = (la.n_edges, lb.n_edges)
         if la.n_edges and lb.n_edges:
-            mean_a, mean_b = float(jnp.mean(la.weight)), float(jnp.mean(lb.weight))
+            from .emitters import resolve_edge_weight
+
+            wa = resolve_edge_weight(
+                la,
+                la.weight.dtype,
+                presynaptic_sign=getattr(ea, "sign", None) if ea is not None else None,
+            )
+            wb = resolve_edge_weight(
+                lb,
+                lb.weight.dtype,
+                presynaptic_sign=getattr(eb, "sign", None) if eb is not None else None,
+            )
+            mean_a, mean_b = float(jnp.mean(wa)), float(jnp.mean(wb))
             if not math.isclose(mean_a, mean_b, abs_tol=atol):
                 diff["mean_edge_weight"] = (mean_a, mean_b)
 
