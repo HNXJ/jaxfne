@@ -5711,16 +5711,6 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
             "simulate_adex_seed_batch does not consume Simulation.axial_source_mode; "
             "run serial simulate() on an adex2comp model instead"
         )
-    if not sim.record_fields:
-        raise ValueError(
-            "simulate_adex_seed_batch does not consume Simulation.record_fields=False; "
-            "the route never builds a field"
-        )
-    if not sim.record_sources:
-        raise ValueError(
-            "simulate_adex_seed_batch does not consume Simulation.record_sources=False; "
-            "the route records no sources"
-        )
     _require_backend_available(runtime_cfg.selected_backend)
     for _meta_key, _want in (("dt_ms", sim.dt_ms), ("duration_ms", sim.duration_ms)):
         _have = self.cfg.metadata.get(_meta_key)

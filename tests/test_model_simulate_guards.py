@@ -361,8 +361,18 @@ def test_h5_shared_compiled_cache_distinguishes_reregistered_rule():
 # --- M6: simulate_batch checks registered rule before normalize_hdp_params_boundary ---
 
 
-def test_m6_simulate_batch_checks_registered_rule_before_normalize():
+def test_m6_simulate_batch_checks_registered_rule_before_normalize(monkeypatch):
+    import jaxfne._hdp_registrable_kernel as rk
+
     rule_name = "_temp_m6_test_rule"
+    seen_rules: list[str] = []
+    orig_reg_kernel = rk.simulate_edge_recurrent_izhikevich_hdp_registered
+
+    def _spy_reg_kernel(*args, **kwargs):
+        seen_rules.append(str(kwargs.get("hdp_rule")))
+        return orig_reg_kernel(*args, **kwargs)
+
+    monkeypatch.setattr(rk, "simulate_edge_recurrent_izhikevich_hdp_registered", _spy_reg_kernel)
     try:
         _register_temp_const_rule(rule_name, dH_val=20.0, dw_val=20.0)
         model = _izh_model(n=12, duration_ms=10.0)
@@ -382,6 +392,7 @@ def test_m6_simulate_batch_checks_registered_rule_before_normalize():
         )
         out = model.simulate_batch(sim, n_seeds=2)
         assert out["V_m"].shape == (2, 20, 12)
+        assert seen_rules == [rule_name, rule_name]
     finally:
         _REGISTRY.pop(rule_name, None)
 
@@ -498,25 +509,33 @@ def test_m8_izh_candidate_batch_uses_compute_dtype(monkeypatch):
 # --- M9: simulate_adex_seed_batch refuses unconsumed Simulation fields & checks backend ---
 
 
-@pytest.mark.parametrize(
-    "sim_kw, match",
-    [
-        ({"axial_source_mode": "i_ax_solved"}, "axial_source_mode"),
-        ({"record_fields": False}, "record_fields"),
-        ({"record_sources": False}, "record_sources"),
-    ],
-)
-def test_m9_adex_seed_batch_refuses_unconsumed_sim_fields(sim_kw, match):
+def test_m9_adex_seed_batch_refuses_axial_source_mode():
     model = _adex_model()
     sim = jtfne.Simulation(
         duration_ms=5.0,
         dt_ms=0.1,
         seed=0,
         runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"),
-        **sim_kw,
+        axial_source_mode="i_ax_solved",
     )
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(ValueError, match="axial_source_mode"):
         simulate_adex_seed_batch(model, sim, [1, 2])
+
+
+def test_m9_adex_seed_batch_allows_record_flags_false_and_omits_outputs():
+    model = _adex_model()
+    sim = jtfne.Simulation(
+        duration_ms=5.0,
+        dt_ms=0.1,
+        seed=0,
+        runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"),
+        record_fields=False,
+        record_sources=False,
+    )
+    out = simulate_adex_seed_batch(model, sim, [1, 2])
+    assert "field" not in out
+    assert "sources" not in out
+    assert set(out.keys()) == {"spikes", "V_m", "final", "metadata"}
 
 
 def test_m9_adex_seed_batch_calls_require_backend_available(monkeypatch):
