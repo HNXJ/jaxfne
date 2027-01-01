@@ -451,6 +451,10 @@ _SCALAR_GUARD_MATRIX = (
     np.array(b"1.0"),
     np.array(True, dtype=object),
     np.array("1.0", dtype=object),
+    np.array([1.0]),
+    np.array([True]),
+    np.array(["1.0"]),
+    np.array([b"1.0"]),
 )
 
 
@@ -487,6 +491,8 @@ def test_connection_and_bridge_scalar_guards_reject_matrix(bad):
         )
     with pytest.raises(ValueError):
         nt._check_connection_spatial_sigma(bad, label="InterConnection")
+    with pytest.raises(ValueError):
+        nt._check_connection_spatial_radius(bad, label="InterConnection")
     with pytest.raises(ValueError):
         nt._check_spread_std(bad, label="AreaConnection", key="delay_std_ms")
     with pytest.raises(ValueError):

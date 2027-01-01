@@ -63,13 +63,15 @@ def _require_nonneg_int_seed(value: Any, label: str) -> int:
 
 
 def _is_rejected_real_scalar(value: Any) -> bool:
-    """True for bool/str/bytes/complex scalars and 0-D arrays of kind U/S/O/b/c."""
+    """True for bool/str/bytes/complex scalars, non-0-D arrays, and 0-D arrays of kind U/S/O/b/c."""
     if _is_bool_scalar(value) or isinstance(value, (str, bytes, bytearray)):
         return True
     if isinstance(value, numbers.Complex) and not isinstance(value, numbers.Real):
         return True
     dtype = getattr(value, "dtype", None)
-    if dtype is not None and getattr(value, "ndim", None) == 0:
+    if dtype is not None:
+        if getattr(value, "ndim", None) != 0:
+            return True
         import numpy as _np
 
         try:

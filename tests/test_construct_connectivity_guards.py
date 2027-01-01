@@ -360,6 +360,10 @@ _SCALAR_GUARD_MATRIX = (
     np.array(b"0.5"),
     np.array(True, dtype=object),
     np.array("0.5", dtype=object),
+    np.array([1.0]),
+    np.array([True]),
+    np.array(["0.5"]),
+    np.array([b"0.5"]),
 )
 
 

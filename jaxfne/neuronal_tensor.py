@@ -224,16 +224,17 @@ def _is_bool_or_str(value: Any) -> bool:
         return True
     if type(value).__module__ == "numpy" and type(value).__name__ in ("bool", "bool_", "bytes_"):
         return True
-    if getattr(value, "ndim", None) == 0:
-        dtype = getattr(value, "dtype", None)
-        if dtype is not None:
-            import numpy as _np
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None:
+        if getattr(value, "ndim", None) != 0:
+            return True
+        import numpy as _np
 
-            try:
-                if _np.dtype(dtype).kind in ("b", "U", "S", "O", "c"):
-                    return True
-            except TypeError:
-                pass
+        try:
+            if _np.dtype(dtype).kind in ("b", "U", "S", "O", "c"):
+                return True
+        except TypeError:
+            pass
     return False
 
 
@@ -489,14 +490,14 @@ def _check_connection_spatial_radius(
     """
     if spatial_radius is None:
         return None
-    if isinstance(spatial_radius, bool) or isinstance(spatial_radius, str):
+    if _is_bool_or_str(spatial_radius):
         raise ValueError(
             f"{label} spatial_radius must be a finite number > 0 in mm; "
             f"got {spatial_radius!r}"
         )
     try:
         radius = float(spatial_radius)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(
             f"{label} spatial_radius must be a finite number > 0 in mm; "
             f"got {spatial_radius!r}"
