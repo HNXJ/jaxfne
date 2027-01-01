@@ -35,10 +35,11 @@ from typing import Any, ClassVar, Optional, Sequence
 import numpy as np
 
 from ._config import _check_cell_type_fractions, _counts_from_fractions
-from ._runtime_config import is_real_scalar
+from ._runtime_config import is_finite_real_scalar
 from .jdna.completion import ORIGIN_AUGMENT_SAMPLED, ORIGIN_AUGMENTED
 from .neuronal_tensor import (
     NeuronalTensor,
+    _refuse_duplicate_area_names,
     _tensor_identity_digest,
 )
 
@@ -59,10 +60,10 @@ _SCALING_NOTE = (
 
 
 def _check_scale_factor(factor: Any) -> float:
-    if not is_real_scalar(factor):
-        raise ValueError(f"ScaleN factor must be a positive number; got {factor!r}")
+    if not is_finite_real_scalar(factor):
+        raise ValueError(f"ScaleN factor must be finite and > 0; got {factor!r}")
     value = float(factor)
-    if not math.isfinite(value) or value <= 0.0:
+    if value <= 0.0:
         raise ValueError(f"ScaleN factor must be finite and > 0; got {factor!r}")
     return value
 
@@ -378,7 +379,7 @@ class AugmentationRecord:
 
 
 def _check_finite(value: Any, where: str) -> float:
-    if not is_real_scalar(value) or not math.isfinite(value):
+    if not is_finite_real_scalar(value):
         raise ValueError(f"{where} must be a finite number; got {value!r}")
     return float(value)
 
@@ -410,20 +411,20 @@ def _check_unit_range(value: Any, where: str) -> tuple[float, float]:
 
 def _check_gain_factor(value: Any, label: str) -> float:
     """Shared deterministic-multiplier check (finite, > 0) for every axis."""
-    if not is_real_scalar(value):
-        raise ValueError(f"{label} must be a positive number; got {value!r}")
+    if not is_finite_real_scalar(value):
+        raise ValueError(f"{label} must be finite and > 0; got {value!r}")
     checked = float(value)
-    if not math.isfinite(checked) or checked <= 0.0:
+    if checked <= 0.0:
         raise ValueError(f"{label} must be finite and > 0; got {value!r}")
     return checked
 
 
 def _check_scale_jitter(value: Any, label: str) -> float:
     """Shared stochastic half-width check (``0 <= jitter < 1``) for every axis."""
-    if not is_real_scalar(value):
-        raise ValueError(f"{label} must be a number in [0, 1); got {value!r}")
+    if not is_finite_real_scalar(value):
+        raise ValueError(f"{label} must satisfy 0 <= jitter < 1; got {value!r}")
     checked = float(value)
-    if not math.isfinite(checked) or not 0.0 <= checked < 1.0:
+    if not 0.0 <= checked < 1.0:
         raise ValueError(f"{label} must satisfy 0 <= jitter < 1; got {value!r}")
     return checked
 
@@ -460,20 +461,17 @@ def _check_connection_targets(targets: Any, label: str) -> tuple[str, ...]:
 
 def _check_offset(value: Any, label: str) -> float:
     """Shared additive-shift check (finite, any sign) for signed states."""
-    if not is_real_scalar(value):
+    if not is_finite_real_scalar(value):
         raise ValueError(f"{label} must be a finite number; got {value!r}")
-    checked = float(value)
-    if not math.isfinite(checked):
-        raise ValueError(f"{label} must be finite; got {value!r}")
-    return checked
+    return float(value)
 
 
 def _check_abs_jitter(value: Any, label: str) -> float:
     """Shared absolute half-width check (finite, >= 0, no upper bound)."""
-    if not is_real_scalar(value):
-        raise ValueError(f"{label} must be a number >= 0; got {value!r}")
+    if not is_finite_real_scalar(value):
+        raise ValueError(f"{label} must be finite and >= 0; got {value!r}")
     checked = float(value)
-    if not math.isfinite(checked) or checked < 0.0:
+    if checked < 0.0:
         raise ValueError(f"{label} must be finite and >= 0; got {value!r}")
     return checked
 
@@ -502,6 +500,8 @@ def _plain(value: Any) -> Any:
         return out
     if isinstance(value, (tuple, list)):
         return [_plain(item) for item in value]
+    if isinstance(value, float) and value == 0.0:
+        return 0.0
     return value
 
 
@@ -556,8 +556,14 @@ class AugmentationSpec:
                 raise ValueError(f"duplicate augmentation record for axis {axis!r}")
             seen.add(axis)
         if self.k_v is not None:
-            if isinstance(self.k_v, bool) or not isinstance(self.k_v, numbers.Integral):
-                raise ValueError(f"AugmentationSpec k_v must be an int seed; got {self.k_v!r}")
+            if (
+                isinstance(self.k_v, (bool, np.bool_))
+                or not isinstance(self.k_v, numbers.Integral)
+                or int(self.k_v) < 0
+            ):
+                raise ValueError(
+                    f"AugmentationSpec k_v must be a non-negative int seed; got {self.k_v!r}"
+                )
         if self.k_v is None and any(bool(getattr(record, "stochastic", False)) for record in items):
             raise ValueError("a stochastic transform requires its own explicit seed K_V (R4)")
         object.__setattr__(self, "transforms", items)
@@ -584,13 +590,57 @@ def _scaled_count(n: int, factor: float) -> int:
     return int(nearest)
 
 
-def _layer_fractions(layer: Any) -> dict[str, float]:
+def _layer_fractions(
+    layer: Any, *, area_name: str = "", layer_name: str = ""
+) -> dict[str, float]:
     """Per-type fractions exactly as the Configuration bridge reads them."""
     neuron_types = list(layer.neuron_types) or []
-    if neuron_types and all(nt is not None and nt.fraction is not None for nt in neuron_types):
-        raw = {nt.name: float(nt.fraction) for nt in neuron_types}
-        total = sum(raw.values()) or 1.0
-        return {name: value / total for name, value in raw.items()}
+    if neuron_types:
+        type_names = [nt.name for nt in neuron_types]
+        if len(set(type_names)) != len(type_names):
+            seen_nt: set[str] = set()
+            dup_nt = sorted({n for n in type_names if n in seen_nt or seen_nt.add(n)})
+            prefix = (
+                f"Area {area_name!r} Layer {layer_name!r}: "
+                if area_name or layer_name
+                else ""
+            )
+            raise ValueError(f"{prefix}duplicate NeuronType name(s) {dup_nt}")
+        has_frac = [nt is not None and nt.fraction is not None for nt in neuron_types]
+        if any(has_frac) and not all(has_frac):
+            prefix = (
+                f"Area {area_name!r} Layer {layer_name!r}: "
+                if area_name or layer_name
+                else ""
+            )
+            raise ValueError(
+                f"{prefix}partial NeuronType.fraction declaration "
+                "(some set, some None); declare fractions on every NeuronType "
+                "in the layer or on none"
+            )
+        if all(has_frac):
+            raw: dict[str, float] = {}
+            for nt in neuron_types:
+                if isinstance(nt.fraction, (bool, np.bool_)) or not is_finite_real_scalar(
+                    nt.fraction
+                ):
+                    raise ValueError(
+                        f"NeuronType {nt.name!r}: fraction must be a finite real number; "
+                        f"got {nt.fraction!r}"
+                    )
+                fv = float(nt.fraction)
+                if fv < 0.0:
+                    raise ValueError(
+                        f"NeuronType {nt.name!r}: fraction must be >= 0; got {nt.fraction!r}"
+                    )
+                raw[nt.name] = fv
+            total = sum(raw.values())
+            if not math.isfinite(total) or total <= 0.0:
+                raise ValueError(
+                    f"NeuronType.fraction values must sum to a positive finite number; "
+                    f"got {total!r}"
+                )
+            return {name: value / total for name, value in raw.items()}
     names = [nt.name for nt in neuron_types] or ["E"]
     even = 1.0 / len(names)
     return {name: even for name in names}
@@ -607,7 +657,9 @@ def _apply_scale_n(tensor: NeuronalTensor, record: ScaleN, changes: list[Provena
                 continue
             # Reuse the existing allocation checks: whatever the bridge would
             # refuse for these fractions is refused here, not re-implemented.
-            fracs = _check_cell_type_fractions(_layer_fractions(layer))
+            fracs = _check_cell_type_fractions(
+                _layer_fractions(layer, area_name=area.name, layer_name=layer.name)
+            )
             counts = _counts_from_fractions(new_n, fracs)
             for name, frac in fracs.items():
                 if frac > 0.0 and counts.get(name, 0) == 0:
@@ -629,6 +681,7 @@ def _apply_scale_n(tensor: NeuronalTensor, record: ScaleN, changes: list[Provena
 
 
 def _find_area(tensor: NeuronalTensor, area_name: str) -> Any:
+    _refuse_duplicate_area_names(tensor)
     for area in tensor.areas:
         if area.name == area_name:
             return area
@@ -643,6 +696,11 @@ def _apply_geometry(
         pose = area.pose
         if edit.translation_scale is not None:
             scaled = tuple(v * edit.translation_scale for v in pose.translation)
+            if not all(math.isfinite(v) for v in scaled):
+                raise ValueError(
+                    f"G refuses areas.{area.name}.pose.translation: "
+                    f"scaled translation {scaled!r} is not finite"
+                )
             if tuple(scaled) != tuple(pose.translation):
                 changes.append(
                     ProvenanceEntry(
@@ -655,6 +713,11 @@ def _apply_geometry(
                 pose.translation = tuple(scaled)
         if edit.rotation_deg is not None:
             rotated = float(pose.rotation_deg) + float(edit.rotation_deg)
+            if not math.isfinite(rotated):
+                raise ValueError(
+                    f"G refuses areas.{area.name}.pose.rotation_deg: "
+                    f"rotated angle {rotated!r} is not finite"
+                )
             if rotated != float(pose.rotation_deg):
                 changes.append(
                     ProvenanceEntry(
@@ -667,6 +730,11 @@ def _apply_geometry(
                 pose.rotation_deg = rotated
         if edit.translation is not None:
             shifted = tuple(v + d for v, d in zip(pose.translation, edit.translation))
+            if not all(math.isfinite(v) for v in shifted):
+                raise ValueError(
+                    f"G refuses areas.{area.name}.pose.translation: "
+                    f"shifted translation {shifted!r} is not finite"
+                )
             if tuple(shifted) != tuple(pose.translation):
                 changes.append(
                     ProvenanceEntry(
@@ -709,6 +777,7 @@ def _connection_address_table(
     then index, then area connections by index. Shared by all four
     per-connection axes (``Theta_C``, ``Theta_X``, ``W_0``, ``H_0``).
     """
+    _refuse_duplicate_area_names(tensor)
     table: dict[str, tuple[str, int, int]] = {}
     for area_idx, area in enumerate(tensor.areas):
         for conn_idx in range(len(area.inter_connections)):
@@ -833,13 +902,12 @@ def _checked_nonnegative(value: Any, address: str, field: str, stored: Any) -> f
 
     Mirrors the ``W_0`` stored-gain check: only finite values >= 0 rescale.
     """
-    try:
-        checked = float(value)
-    except (TypeError, ValueError):
+    if isinstance(value, (bool, np.bool_)) or not is_finite_real_scalar(value):
         raise ValueError(
             f"{address}: stored {field} {stored!r} is negative or not finite"
         )
-    if not (math.isfinite(checked) and checked >= 0.0):
+    checked = float(value)
+    if checked < 0.0:
         raise ValueError(
             f"{address}: stored {field} {stored!r} is negative or not finite"
         )
@@ -960,7 +1028,8 @@ def _apply_theta_x(
                 )
         raw_tau = conn.static.dT_ms
         new_tau: Optional[float] = None
-        if raw_tau is not None:  # None = undeclared: left untouched, no entry
+        tau_requested = record.tau_factor != 1.0 or record.tau_jitter > 0.0
+        if tau_requested and raw_tau is not None:  # None = undeclared: left untouched, no entry
             old_tau = _checked_nonnegative(
                 raw_tau, f"Theta_X refuses {address}.static.dT_ms", "dT_ms", raw_tau
             )
@@ -1023,16 +1092,17 @@ def _apply_theta_c(
         raw_delay = conn.delay_ms
         new_delay: Optional[float] = None
         delay_touched = False
-        if raw_delay is not None:  # None = undeclared: left untouched, no entry
+        delay_requested = record.delay_factor != 1.0 or record.delay_jitter > 0.0
+        if delay_requested and raw_delay is not None:  # None = undeclared: left untouched, no entry
             old_delay = _checked_nonnegative(
                 raw_delay, f"Theta_C refuses {address}.delay_ms", "delay_ms", raw_delay
             )
             u = _draw_multiplier(rng, record.delay_jitter)
             candidate = old_delay * record.delay_factor * u
-            if not (math.isfinite(candidate) and candidate >= 0.0):
+            if not (math.isfinite(candidate) and (candidate > 0.0 or old_delay == 0.0)):
                 raise ValueError(
                     f"Theta_C refuses {address}.delay_ms: "
-                    f"rescaled delay_ms {candidate!r} is not finite and >= 0"
+                    f"rescaled delay_ms {candidate!r} is not positive-finite"
                 )
             if candidate != old_delay:
                 new_delay = candidate
@@ -1049,15 +1119,17 @@ def _apply_theta_c(
         raw_prob = conn.probability
         new_prob: Optional[float] = None
         prob_touched = False
-        if raw_prob is not None:  # None = undeclared: left untouched, no entry
-            try:
-                old_prob = float(raw_prob)
-            except (TypeError, ValueError):
+        prob_requested = (
+            record.probability_factor != 1.0 or record.probability_jitter > 0.0
+        )
+        if prob_requested and raw_prob is not None:  # None = undeclared: left untouched, no entry
+            if isinstance(raw_prob, (bool, np.bool_)) or not is_finite_real_scalar(raw_prob):
                 raise ValueError(
                     f"Theta_C refuses {address}.probability: "
                     f"stored probability {raw_prob!r} is not in (0, 1]"
                 )
-            if not (math.isfinite(old_prob) and 0.0 < old_prob <= 1.0):
+            old_prob = float(raw_prob)
+            if not (0.0 < old_prob <= 1.0):
                 raise ValueError(
                     f"Theta_C refuses {address}.probability: "
                     f"stored probability {raw_prob!r} is not in (0, 1]"
@@ -1095,9 +1167,13 @@ def _apply_theta_c(
             kwargs["delay_ms"] = new_delay
         if prob_touched:
             kwargs["probability"] = new_prob
-        _stage_rebuilt(
-            inter_new, cross_new, kind, area_idx, conn_idx, replace(conn, **kwargs)
-        )
+        # Update only touched field(s) on a shallow copy (the tensor itself
+        # was deep-copied by augment) so dataclass __post_init__ does not
+        # re-validate an untouched partner field.
+        rebuilt = copy.copy(conn)
+        for field_name, field_value in kwargs.items():
+            object.__setattr__(rebuilt, field_name, field_value)
+        _stage_rebuilt(inter_new, cross_new, kind, area_idx, conn_idx, rebuilt)
     _flush_rebuilt(tensor, inter_new, cross_new)
 
 
@@ -1124,16 +1200,11 @@ def _apply_h0(
             continue
         # H is a signed relative state: any finite stored value (negative
         # included) shifts; only a non-finite stored value is refused.
-        try:
-            old = float(raw)
-        except (TypeError, ValueError):
+        if isinstance(raw, (bool, np.bool_)) or not is_finite_real_scalar(raw):
             raise ValueError(
                 f"H_0 refuses {address!r}: stored H {raw!r} is not finite"
             )
-        if not math.isfinite(old):
-            raise ValueError(
-                f"H_0 refuses {address!r}: stored H {raw!r} is not finite"
-            )
+        old = float(raw)
         u = _draw_absolute(rng, record.jitter)
         new = old + record.offset + u
         if not math.isfinite(new):
