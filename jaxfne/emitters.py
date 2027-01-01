@@ -20,6 +20,8 @@ import jax.numpy as jnp
 import numpy as np
 
 from ._hdp_adaptive import (
+    PopulationRestoringLayout,
+    ThetaChannelSpec,
     bind_theta_to_plant,
     expected_h_shape as _expected_h_shape,
     initial_theta_vector,
@@ -4044,14 +4046,6 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
     u_abs_max_arr = jnp.asarray(u_abs_max, dtype=jdtype)
     syn_abs_max_arr = jnp.asarray(syn_abs_max, dtype=jdtype)
 
-    def _bound_state(v_s, u_s, syn_s):
-        """Clamp carried emitter state to finite hard bounds (overflow/underflow guard)."""
-        return (
-            jnp.clip(v_s, v_floor_arr, v_ceiling_arr),
-            jnp.clip(u_s, -u_abs_max_arr, u_abs_max_arr),
-            jnp.clip(syn_s, -syn_abs_max_arr, syn_abs_max_arr),
-        )
-
     if silence_mask is not None:
         s_mask = silence_mask.astype(jdtype)
     else:
@@ -4106,14 +4100,18 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
         # A traced bound (jit, grad or vmap over w_min or w_max) has no value to check here.
         if not _holds_tracer(w_min, w_max) and np.any(np.asarray(w_min) > np.asarray(w_max)):
             raise ValueError(f"w_min ({w_min}) must be <= w_max ({w_max})")
-        eta_arr = jnp.asarray(eta, dtype=jdtype)
-        decay_x = jnp.exp(-dt / jnp.asarray(tau_x_ms, dtype=jdtype))
+        eta_arr: jax.Array | None = jnp.asarray(eta, dtype=jdtype)
+        decay_x: jax.Array | None = jnp.exp(-dt / jnp.asarray(tau_x_ms, dtype=jdtype))
         w_min_arr = jnp.asarray(w_min, dtype=jdtype)
         w_max_arr = jnp.asarray(w_max, dtype=jdtype)
         exc_mask = _excitatory_edges(weight, resolve_receptor_index(edges))
         zero = jnp.asarray(0.0, dtype=jdtype)
-        w_lo = jnp.where(exc_mask, jnp.maximum(w_min_arr, zero), jnp.minimum(w_min_arr, zero))
-        w_hi = jnp.where(exc_mask, jnp.maximum(w_max_arr, zero), jnp.minimum(w_max_arr, zero))
+        w_lo: jax.Array | None = jnp.where(
+            exc_mask, jnp.maximum(w_min_arr, zero), jnp.minimum(w_min_arr, zero)
+        )
+        w_hi: jax.Array | None = jnp.where(
+            exc_mask, jnp.maximum(w_max_arr, zero), jnp.minimum(w_max_arr, zero)
+        )
         if init_state is not None and "w" in init_state:
             w0 = jnp.asarray(init_state["w"], dtype=jdtype)
         else:
@@ -4122,117 +4120,67 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
             x0 = jnp.asarray(init_state["x"], dtype=jdtype)
         else:
             x0 = jnp.zeros((n_neurons,), dtype=jdtype)
-        init_p = (*init, w0, x0)
-        sched_p = (
-            jnp.zeros((int(n_steps), n_neurons), dtype=jdtype)
-            if drive_schedule is None
-            else drive_schedule.astype(jdtype)
-        )
-
-        def step_plastic(carry, xs_t):
-            """Homeostasis + online homeostatic synaptic plasticity."""
-            sched_t, noise_t = xs_t
-            v, u, prev_spikes, syn_state, r, w, x = carry
-            edge_current = w * syn_state  # plastic weights
-            syn = _segment_sum(edge_current, post, n_neurons)
-            g = jnp.clip(k_gain_arr * (r_star_arr - r), g_min_arr, g_max_arr)
-            current_native = drive + sched_t + syn + noise_coef * noise_t + g
-            dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
-            v_next = v + dt * dv
-            u_next = u + dt * du
-            v_next = jnp.where(s_mask > 0.5, v_next, c)
-            spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
-            spikes = spikes_bool.astype(jdtype)
-            v_reset = jnp.where(spikes_bool, c, v_next)
-            u_reset = jnp.where(spikes_bool, u_next + d, u_next)
-            syn_next = syn_state * decay + spikes[pre]
-            r_next = jnp.clip(
-                r_star_arr + (r - r_star_arr) * decay_r + alpha_arr * spikes, 0.0, r_max_arr
-            )
-            x_next = x * decay_x + spikes  # presynaptic trace
-            # Homeostatic synaptic scaling: dw = eta*(r* - r_post)*x_pre, clipped without crossing zero.
-            dw = eta_arr * (r_star_arr - r_next[post]) * x_next[pre]
-            w_next = jnp.clip(w + dt * dw, w_lo, w_hi)
-            v_reset, u_reset, syn_next = _bound_state(v_reset, u_reset, syn_next)
-            source_proxy = _source_proxy_from_components(
-                current_native, spikes, source_scale, dtype=jdtype
-            )
-            outputs = (v_reset, spikes, source_proxy, g, r_next)
-            if record_weight_trace:
-                outputs = (*outputs, w_next)
-            return (v_reset, u_reset, spikes, syn_next, r_next, w_next, x_next), outputs
-
-        if record_weight_trace:
-            final, (voltages, spikes, sources, g_bias, r_trace, w_trace) = scan_with_noise(
-                step_plastic, init_p, (sched_p, bulk_noise), unroll=unroll
-            )
-        else:
-            final, (voltages, spikes, sources, g_bias, r_trace) = scan_with_noise(
-                step_plastic, init_p, (sched_p, bulk_noise), unroll=unroll
-            )
-            w_trace = None
+        init_scan: tuple[jax.Array, ...] = (*init, w0, x0)
     else:
-        if drive_schedule is None:
-            sched = jnp.zeros((int(n_steps), n_neurons), dtype=jdtype)
-        else:
-            sched = drive_schedule.astype(jdtype)
+        eta_arr = None
+        decay_x = None
+        w_lo = None
+        w_hi = None
+        init_scan = init
 
-        def step(carry, xs_t):
-            """Step with homeostasis (None schedule = exact-zero schedule)."""
-            sched_t, noise_t = xs_t
-            v, u, prev_spikes, syn_state, r = carry
-
-            # Synaptic current
-            edge_current = weight * syn_state
-            syn = _segment_sum(edge_current, post, n_neurons)
-
-            # Homeostatic excitability bias: tax hyperactive, subsidize silent
-            g = jnp.clip(k_gain_arr * (r_star_arr - r), g_min_arr, g_max_arr)
-
-            # Effective input current
-            current_native = drive + sched_t + syn + noise_coef * noise_t + g
-
-            # Izhikevich dynamics
-            dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
-            v_next = v + dt * dv
-            u_next = u + dt * du
-
-            # Apply silence_mask
-            v_next = jnp.where(s_mask > 0.5, v_next, c)
-            spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
-            spikes = spikes_bool.astype(jdtype)
-
-            # Reset voltage and recovery variable on spike
-            v_reset = jnp.where(spikes_bool, c, v_next)
-            u_reset = jnp.where(spikes_bool, u_next + d, u_next)
-
-            # Update synaptic state
-            syn_next = syn_state * decay + spikes[pre]
-
-            # Update activity trace: slow leak toward r_star, jump on spike
-            r_next = jnp.clip(
-                r_star_arr + (r - r_star_arr) * decay_r + alpha_arr * spikes, 0.0, r_max_arr
-            )
-
-            # Hard state bounds: overflow/underflow guard (no effect in normal regime)
-            v_reset, u_reset, syn_next = _bound_state(v_reset, u_reset, syn_next)
-
-            # Proxy current for field source
-            source_proxy = _source_proxy_from_components(
-                current_native, spikes, source_scale, dtype=jdtype
-            )
-
-            return (v_reset, u_reset, spikes, syn_next, r_next), (
-                v_reset,
-                spikes,
-                source_proxy,
-                g,
-                r_next,
-            )
-
-        final, (voltages, spikes, sources, g_bias, r_trace) = scan_with_noise(
-            step, init, (sched, bulk_noise), unroll=unroll
-        )
+    sched = (
+        jnp.zeros((int(n_steps), n_neurons), dtype=jdtype)
+        if drive_schedule is None
+        else drive_schedule.astype(jdtype)
+    )
+    has_custom_vq = params.v_lin is not None
+    cfg = _EdgeIzhHomScanConfig(
+        n_neurons=int(n_neurons),
+        n_steps=int(n_steps),
+        unroll=unroll,
+        dtype=jnp.dtype(jdtype).name,
+        has_custom_vq=has_custom_vq,
+        enable_plasticity=enable_plasticity,
+        record_weight_trace=record_weight_trace,
+    )
+    consts = _EdgeIzhHomScanConsts(
+        a=a,
+        b=b,
+        v_lin=vq[0] if has_custom_vq else None,
+        v_const=vq[1] if has_custom_vq else None,
+        c=c,
+        d=d,
+        drive=drive,
+        source_scale=source_scale,
+        dt=dt,
+        noise_coef=noise_coef,
+        pre=pre,
+        post=post,
+        weight=weight,
+        decay=decay,
+        s_mask=s_mask,
+        r_star=r_star_arr,
+        decay_r=decay_r,
+        alpha=alpha_arr,
+        k_gain=k_gain_arr,
+        g_min=g_min_arr,
+        g_max=g_max_arr,
+        r_max=r_max_arr,
+        v_floor=v_floor_arr,
+        v_ceiling=v_ceiling_arr,
+        u_abs_max=u_abs_max_arr,
+        syn_abs_max=syn_abs_max_arr,
+        eta=eta_arr,
+        decay_x=decay_x,
+        w_lo=w_lo,
+        w_hi=w_hi,
+    )
+    final, scan_outputs = _run_edge_izh_hom_scan(cfg, consts, init_scan, sched, bulk_noise)
+    if enable_plasticity and record_weight_trace:
+        voltages, spikes, sources, g_bias, r_trace, w_trace = scan_outputs
+    else:
+        voltages, spikes, sources, g_bias, r_trace = scan_outputs
+        w_trace = None
 
     final_state = {
         "v": final[0],
@@ -4257,6 +4205,173 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
             diagnostics_dict["w_trace"] = w_trace  # (n_steps, n_edges) plastic-weight trajectory
 
     return voltages, spikes, sources, diagnostics_dict
+
+
+class _EdgeIzhHomScanConfig(NamedTuple):
+    """Hashable static configuration for :func:`_run_edge_izh_hom_scan`."""
+
+    n_neurons: int
+    n_steps: int
+    unroll: int
+    dtype: str
+    has_custom_vq: bool
+    enable_plasticity: bool
+    record_weight_trace: bool
+
+
+class _EdgeIzhHomScanConsts(NamedTuple):
+    """Explicit traced array inputs for :func:`_run_edge_izh_hom_scan`."""
+
+    a: jax.Array
+    b: jax.Array
+    v_lin: jax.Array | None
+    v_const: jax.Array | None
+    c: jax.Array
+    d: jax.Array
+    drive: jax.Array
+    source_scale: jax.Array
+    dt: jax.Array
+    noise_coef: jax.Array
+    pre: jax.Array
+    post: jax.Array
+    weight: jax.Array
+    decay: jax.Array
+    s_mask: jax.Array
+    r_star: jax.Array
+    decay_r: jax.Array
+    alpha: jax.Array
+    k_gain: jax.Array
+    g_min: jax.Array
+    g_max: jax.Array
+    r_max: jax.Array
+    v_floor: jax.Array
+    v_ceiling: jax.Array
+    u_abs_max: jax.Array
+    syn_abs_max: jax.Array
+    eta: jax.Array | None
+    decay_x: jax.Array | None
+    w_lo: jax.Array | None
+    w_hi: jax.Array | None
+
+
+@partial(jax.jit, static_argnums=(0,))
+def _run_edge_izh_hom_scan(
+    cfg: _EdgeIzhHomScanConfig,
+    consts: _EdgeIzhHomScanConsts,
+    init: tuple[jax.Array, ...],
+    sched: jax.Array,
+    bulk_noise: Any,
+):
+    """Hoisted scan kernel for :func:`simulate_edge_recurrent_izhikevich_homeostatic`."""
+    jdtype = _dtype_from_policy(cfg.dtype)
+    vq = (
+        (consts.v_lin, consts.v_const)
+        if cfg.has_custom_vq
+        else (IZH_V_LIN_STANDARD, IZH_V_CONST_STANDARD)
+    )
+
+    def _bound_state(v_s, u_s, syn_s):
+        return (
+            jnp.clip(v_s, consts.v_floor, consts.v_ceiling),
+            jnp.clip(u_s, -consts.u_abs_max, consts.u_abs_max),
+            jnp.clip(syn_s, -consts.syn_abs_max, consts.syn_abs_max),
+        )
+
+    if cfg.enable_plasticity:
+
+        def step_plastic(carry, xs_t):
+            """Homeostasis + online homeostatic synaptic plasticity."""
+            sched_t, noise_t = xs_t
+            v, u, prev_spikes, syn_state, r, w, x = carry
+            edge_current = w * syn_state  # plastic weights
+            syn = _segment_sum(edge_current, consts.post, cfg.n_neurons)
+            g = jnp.clip(consts.k_gain * (consts.r_star - r), consts.g_min, consts.g_max)
+            current_native = consts.drive + sched_t + syn + consts.noise_coef * noise_t + g
+            dv, du = _izhikevich_dv_du(v, u, current_native, consts.a, consts.b, vq=vq)
+            v_next = v + consts.dt * dv
+            u_next = u + consts.dt * du
+            v_next = jnp.where(consts.s_mask > 0.5, v_next, consts.c)
+            spikes_bool = (v_next >= 30.0) & (consts.s_mask > 0.5)
+            spikes = spikes_bool.astype(jdtype)
+            v_reset = jnp.where(spikes_bool, consts.c, v_next)
+            u_reset = jnp.where(spikes_bool, u_next + consts.d, u_next)
+            syn_next = syn_state * consts.decay + spikes[consts.pre]
+            r_next = jnp.clip(
+                consts.r_star + (r - consts.r_star) * consts.decay_r + consts.alpha * spikes,
+                0.0,
+                consts.r_max,
+            )
+            x_next = x * consts.decay_x + spikes  # presynaptic trace
+            # Homeostatic synaptic scaling: dw = eta*(r* - r_post)*x_pre, clipped without crossing zero.
+            dw = consts.eta * (consts.r_star - r_next[consts.post]) * x_next[consts.pre]
+            w_next = jnp.clip(w + consts.dt * dw, consts.w_lo, consts.w_hi)
+            v_reset, u_reset, syn_next = _bound_state(v_reset, u_reset, syn_next)
+            source_proxy = _source_proxy_from_components(
+                current_native, spikes, consts.source_scale, dtype=jdtype
+            )
+            outputs: tuple[Any, ...] = (v_reset, spikes, source_proxy, g, r_next)
+            if cfg.record_weight_trace:
+                outputs = (*outputs, w_next)
+            return (v_reset, u_reset, spikes, syn_next, r_next, w_next, x_next), outputs
+
+        return scan_with_noise(step_plastic, init, (sched, bulk_noise), unroll=cfg.unroll)
+
+    def step(carry, xs_t):
+        """Step with homeostasis (None schedule = exact-zero schedule)."""
+        sched_t, noise_t = xs_t
+        v, u, prev_spikes, syn_state, r = carry
+
+        # Synaptic current
+        edge_current = consts.weight * syn_state
+        syn = _segment_sum(edge_current, consts.post, cfg.n_neurons)
+
+        # Homeostatic excitability bias: tax hyperactive, subsidize silent
+        g = jnp.clip(consts.k_gain * (consts.r_star - r), consts.g_min, consts.g_max)
+
+        # Effective input current
+        current_native = consts.drive + sched_t + syn + consts.noise_coef * noise_t + g
+
+        # Izhikevich dynamics
+        dv, du = _izhikevich_dv_du(v, u, current_native, consts.a, consts.b, vq=vq)
+        v_next = v + consts.dt * dv
+        u_next = u + consts.dt * du
+
+        # Apply silence_mask
+        v_next = jnp.where(consts.s_mask > 0.5, v_next, consts.c)
+        spikes_bool = (v_next >= 30.0) & (consts.s_mask > 0.5)
+        spikes = spikes_bool.astype(jdtype)
+
+        # Reset voltage and recovery variable on spike
+        v_reset = jnp.where(spikes_bool, consts.c, v_next)
+        u_reset = jnp.where(spikes_bool, u_next + consts.d, u_next)
+
+        # Update synaptic state
+        syn_next = syn_state * consts.decay + spikes[consts.pre]
+
+        # Update activity trace: slow leak toward r_star, jump on spike
+        r_next = jnp.clip(
+            consts.r_star + (r - consts.r_star) * consts.decay_r + consts.alpha * spikes,
+            0.0,
+            consts.r_max,
+        )
+
+        # Hard state bounds: overflow/underflow guard (no effect in normal regime)
+        v_reset, u_reset, syn_next = _bound_state(v_reset, u_reset, syn_next)
+
+        # Proxy current for field source
+        source_proxy = _source_proxy_from_components(
+            current_native, spikes, consts.source_scale, dtype=jdtype
+        )
+
+        return (v_reset, u_reset, spikes, syn_next, r_next), (
+            v_reset,
+            spikes,
+            source_proxy,
+            g,
+            r_next,
+        )
+
+    return scan_with_noise(step, init, (sched, bulk_noise), unroll=cfg.unroll)
 
 
 # Default per-cell-type relative size used by HDP's size-scaled input-current
@@ -4948,14 +5063,6 @@ def simulate_edge_recurrent_izhikevich_hdp(
             e_mask = jnp.ones((n_neurons,), dtype=jdtype)
         tau_H_arr = jnp.where(e_mask > 0.5, tau_H_E_s, tau_H_I_s).astype(jdtype)
 
-    def _bound_state(v_s, u_s, syn_s):
-        """Clamp carried emitter state to finite hard bounds (overflow/underflow guard)."""
-        return (
-            jnp.clip(v_s, v_floor_arr, v_ceiling_arr),
-            jnp.clip(u_s, -u_abs_max_arr, u_abs_max_arr),
-            jnp.clip(syn_s, -syn_abs_max_arr, syn_abs_max_arr),
-        )
-
     if silence_mask is not None:
         s_mask = silence_mask.astype(jdtype)
     else:
@@ -4984,6 +5091,8 @@ def simulate_edge_recurrent_izhikevich_hdp(
     )
     _validate_edge_delays_nonnegative_eager(edges)
     has_nonzero_delay = _edge_delays_any_positive(edges)
+    bufsize = 0
+    delay_steps_arr: jax.Array | None = None
     if has_nonzero_delay:
         max_delay = _edge_max_delay_steps(edges)
         bufsize = max_delay + 1
@@ -5134,343 +5243,122 @@ def simulate_edge_recurrent_izhikevich_hdp(
     dt_s = dt / jnp.asarray(1000.0, dtype=jdtype)
     tau_factor = dt / tau_i if h_dim == 1 else (dt / tau_i)[:, None]
 
-    def step(carry, xs_t):
-        """HDP step: population restoring or node-local income/spending plasticity."""
-        if has_nonzero_delay:
-            t_idx, sched_t, noise_t = xs_t
-            spike_hist = carry[-1]
-            carry_core = carry[:-1]
-        else:
-            sched_t, noise_t = xs_t
-            carry_core = carry
-
-        if pop_layout is not None:
-            v, u, prev_spikes, syn_state, H_pop, theta_S = carry_core
-            w_eff, a_eff = bind_theta_to_plant(
-                theta_S,
-                pop_layout,
-                a_base=a,
-                w_ceiling=w_ceiling_arr,
-            )
-            edge_current = w_eff * syn_state
-            syn = _segment_sum(edge_current, post, n_neurons)
-            current_native = (drive + sched_t) * s_mask + syn + noise_coef * noise_t
-            e_vec = population_rate_error(prev_spikes, pop_layout, dt_ms=dt, dtype=jdtype)
-            dH, d_theta = population_restoring_derivatives(H_pop, e_vec, pop_layout, dtype=jdtype)
-            H_next = H_pop + dt_s * dH
-            theta_next = jnp.clip(theta_S + dt_s * d_theta, theta_lo, theta_hi)
-            dv, du = _izhikevich_dv_du(v, u, current_native, a_eff, b, vq=vq)
-            v_next = v + dt * dv
-            u_next = u + dt * du
-            v_next = jnp.where(s_mask > 0.5, v_next, c)
-            spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
-            spikes = spikes_bool.astype(jdtype)
-            v_reset = jnp.where(spikes_bool, c, v_next)
-            u_reset = jnp.where(spikes_bool, u_next + d, u_next)
-            if has_nonzero_delay:
-                presyn = _delayed_presynaptic_spikes(
-                    spikes, spike_hist, t_idx, pre, delay_steps_arr
-                )
-                syn_next = syn_state * decay + presyn
-                slot = jnp.mod(t_idx, bufsize)
-                spike_hist_next = spike_hist.at[slot].set(spikes)
-            else:
-                syn_next = syn_state * decay + spikes[pre]
-            v_reset, u_reset, syn_next = _bound_state(v_reset, u_reset, syn_next)
-            source_proxy = _source_proxy_from_components(
-                current_native, spikes, source_scale, dtype=jdtype
-            )
-            H_rec = H_next if record_h_idx_j is None else jnp.take(H_next, record_h_idx_j, axis=0)
-            if record_weight_trace:
-                w_rec = w_eff if record_w_idx_j is None else jnp.take(w_eff, record_w_idx_j, axis=0)
-                outputs = (v_reset, spikes, source_proxy, H_rec, theta_next, w_rec)
-            else:
-                outputs = (v_reset, spikes, source_proxy, H_rec, theta_next)
-            carry_out = (v_reset, u_reset, spikes, syn_next, H_next, theta_next)
-            if has_nonzero_delay:
-                carry_out = carry_out + (spike_hist_next,)
-            return carry_out, outputs
-
-        if enable_boundary_stabilization:
-            v, u, prev_spikes, syn_state, H, w, r_bar = carry_core
-
-            # (1) Synaptic current and native input
-            edge_current = w * syn_state
-            syn = _segment_sum(edge_current, post, n_neurons)
-            current_native = (drive + sched_t) + syn + noise_coef * noise_t
-
-            # (2) Homeostatic current from h = H - 1
-            h = H - 1.0
-            I_H = -g_H_arr * h
-            current_total = current_native + I_H
-
-            # (3) Integrate neuron (Izhikevich)
-            dv, du = _izhikevich_dv_du(v, u, current_total, a, b, vq=vq)
-            v_next = v + dt * dv
-            u_next = u + dt * du
-            v_next = jnp.where(s_mask > 0.5, v_next, c)
-            spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
-            spikes = spikes_bool.astype(jdtype)
-            v_reset = jnp.where(spikes_bool, c, v_next)
-            u_reset = jnp.where(spikes_bool, u_next + d, u_next)
-            if has_nonzero_delay:
-                presyn = _delayed_presynaptic_spikes(
-                    spikes, spike_hist, t_idx, pre, delay_steps_arr
-                )
-                syn_next = syn_state * decay + presyn
-                slot = jnp.mod(t_idx, bufsize)
-                spike_hist_next = spike_hist.at[slot].set(spikes)
-            else:
-                syn_next = syn_state * decay + spikes[pre]
-
-            # (4) Update rate filter: r_bar_{n+1} = r_bar_n + (dt_s / tau_r) * (spikes / dt_s - r_bar_n)
-            r_inst = spikes / dt_s
-            r_bar_next = r_bar + (dt_s / tau_r_arr) * (r_inst - r_bar)
-
-            # (5) Boundary drives S_L and S_H
-            S_L = k_L_arr * (jax.nn.softplus(beta_arr * (r_L_arr - r_bar_next)) / beta_arr)
-            S_H = k_H_arr * (jax.nn.softplus(beta_arr * (r_bar_next - r_H_arr)) / beta_arr)
-
-            # (6) Barrier force: -B'(h) = c/(h+0.9)^2 - d/(9-h)^2
-            dist_floor = jnp.clip(h + 0.9, barrier_eps_arr, None)
-            dist_ceil = jnp.clip(9.0 - h, barrier_eps_arr, None)
-            minus_B_prime = (c_arr / (dist_floor * dist_floor)) - (d_arr / (dist_ceil * dist_ceil))
-
-            # (7) dh/dt = (-K_H * h - S_L + S_H - B'(h)) / tau_H
-            dh = (-K_H_arr * h - S_L + S_H + minus_B_prime) / tau_H_arr
-            h_next = h + dt_s * dh
-            h_next = jnp.clip(h_next, -0.9 + barrier_eps_arr, 9.0 - barrier_eps_arr)
-            H_next = h_next + 1.0
-
-            # (8) Plastic weights
-            if has_plastic_weights:
-                H_pre = H_next[pre]
-                H_post = H_next[post]
-                if hdp_rule == "signed_linear":
-                    rule_basis = H_post - H_pre
-                elif hdp_rule == "signed_quadratic":
-                    diff = H_post - H_pre
-                    rule_basis = diff * jnp.abs(diff)
-                elif hdp_rule == "hebbian_product":
-                    rule_basis = H_pre * H_post
-                else:
-                    rule_basis = H_post - H_pre
-
-                wmag = jnp.abs(w)
-                dw_exc = K_HDP_arr * rule_basis * wmag
-                dw_inh = -K_HDP_arr * rule_basis * wmag
-                dw_w_ctrl = K_w_ctrl_arr * (wmag_baseline_arr - wmag)
-                dw = jnp.where(exc_mask, dw_exc, dw_inh) + dw_w_ctrl
-                wmag_next = jnp.clip(wmag + dt * dw, w_floor_arr, w_ceiling_arr)
-                w_next = jnp.where(exc_mask, wmag_next, -wmag_next)
-                if plastic_edge is not None:
-                    w_next = jnp.where(plastic_edge, w_next, w)
-            else:
-                w_next = w
-
-            v_reset, u_reset, syn_next = _bound_state(v_reset, u_reset, syn_next)
-            source_proxy = _source_proxy_from_components(
-                current_total, spikes, source_scale, dtype=jdtype
-            )
-
-            if record_weight_trace:
-                outputs = (v_reset, spikes, source_proxy, H_next, w_next, r_bar_next, I_H)
-            else:
-                outputs = (v_reset, spikes, source_proxy, H_next, r_bar_next, I_H)
-            if record_boundary_components:
-                outputs = outputs + (S_L, S_H, minus_B_prime, dh)
-            if record_edge_current:
-                outputs = outputs + (edge_current,)
-            carry_out = (v_reset, u_reset, spikes, syn_next, H_next, w_next, r_bar_next)
-            if has_nonzero_delay:
-                carry_out = carry_out + (spike_hist_next,)
-            return carry_out, outputs
-
-        v, u, prev_spikes, syn_state, H, w = carry_core
-
-        # (1) Synaptic current.
-        edge_current = w * syn_state
-        syn = _segment_sum(edge_current, post, n_neurons)
-        wmag = jnp.abs(w)
-        W_burden = _segment_sum(wmag, pre, n_neurons)
-        # NOTE: uses the carry (previous-step) H, one step lagged behind H_next
-        # computed below in (2) -- negligible at small dt but not exact. Also
-        # note dH_income below is alpha*syn only, so the extra current this
-        if h_dim == 1:
-            h_readout = H
-            syn_h = syn
-            prev_spikes_h = prev_spikes
-            W_burden_h = W_burden
-        else:
-            h_readout = jnp.matmul(H, readout, precision=jax.lax.Precision.HIGHEST)
-            syn_h = syn[:, None]
-            prev_spikes_h = prev_spikes[:, None]
-            W_burden_h = W_burden[:, None]
-        boost = 1.0 + H_boost_gain_arr * jnp.maximum(0.0, 1.0 - h_readout)
-        current_native = (drive + sched_t) * boost + syn + noise_coef * noise_t
-
-        # (2) Update H_i: income from incoming synaptic current, spending
-        # from the neuron's own previous-step firing and outgoing weight
-        # burden (prev_spikes avoids circularity with this step's spikes,
-        # which are only known after step 4). Passive income restores H toward
-        # 1 without an explicit linear controller (rho_passive/H_i**2).
-        # W_burden is an abs-sum over a neuron's outgoing edges (E and I
-        # pooled) -- intentional metabolic-cost framing (both excitation and
-        # inhibition consume resources), not an E/I-signed drive term; it can
-        # therefore stay near-constant even while HDP redistributes weight
-        # between E and I edges on the same neuron.
-        dist_floor = jnp.clip(H - H_min_arr, barrier_eps_arr, None)
-        dist_ceil = jnp.clip(H_max_arr - H, barrier_eps_arr, None)
-        barrier_force = barrier_c_arr / (dist_floor * dist_floor) - barrier_d_arr / (
-            dist_ceil * dist_ceil
-        )
-        dH_income = alpha_arr * syn_h + beta_arr
-        dH_rate = (
-            -gamma_arr * H * prev_spikes_h
-        )  # H-taxed: output spending scaled by resource level
-        dH_weight = -delta_arr * W_burden_h
-        dH_passive = rho_passive_arr / jnp.maximum(
-            H * H, 1e-8
-        )  # Passive income: stronger at low H -- NOTE this
-        # term is >=0 everywhere H>0, so it can cushion H near the floor but can NEVER pull H back
-        # down from above H*=1 on its own. Root-caused 2026-07-01 (F-017/F-019): with gamma=delta=0
-        # (DEFAULT_HDP's own base kwargs), dH_income/dH_rate/dH_weight/dH_passive are ALL >=0, so
-        # nothing opposes upward drift except barrier_force very close to H_max -- confirmed via the
-        # full rho_passive sweep (scripts/hdp_v2_rho_sweep.py): H_max_obs pinned near H_max=10 across
-        # nearly the entire swept range, at every rho_passive value, because H is only ever stopped by
-        # the hard clip, never by a real restoring force. K_ctrl_arr*(1-H) is genuinely two-sided
-        # (positive below H*=1, negative above) -- reviving it as a live term below closes this gap.
-        dH_ctrl = K_ctrl_arr * (1.0 - H)  # Revived 2026-07-01 -- was dead code (computed, unused).
-        dH = dH_income + dH_rate + dH_weight + dH_passive + dH_ctrl + barrier_force
-        if h_dim > 1:
-            dH = dH + jnp.matmul(H, coupling.T, precision=jax.lax.Precision.HIGHEST)
-        H_next = jnp.clip(H + tau_factor * dH, H_min_arr, H_max_arr)
-
-        # (3) Update plastic weights from the updated H_i using the selected rule family.
-        # All rules use postsynaptic-indexed weight updates (sign safety applied via exc_mask).
-        if h_dim == 1:
-            H_pre = H_next[pre]
-            H_post = H_next[post]
-        else:
-            H_pre = jnp.matmul(H_next[pre], readout, precision=jax.lax.Precision.HIGHEST)
-            H_post = jnp.matmul(H_next[post], readout, precision=jax.lax.Precision.HIGHEST)
-
-        # Compute rule basis per edge, depending on hdp_rule.
-        # signed_linear: basis ~ (H_post - H_pre), flipped to preserve postsynaptic-indexing invariant
-        # signed_quadratic: basis ~ (H_post - H_pre)|H_post - H_pre|, preserving quadratic shape
-        # hebbian_product: basis ~ H_pre * H_post, applied symmetrically
-        if hdp_rule == "signed_linear":
-            rule_basis = H_post - H_pre
-        elif hdp_rule == "signed_quadratic":
-            diff = H_post - H_pre
-            rule_basis = diff * jnp.abs(diff)
-        elif hdp_rule == "hebbian_product":
-            rule_basis = H_pre * H_post
-        else:
-            raise ValueError(
-                f"Unknown hdp_rule: {hdp_rule}. Must be one of: signed_linear, signed_quadratic, hebbian_product"
-            )
-
-        # NOTE: dw is proportional to the edge's current wmag (multiplicative
-        # rule) -- an edge clipped to w_floor gets a proportionally tiny
-        # learning signal and stops evolving in practice. Intentional (mirrors
-        # multiplicative/log-domain plasticity rules and keeps dw scale-free
-        # across a wide weight range), but not swap-in-additive without
-        # re-verifying every tuned preset's dynamics -- external review 2026-07-14.
-        if has_plastic_weights:
-            dw_exc = K_HDP_arr * rule_basis * wmag
-            dw_inh = -K_HDP_arr * rule_basis * wmag
-            dw_w_ctrl = K_w_ctrl_arr * (wmag_baseline_arr - wmag)
-            dw = jnp.where(exc_mask, dw_exc, dw_inh) + dw_w_ctrl
-            wmag_next = jnp.clip(wmag + dt * dw, w_floor_arr, w_ceiling_arr)
-            w_next = jnp.where(exc_mask, wmag_next, -wmag_next)
-            if plastic_edge is not None:
-                w_next = jnp.where(plastic_edge, w_next, w)
-        else:
-            w_next = w
-
-        # (4) Integrate the neuron (Izhikevich) and detect spikes.
-        dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
-        v_next = v + dt * dv
-        u_next = u + dt * du
-        v_next = jnp.where(s_mask > 0.5, v_next, c)
-        spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
-        spikes = spikes_bool.astype(jdtype)
-        v_reset = jnp.where(spikes_bool, c, v_next)
-        u_reset = jnp.where(spikes_bool, u_next + d, u_next)
-        if has_nonzero_delay:
-            presyn = _delayed_presynaptic_spikes(spikes, spike_hist, t_idx, pre, delay_steps_arr)
-            syn_next = syn_state * decay + presyn
-            slot = jnp.mod(t_idx, bufsize)
-            spike_hist_next = spike_hist.at[slot].set(spikes)
-        else:
-            syn_next = syn_state * decay + spikes[pre]
-
-        # (5) Spikes consume H_i (discrete drain on neurons that just fired).
-        # NOTE: intentionally NOT divided by tau_i (see docstring) -- at any
-        # nonzero C_spike this drain is the same absolute size regardless of a
-        # neuron's size-scaled tau_i, so it does not follow the "larger/slower
-        # neurons adapt slower" contract the continuous dH/dt terms follow.
-        # C_spike=0.0 in every shipped preset today, so this is currently
-        # inert everywhere; flagged, not changed, without re-verifying presets
-        # that would enable it -- external review 2026-07-14.
-        if _c_spike_off:
-            # Bit-exact skip: C_spike=0 with finite 0/1 spikes makes the drain
-            # bitwise +0, and H_next is already clipped above, so
-            # clip(H_next - 0) == H_next == clip(H_next). I-006: covered by
-            # tests/test_h_boundary_isolated.py.
-            H_final = H_next
-        else:
-            spike_drain = spikes if h_dim == 1 else spikes[:, None]
-            H_final = jnp.clip(
-                H_next - C_spike_arr * spike_drain,
-                H_min_arr,
-                H_max_arr,
-            )
-
-        v_reset, u_reset, syn_next = _bound_state(v_reset, u_reset, syn_next)
-        source_proxy = _source_proxy_from_components(
-            current_native, spikes, source_scale, dtype=jdtype
-        )
-        H_rec = H_final if record_h_idx_j is None else jnp.take(H_final, record_h_idx_j, axis=0)
-        if record_weight_trace:
-            w_rec = w_next if record_w_idx_j is None else jnp.take(w_next, record_w_idx_j, axis=0)
-            outputs = (v_reset, spikes, source_proxy, H_rec, w_rec)
-        else:
-            outputs = (v_reset, spikes, source_proxy, H_rec)
-        if record_dH_components:
-            outputs = outputs + (dH_income, dH_rate, dH_weight, dH_passive, barrier_force)
-        if record_edge_current:
-            outputs = outputs + (edge_current,)
-        carry_out = (v_reset, u_reset, spikes, syn_next, H_final, w_next)
-        if has_nonzero_delay:
-            carry_out = carry_out + (spike_hist_next,)
-        return carry_out, outputs
-
     if pop_layout is not None:
-        hw_indices = (3, 5) if record_weight_trace else (3,)
+        hw_indices: tuple[int, ...] = (3, 5) if record_weight_trace else (3,)
+        pop_channel_kinds = tuple(ch.kind for ch in pop_layout.channels)
+        pop_scalars: tuple[float, ...] = (
+            float(pop_layout.lambda_),
+            float(pop_layout.tau_H_s),
+            float(pop_layout.tau_theta_s),
+            float(pop_layout.setpoint_E_hz),
+            float(pop_layout.setpoint_I_hz),
+        )
+        pop_consts: _EdgeIzhHDPPopConsts | None = _EdgeIzhHDPPopConsts(
+            B=pop_layout.B,
+            e_mask=pop_layout.e_mask,
+            i_mask=pop_layout.i_mask,
+            w_sign=pop_layout.w_sign,
+            w_baseline=pop_layout.w_baseline,
+            edge_mask=pop_layout.channels[0].edge_mask,
+            neuron_mask=pop_layout.channels[1].neuron_mask,
+            theta_lo=theta_lo,
+            theta_hi=theta_hi,
+        )
     else:
         hw_indices = (3, 4) if record_weight_trace else (3,)
-    if has_nonzero_delay:
-        final, scan_outputs = _scan_hw_strided(
-            step,
-            init,
-            (step_indices_arr, sched, bulk_noise),
-            n_steps,
-            int(record_stride_n),
-            hw_indices,
-            unroll=unroll,
-        )
-    else:
-        final, scan_outputs = _scan_hw_strided(
-            step,
-            init,
-            (sched, bulk_noise),
-            n_steps,
-            int(record_stride_n),
-            hw_indices,
-            unroll=unroll,
-        )
+        pop_channel_kinds = ()
+        pop_scalars = ()
+        pop_consts = None
+
+    has_custom_vq = params.v_lin is not None
+    cfg = _EdgeIzhHDPScanConfig(
+        n_neurons=int(n_neurons),
+        n_steps=int(n_steps),
+        unroll=unroll,
+        dtype=jnp.dtype(jdtype).name,
+        has_custom_vq=has_custom_vq,
+        h_dim=h_dim,
+        has_pop_layout=pop_layout is not None,
+        pop_channel_kinds=pop_channel_kinds,
+        pop_scalars=pop_scalars,
+        enable_boundary_stabilization=bool(enable_boundary_stabilization),
+        has_nonzero_delay=bool(has_nonzero_delay),
+        bufsize=int(bufsize),
+        has_plastic_weights=has_plastic_weights,
+        has_plastic_edge=plastic_edge is not None,
+        hdp_rule=hdp_rule,
+        c_spike_off=_c_spike_off,
+        record_dH_components=bool(record_dH_components),
+        record_edge_current=bool(record_edge_current),
+        record_weight_trace=bool(record_weight_trace),
+        record_boundary_components=bool(record_boundary_components),
+        record_stride=int(record_stride_n),
+        has_record_h_idx=record_h_idx_j is not None,
+        has_record_w_idx=record_w_idx_j is not None,
+        hw_indices=hw_indices,
+    )
+    consts = _EdgeIzhHDPScanConsts(
+        a=a,
+        b=b,
+        v_lin=vq[0] if has_custom_vq else None,
+        v_const=vq[1] if has_custom_vq else None,
+        c=c,
+        d=d,
+        drive=drive,
+        source_scale=source_scale,
+        dt=dt,
+        dt_s=dt_s,
+        tau_factor=tau_factor,
+        noise_coef=noise_coef,
+        pre=pre,
+        post=post,
+        decay=decay,
+        exc_mask=exc_mask,
+        s_mask=s_mask,
+        readout=readout,
+        coupling=coupling,
+        H_min=H_min_arr,
+        H_max=H_max_arr,
+        alpha=alpha_arr,
+        beta=beta_arr,
+        gamma=gamma_arr,
+        delta=delta_arr,
+        C_spike=C_spike_arr,
+        K_HDP=K_HDP_arr,
+        K_ctrl=K_ctrl_arr,
+        K_w_ctrl=K_w_ctrl_arr,
+        wmag_baseline=wmag_baseline_arr,
+        rho_passive=rho_passive_arr,
+        barrier_c=barrier_c_arr,
+        barrier_d=barrier_d_arr,
+        barrier_eps=barrier_eps_arr,
+        w_floor=w_floor_arr,
+        w_ceiling=w_ceiling_arr,
+        v_floor=v_floor_arr,
+        v_ceiling=v_ceiling_arr,
+        u_abs_max=u_abs_max_arr,
+        syn_abs_max=syn_abs_max_arr,
+        H_boost_gain=H_boost_gain_arr,
+        delay_steps=delay_steps_arr,
+        plastic_edge=plastic_edge,
+        record_h_idx=record_h_idx_j,
+        record_w_idx=record_w_idx_j,
+        c_b=c_arr if enable_boundary_stabilization else None,
+        d_b=d_arr if enable_boundary_stabilization else None,
+        K_H=K_H_arr if enable_boundary_stabilization else None,
+        g_H=g_H_arr if enable_boundary_stabilization else None,
+        k_L=k_L_arr if enable_boundary_stabilization else None,
+        k_H=k_H_arr if enable_boundary_stabilization else None,
+        r_L=r_L_arr if enable_boundary_stabilization else None,
+        r_H=r_H_arr if enable_boundary_stabilization else None,
+        tau_r=tau_r_arr if enable_boundary_stabilization else None,
+        tau_H=tau_H_arr if enable_boundary_stabilization else None,
+    )
+    xs: tuple[Any, ...] = (
+        (step_indices_arr, sched, bulk_noise) if has_nonzero_delay else (sched, bulk_noise)
+    )
+    final, scan_outputs = _run_edge_izh_hdp_scan(cfg, consts, pop_consts, init, xs)
+
     if pop_layout is not None:
         if record_weight_trace:
             voltages, spikes, sources, H_trace, theta_trace, w_trace = scan_outputs
@@ -5593,6 +5481,532 @@ def simulate_edge_recurrent_izhikevich_hdp(
             1, dtype=jnp.int32
         )
     return voltages, spikes, sources, diagnostics_dict
+
+
+class _EdgeIzhHDPScanConfig(NamedTuple):
+    """Hashable static configuration for :func:`_run_edge_izh_hdp_scan`."""
+
+    n_neurons: int
+    n_steps: int
+    unroll: int
+    dtype: str
+    has_custom_vq: bool
+    h_dim: int
+    has_pop_layout: bool
+    pop_channel_kinds: tuple[str, ...]
+    pop_scalars: tuple[float, ...]
+    enable_boundary_stabilization: bool
+    has_nonzero_delay: bool
+    bufsize: int
+    has_plastic_weights: bool
+    has_plastic_edge: bool
+    hdp_rule: str
+    c_spike_off: bool
+    record_dH_components: bool
+    record_edge_current: bool
+    record_weight_trace: bool
+    record_boundary_components: bool
+    record_stride: int
+    has_record_h_idx: bool
+    has_record_w_idx: bool
+    hw_indices: tuple[int, ...]
+
+
+class _EdgeIzhHDPPopConsts(NamedTuple):
+    """Explicit traced array inputs for population-locality HDP."""
+
+    B: jax.Array
+    e_mask: jax.Array
+    i_mask: jax.Array
+    w_sign: jax.Array
+    w_baseline: jax.Array
+    edge_mask: jax.Array | None
+    neuron_mask: jax.Array | None
+    theta_lo: jax.Array
+    theta_hi: jax.Array
+
+
+class _EdgeIzhHDPScanConsts(NamedTuple):
+    """Explicit traced array inputs for :func:`_run_edge_izh_hdp_scan`."""
+
+    a: jax.Array
+    b: jax.Array
+    v_lin: jax.Array | None
+    v_const: jax.Array | None
+    c: jax.Array
+    d: jax.Array
+    drive: jax.Array
+    source_scale: jax.Array
+    dt: jax.Array
+    dt_s: jax.Array
+    tau_factor: jax.Array
+    noise_coef: jax.Array
+    pre: jax.Array
+    post: jax.Array
+    decay: jax.Array
+    exc_mask: jax.Array
+    s_mask: jax.Array
+    readout: jax.Array
+    coupling: jax.Array
+    H_min: jax.Array
+    H_max: jax.Array
+    alpha: jax.Array
+    beta: jax.Array
+    gamma: jax.Array
+    delta: jax.Array
+    C_spike: jax.Array
+    K_HDP: jax.Array
+    K_ctrl: jax.Array
+    K_w_ctrl: jax.Array
+    wmag_baseline: jax.Array
+    rho_passive: jax.Array
+    barrier_c: jax.Array
+    barrier_d: jax.Array
+    barrier_eps: jax.Array
+    w_floor: jax.Array
+    w_ceiling: jax.Array
+    v_floor: jax.Array
+    v_ceiling: jax.Array
+    u_abs_max: jax.Array
+    syn_abs_max: jax.Array
+    H_boost_gain: jax.Array
+    delay_steps: jax.Array | None
+    plastic_edge: jax.Array | None
+    record_h_idx: jax.Array | None
+    record_w_idx: jax.Array | None
+    c_b: jax.Array | None
+    d_b: jax.Array | None
+    K_H: jax.Array | None
+    g_H: jax.Array | None
+    k_L: jax.Array | None
+    k_H: jax.Array | None
+    r_L: jax.Array | None
+    r_H: jax.Array | None
+    tau_r: jax.Array | None
+    tau_H: jax.Array | None
+
+
+@partial(jax.jit, static_argnums=(0,))
+def _run_edge_izh_hdp_scan(
+    cfg: _EdgeIzhHDPScanConfig,
+    consts: _EdgeIzhHDPScanConsts,
+    pop_consts: _EdgeIzhHDPPopConsts | None,
+    init: tuple[jax.Array, ...],
+    xs: tuple[Any, ...],
+):
+    """Hoisted scan kernel for :func:`simulate_edge_recurrent_izhikevich_hdp`."""
+    jdtype = _dtype_from_policy(cfg.dtype)
+    vq = (
+        (consts.v_lin, consts.v_const)
+        if cfg.has_custom_vq
+        else (IZH_V_LIN_STANDARD, IZH_V_CONST_STANDARD)
+    )
+    pop_layout: PopulationRestoringLayout | None = None
+    if cfg.has_pop_layout:
+        assert pop_consts is not None
+        channels = (
+            ThetaChannelSpec(
+                name="edge_channel_0",
+                kind=cfg.pop_channel_kinds[0],  # type: ignore[arg-type]
+                initial=0.0,
+                bounds_lo=0.0,
+                bounds_hi=0.0,
+                edge_mask=pop_consts.edge_mask,
+            ),
+            ThetaChannelSpec(
+                name="intrinsic_channel_1",
+                kind=cfg.pop_channel_kinds[1],  # type: ignore[arg-type]
+                initial=0.0,
+                bounds_lo=0.0,
+                bounds_hi=0.0,
+                neuron_mask=pop_consts.neuron_mask,
+            ),
+        )
+        lam_s, tau_H_s, tau_theta_s, sp_E_hz, sp_I_hz = cfg.pop_scalars
+        pop_layout = PopulationRestoringLayout(
+            h_dim=cfg.h_dim,
+            channels=channels,
+            B=pop_consts.B,
+            lambda_=lam_s,
+            tau_H_s=tau_H_s,
+            tau_theta_s=tau_theta_s,
+            setpoint_E_hz=sp_E_hz,
+            setpoint_I_hz=sp_I_hz,
+            e_mask=pop_consts.e_mask,
+            i_mask=pop_consts.i_mask,
+            w_sign=pop_consts.w_sign,
+            w_baseline=pop_consts.w_baseline,
+        )
+
+    def _bound_state(v_s, u_s, syn_s):
+        return (
+            jnp.clip(v_s, consts.v_floor, consts.v_ceiling),
+            jnp.clip(u_s, -consts.u_abs_max, consts.u_abs_max),
+            jnp.clip(syn_s, -consts.syn_abs_max, consts.syn_abs_max),
+        )
+
+    def step(carry, xs_t):
+        """HDP step: population restoring or node-local income/spending plasticity."""
+        if cfg.has_nonzero_delay:
+            t_idx, sched_t, noise_t = xs_t
+            spike_hist = carry[-1]
+            carry_core = carry[:-1]
+        else:
+            sched_t, noise_t = xs_t
+            carry_core = carry
+
+        if pop_layout is not None:
+            assert pop_consts is not None
+            v, u, prev_spikes, syn_state, H_pop, theta_S = carry_core
+            w_eff, a_eff = bind_theta_to_plant(
+                theta_S,
+                pop_layout,
+                a_base=consts.a,
+                w_ceiling=consts.w_ceiling,
+            )
+            edge_current = w_eff * syn_state
+            syn = _segment_sum(edge_current, consts.post, cfg.n_neurons)
+            current_native = (
+                (consts.drive + sched_t) * consts.s_mask + syn + consts.noise_coef * noise_t
+            )
+            e_vec = population_rate_error(
+                prev_spikes, pop_layout, dt_ms=consts.dt, dtype=jdtype
+            )
+            dH, d_theta = population_restoring_derivatives(
+                H_pop, e_vec, pop_layout, dtype=jdtype
+            )
+            H_next = H_pop + consts.dt_s * dH
+            theta_next = jnp.clip(
+                theta_S + consts.dt_s * d_theta, pop_consts.theta_lo, pop_consts.theta_hi
+            )
+            dv, du = _izhikevich_dv_du(v, u, current_native, a_eff, consts.b, vq=vq)
+            v_next = v + consts.dt * dv
+            u_next = u + consts.dt * du
+            v_next = jnp.where(consts.s_mask > 0.5, v_next, consts.c)
+            spikes_bool = (v_next >= 30.0) & (consts.s_mask > 0.5)
+            spikes = spikes_bool.astype(jdtype)
+            v_reset = jnp.where(spikes_bool, consts.c, v_next)
+            u_reset = jnp.where(spikes_bool, u_next + consts.d, u_next)
+            if cfg.has_nonzero_delay:
+                presyn = _delayed_presynaptic_spikes(
+                    spikes, spike_hist, t_idx, consts.pre, consts.delay_steps
+                )
+                syn_next = syn_state * consts.decay + presyn
+                slot = jnp.mod(t_idx, cfg.bufsize)
+                spike_hist_next = spike_hist.at[slot].set(spikes)
+            else:
+                syn_next = syn_state * consts.decay + spikes[consts.pre]
+            v_reset, u_reset, syn_next = _bound_state(v_reset, u_reset, syn_next)
+            source_proxy = _source_proxy_from_components(
+                current_native, spikes, consts.source_scale, dtype=jdtype
+            )
+            H_rec = (
+                H_next
+                if not cfg.has_record_h_idx
+                else jnp.take(H_next, consts.record_h_idx, axis=0)
+            )
+            if cfg.record_weight_trace:
+                w_rec = (
+                    w_eff
+                    if not cfg.has_record_w_idx
+                    else jnp.take(w_eff, consts.record_w_idx, axis=0)
+                )
+                outputs: tuple[Any, ...] = (
+                    v_reset,
+                    spikes,
+                    source_proxy,
+                    H_rec,
+                    theta_next,
+                    w_rec,
+                )
+            else:
+                outputs = (v_reset, spikes, source_proxy, H_rec, theta_next)
+            carry_out: tuple[Any, ...] = (v_reset, u_reset, spikes, syn_next, H_next, theta_next)
+            if cfg.has_nonzero_delay:
+                carry_out = carry_out + (spike_hist_next,)
+            return carry_out, outputs
+
+        if cfg.enable_boundary_stabilization:
+            v, u, prev_spikes, syn_state, H, w, r_bar = carry_core
+
+            # (1) Synaptic current and native input
+            edge_current = w * syn_state
+            syn = _segment_sum(edge_current, consts.post, cfg.n_neurons)
+            current_native = (consts.drive + sched_t) + syn + consts.noise_coef * noise_t
+
+            # (2) Homeostatic current from h = H - 1
+            h = H - 1.0
+            I_H = -consts.g_H * h
+            current_total = current_native + I_H
+
+            # (3) Integrate neuron (Izhikevich)
+            dv, du = _izhikevich_dv_du(v, u, current_total, consts.a, consts.b, vq=vq)
+            v_next = v + consts.dt * dv
+            u_next = u + consts.dt * du
+            v_next = jnp.where(consts.s_mask > 0.5, v_next, consts.c)
+            spikes_bool = (v_next >= 30.0) & (consts.s_mask > 0.5)
+            spikes = spikes_bool.astype(jdtype)
+            v_reset = jnp.where(spikes_bool, consts.c, v_next)
+            u_reset = jnp.where(spikes_bool, u_next + consts.d, u_next)
+            if cfg.has_nonzero_delay:
+                presyn = _delayed_presynaptic_spikes(
+                    spikes, spike_hist, t_idx, consts.pre, consts.delay_steps
+                )
+                syn_next = syn_state * consts.decay + presyn
+                slot = jnp.mod(t_idx, cfg.bufsize)
+                spike_hist_next = spike_hist.at[slot].set(spikes)
+            else:
+                syn_next = syn_state * consts.decay + spikes[consts.pre]
+
+            # (4) Update rate filter: r_bar_{n+1} = r_bar_n + (dt_s / tau_r) * (spikes / dt_s - r_bar_n)
+            r_inst = spikes / consts.dt_s
+            r_bar_next = r_bar + (consts.dt_s / consts.tau_r) * (r_inst - r_bar)
+
+            # (5) Boundary drives S_L and S_H
+            S_L = consts.k_L * (
+                jax.nn.softplus(consts.beta * (consts.r_L - r_bar_next)) / consts.beta
+            )
+            S_H = consts.k_H * (
+                jax.nn.softplus(consts.beta * (r_bar_next - consts.r_H)) / consts.beta
+            )
+
+            # (6) Barrier force: -B'(h) = c/(h+0.9)^2 - d/(9-h)^2
+            dist_floor = jnp.clip(h + 0.9, consts.barrier_eps, None)
+            dist_ceil = jnp.clip(9.0 - h, consts.barrier_eps, None)
+            minus_B_prime = (consts.c_b / (dist_floor * dist_floor)) - (
+                consts.d_b / (dist_ceil * dist_ceil)
+            )
+
+            # (7) dh/dt = (-K_H * h - S_L + S_H - B'(h)) / tau_H
+            dh = (-consts.K_H * h - S_L + S_H + minus_B_prime) / consts.tau_H
+            h_next = h + consts.dt_s * dh
+            h_next = jnp.clip(h_next, -0.9 + consts.barrier_eps, 9.0 - consts.barrier_eps)
+            H_next = h_next + 1.0
+
+            # (8) Plastic weights
+            if cfg.has_plastic_weights:
+                H_pre = H_next[consts.pre]
+                H_post = H_next[consts.post]
+                if cfg.hdp_rule == "signed_linear":
+                    rule_basis = H_post - H_pre
+                elif cfg.hdp_rule == "signed_quadratic":
+                    diff = H_post - H_pre
+                    rule_basis = diff * jnp.abs(diff)
+                elif cfg.hdp_rule == "hebbian_product":
+                    rule_basis = H_pre * H_post
+                else:
+                    rule_basis = H_post - H_pre
+
+                wmag = jnp.abs(w)
+                dw_exc = consts.K_HDP * rule_basis * wmag
+                dw_inh = -consts.K_HDP * rule_basis * wmag
+                dw_w_ctrl = consts.K_w_ctrl * (consts.wmag_baseline - wmag)
+                dw = jnp.where(consts.exc_mask, dw_exc, dw_inh) + dw_w_ctrl
+                wmag_next = jnp.clip(wmag + consts.dt * dw, consts.w_floor, consts.w_ceiling)
+                w_next = jnp.where(consts.exc_mask, wmag_next, -wmag_next)
+                if cfg.has_plastic_edge:
+                    w_next = jnp.where(consts.plastic_edge, w_next, w)
+            else:
+                w_next = w
+
+            v_reset, u_reset, syn_next = _bound_state(v_reset, u_reset, syn_next)
+            source_proxy = _source_proxy_from_components(
+                current_total, spikes, consts.source_scale, dtype=jdtype
+            )
+
+            if cfg.record_weight_trace:
+                outputs = (v_reset, spikes, source_proxy, H_next, w_next, r_bar_next, I_H)
+            else:
+                outputs = (v_reset, spikes, source_proxy, H_next, r_bar_next, I_H)
+            if cfg.record_boundary_components:
+                outputs = outputs + (S_L, S_H, minus_B_prime, dh)
+            if cfg.record_edge_current:
+                outputs = outputs + (edge_current,)
+            carry_out = (v_reset, u_reset, spikes, syn_next, H_next, w_next, r_bar_next)
+            if cfg.has_nonzero_delay:
+                carry_out = carry_out + (spike_hist_next,)
+            return carry_out, outputs
+
+        v, u, prev_spikes, syn_state, H, w = carry_core
+
+        # (1) Synaptic current.
+        edge_current = w * syn_state
+        syn = _segment_sum(edge_current, consts.post, cfg.n_neurons)
+        wmag = jnp.abs(w)
+        W_burden = _segment_sum(wmag, consts.pre, cfg.n_neurons)
+        # NOTE: uses the carry (previous-step) H, one step lagged behind H_next
+        # computed below in (2) -- negligible at small dt but not exact. Also
+        # note dH_income below is alpha*syn only, so the extra current this
+        if cfg.h_dim == 1:
+            h_readout = H
+            syn_h = syn
+            prev_spikes_h = prev_spikes
+            W_burden_h = W_burden
+        else:
+            h_readout = jnp.matmul(H, consts.readout, precision=jax.lax.Precision.HIGHEST)
+            syn_h = syn[:, None]
+            prev_spikes_h = prev_spikes[:, None]
+            W_burden_h = W_burden[:, None]
+        boost = 1.0 + consts.H_boost_gain * jnp.maximum(0.0, 1.0 - h_readout)
+        current_native = (consts.drive + sched_t) * boost + syn + consts.noise_coef * noise_t
+
+        # (2) Update H_i: income from incoming synaptic current, spending
+        # from the neuron's own previous-step firing and outgoing weight
+        # burden (prev_spikes avoids circularity with this step's spikes,
+        # which are only known after step 4). Passive income restores H toward
+        # 1 without an explicit linear controller (rho_passive/H_i**2).
+        # W_burden is an abs-sum over a neuron's outgoing edges (E and I
+        # pooled) -- intentional metabolic-cost framing (both excitation and
+        # inhibition consume resources), not an E/I-signed drive term; it can
+        # therefore stay near-constant even while HDP redistributes weight
+        # between E and I edges on the same neuron.
+        dist_floor = jnp.clip(H - consts.H_min, consts.barrier_eps, None)
+        dist_ceil = jnp.clip(consts.H_max - H, consts.barrier_eps, None)
+        barrier_force = consts.barrier_c / (dist_floor * dist_floor) - consts.barrier_d / (
+            dist_ceil * dist_ceil
+        )
+        dH_income = consts.alpha * syn_h + consts.beta
+        dH_rate = (
+            -consts.gamma * H * prev_spikes_h
+        )  # H-taxed: output spending scaled by resource level
+        dH_weight = -consts.delta * W_burden_h
+        dH_passive = consts.rho_passive / jnp.maximum(
+            H * H, 1e-8
+        )  # Passive income: stronger at low H -- NOTE this
+        # term is >=0 everywhere H>0, so it can cushion H near the floor but can NEVER pull H back
+        # down from above H*=1 on its own. Root-caused 2026-07-01 (F-017/F-019): with gamma=delta=0
+        # (DEFAULT_HDP's own base kwargs), dH_income/dH_rate/dH_weight/dH_passive are ALL >=0, so
+        # nothing opposes upward drift except barrier_force very close to H_max -- confirmed via the
+        # full rho_passive sweep (scripts/hdp_v2_rho_sweep.py): H_max_obs pinned near H_max=10 across
+        # nearly the entire swept range, at every rho_passive value, because H is only ever stopped by
+        # the hard clip, never by a real restoring force. K_ctrl_arr*(1-H) is genuinely two-sided
+        # (positive below H*=1, negative above) -- reviving it as a live term below closes this gap.
+        dH_ctrl = consts.K_ctrl * (1.0 - H)  # Revived 2026-07-01 -- was dead code (computed, unused).
+        dH = dH_income + dH_rate + dH_weight + dH_passive + dH_ctrl + barrier_force
+        if cfg.h_dim > 1:
+            dH = dH + jnp.matmul(H, consts.coupling.T, precision=jax.lax.Precision.HIGHEST)
+        H_next = jnp.clip(H + consts.tau_factor * dH, consts.H_min, consts.H_max)
+
+        # (3) Update plastic weights from the updated H_i using the selected rule family.
+        # All rules use postsynaptic-indexed weight updates (sign safety applied via exc_mask).
+        if cfg.h_dim == 1:
+            H_pre = H_next[consts.pre]
+            H_post = H_next[consts.post]
+        else:
+            H_pre = jnp.matmul(H_next[consts.pre], consts.readout, precision=jax.lax.Precision.HIGHEST)
+            H_post = jnp.matmul(H_next[consts.post], consts.readout, precision=jax.lax.Precision.HIGHEST)
+
+        # Compute rule basis per edge, depending on hdp_rule.
+        # signed_linear: basis ~ (H_post - H_pre), flipped to preserve postsynaptic-indexing invariant
+        # signed_quadratic: basis ~ (H_post - H_pre)|H_post - H_pre|, preserving quadratic shape
+        # hebbian_product: basis ~ H_pre * H_post, applied symmetrically
+        if cfg.hdp_rule == "signed_linear":
+            rule_basis = H_post - H_pre
+        elif cfg.hdp_rule == "signed_quadratic":
+            diff = H_post - H_pre
+            rule_basis = diff * jnp.abs(diff)
+        elif cfg.hdp_rule == "hebbian_product":
+            rule_basis = H_pre * H_post
+        else:
+            raise ValueError(
+                f"Unknown hdp_rule: {cfg.hdp_rule}. Must be one of: signed_linear, signed_quadratic, hebbian_product"
+            )
+
+        # NOTE: dw is proportional to the edge's current wmag (multiplicative
+        # rule) -- an edge clipped to w_floor gets a proportionally tiny
+        # learning signal and stops evolving in practice. Intentional (mirrors
+        # multiplicative/log-domain plasticity rules and keeps dw scale-free
+        # across a wide weight range), but not swap-in-additive without
+        # re-verifying every tuned preset's dynamics -- external review 2026-07-14.
+        if cfg.has_plastic_weights:
+            dw_exc = consts.K_HDP * rule_basis * wmag
+            dw_inh = -consts.K_HDP * rule_basis * wmag
+            dw_w_ctrl = consts.K_w_ctrl * (consts.wmag_baseline - wmag)
+            dw = jnp.where(consts.exc_mask, dw_exc, dw_inh) + dw_w_ctrl
+            wmag_next = jnp.clip(wmag + consts.dt * dw, consts.w_floor, consts.w_ceiling)
+            w_next = jnp.where(consts.exc_mask, wmag_next, -wmag_next)
+            if cfg.has_plastic_edge:
+                w_next = jnp.where(consts.plastic_edge, w_next, w)
+        else:
+            w_next = w
+
+        # (4) Integrate the neuron (Izhikevich) and detect spikes.
+        dv, du = _izhikevich_dv_du(v, u, current_native, consts.a, consts.b, vq=vq)
+        v_next = v + consts.dt * dv
+        u_next = u + consts.dt * du
+        v_next = jnp.where(consts.s_mask > 0.5, v_next, consts.c)
+        spikes_bool = (v_next >= 30.0) & (consts.s_mask > 0.5)
+        spikes = spikes_bool.astype(jdtype)
+        v_reset = jnp.where(spikes_bool, consts.c, v_next)
+        u_reset = jnp.where(spikes_bool, u_next + consts.d, u_next)
+        if cfg.has_nonzero_delay:
+            presyn = _delayed_presynaptic_spikes(
+                spikes, spike_hist, t_idx, consts.pre, consts.delay_steps
+            )
+            syn_next = syn_state * consts.decay + presyn
+            slot = jnp.mod(t_idx, cfg.bufsize)
+            spike_hist_next = spike_hist.at[slot].set(spikes)
+        else:
+            syn_next = syn_state * consts.decay + spikes[consts.pre]
+
+        # (5) Spikes consume H_i (discrete drain on neurons that just fired).
+        # NOTE: intentionally NOT divided by tau_i (see docstring) -- at any
+        # nonzero C_spike this drain is the same absolute size regardless of a
+        # neuron's size-scaled tau_i, so it does not follow the "larger/slower
+        # neurons adapt slower" contract the continuous dH/dt terms follow.
+        # C_spike=0.0 in every shipped preset today, so this is currently
+        # inert everywhere; flagged, not changed, without re-verifying presets
+        # that would enable it -- external review 2026-07-14.
+        if cfg.c_spike_off:
+            # Bit-exact skip: C_spike=0 with finite 0/1 spikes makes the drain
+            # bitwise +0, and H_next is already clipped above, so
+            # clip(H_next - 0) == H_next == clip(H_next). I-006: covered by
+            # tests/test_h_boundary_isolated.py.
+            H_final = H_next
+        else:
+            spike_drain = spikes if cfg.h_dim == 1 else spikes[:, None]
+            H_final = jnp.clip(
+                H_next - consts.C_spike * spike_drain,
+                consts.H_min,
+                consts.H_max,
+            )
+
+        v_reset, u_reset, syn_next = _bound_state(v_reset, u_reset, syn_next)
+        source_proxy = _source_proxy_from_components(
+            current_native, spikes, consts.source_scale, dtype=jdtype
+        )
+        H_rec = (
+            H_final
+            if not cfg.has_record_h_idx
+            else jnp.take(H_final, consts.record_h_idx, axis=0)
+        )
+        if cfg.record_weight_trace:
+            w_rec = (
+                w_next
+                if not cfg.has_record_w_idx
+                else jnp.take(w_next, consts.record_w_idx, axis=0)
+            )
+            outputs = (v_reset, spikes, source_proxy, H_rec, w_rec)
+        else:
+            outputs = (v_reset, spikes, source_proxy, H_rec)
+        if cfg.record_dH_components:
+            outputs = outputs + (dH_income, dH_rate, dH_weight, dH_passive, barrier_force)
+        if cfg.record_edge_current:
+            outputs = outputs + (edge_current,)
+        carry_out = (v_reset, u_reset, spikes, syn_next, H_final, w_next)
+        if cfg.has_nonzero_delay:
+            carry_out = carry_out + (spike_hist_next,)
+        return carry_out, outputs
+
+    return _scan_hw_strided(
+        step,
+        init,
+        xs,
+        cfg.n_steps,
+        cfg.record_stride,
+        cfg.hw_indices,
+        unroll=cfg.unroll,
+    )
 
 
 def standard_receptor_tau_table(dtype: str = "float32") -> jax.Array:
