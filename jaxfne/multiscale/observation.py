@@ -25,6 +25,18 @@ def _is_bool_like(value: Any) -> bool:
     return False
 
 
+def _as_finite_float(value: Any, name: str) -> float:
+    if _is_bool_like(value):
+        raise ValueError(f"{name} must not be bool, got {value!r}")
+    try:
+        out = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite real scalar, got {value!r}") from exc
+    if not math.isfinite(out):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    return out
+
+
 def _as_float_array(value: Any, dtype: Any = None) -> jax.Array:
     arr = jnp.asarray(value)
     if jnp.issubdtype(arr.dtype, jnp.floating):
@@ -104,10 +116,8 @@ def laminar_csd_from_dipole(
     When ``column_area_m2 is None``, preserves unscaled ``nA`` proxy semantics and records
     ``units="nA_proxy_unscaled"``.
     """
-    if _is_bool_like(dz_bin_m):
-        raise ValueError(f"dz_bin_m must not be bool, got {dz_bin_m!r}")
-    dz_f = float(dz_bin_m)
-    if not (math.isfinite(dz_f) and dz_f > 0.0):
+    dz_f = _as_finite_float(dz_bin_m, "dz_bin_m")
+    if dz_f <= 0.0:
         raise ValueError(f"dz_bin_m must be finite and > 0, got {dz_bin_m}")
     if _is_bool_like(n_bins) or _is_bool_like(idx_soma) or _is_bool_like(idx_dend):
         raise ValueError("n_bins, idx_soma, and idx_dend must not be bool")
@@ -115,10 +125,8 @@ def laminar_csd_from_dipole(
         raise ValueError("idx_soma and idx_dend must be distinct valid bin indices")
     area_f: float | None = None
     if column_area_m2 is not None:
-        if _is_bool_like(column_area_m2):
-            raise ValueError(f"column_area_m2 must not be bool, got {column_area_m2!r}")
-        area_f = float(column_area_m2)
-        if not (math.isfinite(area_f) and area_f > 0.0):
+        area_f = _as_finite_float(column_area_m2, "column_area_m2")
+        if area_f <= 0.0:
             raise ValueError(f"column_area_m2 must be finite and > 0, got {column_area_m2}")
     i_ax = _as_float_array(i_axial_nA)
     if i_ax.ndim not in (1, 2):
@@ -188,17 +196,11 @@ def onesided_psd_and_bandpower(
     Removes the sample mean and applies one-sided weights (1 at DC and even-N Nyquist,
     2 at interior bins) so ``sum(power_bins) == var(signal)`` identically for any ``N`` and ``dt_s``.
     """
-    if _is_bool_like(dt_s):
-        raise ValueError(f"dt_s must not be bool, got {dt_s!r}")
-    dt_s_f = float(dt_s)
-    if not (math.isfinite(dt_s_f) and dt_s_f > 0.0):
+    dt_s_f = _as_finite_float(dt_s, "dt_s")
+    if dt_s_f <= 0.0:
         raise ValueError(f"dt_s must be finite and > 0, got {dt_s}")
-    if _is_bool_like(f_lo_hz) or _is_bool_like(f_hi_hz):
-        raise ValueError(f"f_lo_hz and f_hi_hz must not be bool, got {f_lo_hz!r}, {f_hi_hz!r}")
-    f_lo_f = float(f_lo_hz)
-    f_hi_f = float(f_hi_hz)
-    if not (math.isfinite(f_lo_f) and math.isfinite(f_hi_f)):
-        raise ValueError(f"f_lo_hz and f_hi_hz must be finite, got {f_lo_hz}, {f_hi_hz}")
+    f_lo_f = _as_finite_float(f_lo_hz, "f_lo_hz")
+    f_hi_f = _as_finite_float(f_hi_hz, "f_hi_hz")
     if f_hi_f < f_lo_f:
         raise ValueError(f"f_hi_hz ({f_hi_hz}) must be >= f_lo_hz ({f_lo_hz})")
     raw_signal = jnp.asarray(signal)

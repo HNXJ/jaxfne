@@ -382,3 +382,19 @@ def test_conserved_dipole_sources_guards_bool_and_nonfinite_depths():
         jms.conserved_dipole_sources(i_ax, float("inf"), float("inf"))
     with pytest.raises(ValueError, match="finite"):
         jax.jit(lambda x: jms.conserved_dipole_sources(x, float("nan"), 1e-4)["dipole_Am"])(i_ax)
+
+
+@pytest.mark.parametrize("param", ["dz_bin_m", "column_area_m2", "dt_s", "f_lo_hz", "f_hi_hz"])
+def test_observation_scalars_reject_huge_int_as_value_error(param: str):
+    """Huge Python ints (e.g. 10**400) raise ValueError, not OverflowError, on scalar float parameters."""
+    huge = 10**400
+    if param in ("dz_bin_m", "column_area_m2"):
+        kw = dict(dz_bin_m=1e-4, n_bins=10, idx_soma=2, idx_dend=7, column_area_m2=1e-6)
+        kw[param] = huge
+        with pytest.raises(ValueError, match=param):
+            jms.laminar_csd_from_dipole(jnp.ones((4,), dtype=jnp.float32), **kw)
+    else:
+        kw = dict(dt_s=0.01, f_lo_hz=1.0, f_hi_hz=10.0)
+        kw[param] = huge
+        with pytest.raises(ValueError, match=param):
+            jms.onesided_psd_and_bandpower(jnp.ones((8,), dtype=jnp.float32), **kw)
