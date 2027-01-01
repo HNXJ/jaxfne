@@ -104,7 +104,8 @@ a change of its numbers or figures.
   (`phase_b_gpu.json`, `phase_b_cpu.json`) and `run_adex2comp_phase_b_closure_qual.py` (`phase_b_closure_qual.json`) as originals,
   `_baseline_v0514.py` (`phase2_benchmarks.json`) and `_bench_hh_multi.py` (`phase2_hh_multi.json`) recovered from session
   transcripts. None was rerun, and the link from script to file is inferred from names, paths and transcripts. The producer of
-  `baseline_0b5a5556.json` and `baseline_hh_multi.json`, the "before" side of every speedup, has not been looked for.
+  `baseline_0b5a5556.json` and `baseline_hh_multi.json`, the "before" side of the comparisons with `phase2_benchmarks.json` and
+  `phase2_hh_multi.json`, is unknown; it has not been looked for on the GPU host.
 - **Waiting for the GPU.** The same session reports that `jansen_rit_1000` and `rate_N32_2000` were timed without `block_until_ready`.
   If the keys mean `simulate_jansen_rit` and `simulate_rate_edge`, as their names say, this does not shorten them: at `0b5a5556`,
   `4383937a`, `877246a7` and `v0.5.14` the first converts its result with `np.asarray`, which waits for the computation, and the
