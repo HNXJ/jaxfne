@@ -35,6 +35,8 @@ from __future__ import annotations
 import math
 from typing import Any, Literal, Mapping, Sequence
 
+from ._config import _ALLOWED_CLAIM_LEVELS, _ALLOWED_FIELD_SOLVER_STATUS
+from ._runtime_config import is_finite_real_scalar
 from .core import Configuration
 
 #: Historical default builder layer set (5-layer, L2/3 merged), superficial → deep.
@@ -416,8 +418,17 @@ def build_laminar_column(
     >>> cfg = jtfne.build_laminar_column(ei_profile="canonical")  # ground-truth E:I gradient
     >>> cfg = jtfne.build_laminar_column("M1", 500, layers=["L2/3", "L5"], within_gain=0.6)
     """
-    if (radius_mm is not None and radius_mm <= 0.0) or (height_mm is not None and height_mm <= 0.0):
-        raise ValueError("radius_mm and height_mm must be positive")
+    for _param_name, _param_val in (("radius_mm", radius_mm), ("height_mm", height_mm)):
+        if _param_val is not None and not (
+            is_finite_real_scalar(_param_val) and float(_param_val) > 0.0
+        ):
+            raise ValueError(
+                f"{_param_name} must be a finite positive real scalar; got {_param_val!r}"
+            )
+    if geometry not in ("auto", "uniform3d", "laminar"):
+        raise ValueError(
+            f"geometry must be 'auto', 'uniform3d', or 'laminar', got {geometry!r}"
+        )
     explicit_layers = layers is not None or layer_fractions is not None
     if geometry == "uniform3d" and (
         explicit_layers or layer_cell_type_fractions is not None or ei_profile == "canonical"
@@ -713,21 +724,33 @@ def _neuron_rows_for_table(obj: Configuration | Any) -> list[dict[str, Any]]:
     )
 
 
-def _layer_thickness_mm(layer: str, metadata: Mapping[str, Any]) -> float:
+def _layer_thickness_mm(
+    layer: str,
+    metadata: Mapping[str, Any],
+    column_layers: Sequence[str] | None = None,
+) -> float:
     """Layer thickness in mm from declared z-bands and column height."""
+    from ._construct_population import _layer_ranges_for
+
     height_mm = float(metadata.get("column_height_mm", 1.60))
-    if str(layer) == "uniform_3d":
+    layer_name = str(layer)
+    if layer_name == "uniform_3d":
         return height_mm
+    if column_layers is not None:
+        layers = [str(x) for x in column_layers]
+        if layers and layer_name in layers:
+            z0, z1 = _layer_ranges_for(layers, metadata)[layer_name]
+            return max(0.0, float(z1) - float(z0)) * height_mm
     fractions = metadata.get("layer_fractions") or {}
-    if str(layer) in fractions:
-        z0, z1 = fractions[str(layer)]
+    if layer_name in fractions:
+        z0, z1 = fractions[layer_name]
         return max(0.0, float(z1) - float(z0)) * height_mm
     columns = metadata.get("columns") or []
-    if columns:
-        layers = [str(x) for x in columns[0].get("layers", [])]
-        if layers and str(layer) in layers:
-            n = len(layers)
-            return height_mm / max(n, 1)
+    for column in columns:
+        layers = [str(x) for x in column.get("layers", [])]
+        if layers and layer_name in layers:
+            z0, z1 = _layer_ranges_for(layers, metadata)[layer_name]
+            return max(0.0, float(z1) - float(z0)) * height_mm
     return height_mm
 
 
@@ -765,8 +788,9 @@ def column_density_table(cfg: Configuration | Any) -> dict[str, float]:
 
     Uses declared column geometry (``column_radius_mm``, ``column_height_mm``,
     ``layer_fractions``) and neuron counts from :meth:`Model.neuron_table`.
-    Cylindrical layer volume: ``π r² × thickness_mm`` with ``thickness_mm``
-    from the layer's normalized z-band × column height.
+    Cylindrical layer volume sums ``π r² × thickness_mm`` across all columns
+    containing the layer, with ``thickness_mm`` from the layer's normalized
+    z-band × column height (matching the constructed laminar layout).
 
     Parameters
     ----------
@@ -782,16 +806,56 @@ def column_density_table(cfg: Configuration | Any) -> dict[str, float]:
     rows = _neuron_rows_for_table(cfg)
     metadata = _metadata_for_table(cfg)
     radius_mm = float(metadata.get("column_radius_mm", 0.25))
+    area_mm2 = math.pi * radius_mm**2
+    uniform_3d = bool(metadata.get("uniform_3d", False))
+    columns = metadata.get("columns") or []
+
     layer_counts: dict[str, int] = {}
+    layer_areas: dict[str, set[str]] = {}
     for row in rows:
         layer = str(row.get("layer", "unspecified"))
         layer_counts[layer] = layer_counts.get(layer, 0) + 1
+        area = row.get("area")
+        if area is not None:
+            layer_areas.setdefault(layer, set()).add(str(area))
+
+    layer_volumes: dict[str, float] = {}
+    for column in columns:
+        if int(column.get("n", 1)) <= 0:
+            continue
+        col_layers = [str(x) for x in column.get("layers", ["uniform_3d"])] or ["uniform_3d"]
+        if uniform_3d or col_layers == ["uniform_3d"]:
+            target_layers = ["uniform_3d"]
+        else:
+            target_layers = list(dict.fromkeys(col_layers))
+        for layer in target_layers:
+            thickness_mm = _layer_thickness_mm(layer, metadata, column_layers=col_layers)
+            layer_volumes[layer] = layer_volumes.get(layer, 0.0) + area_mm2 * thickness_mm
 
     out: dict[str, float] = {}
     for layer, count in layer_counts.items():
-        thickness_mm = _layer_thickness_mm(layer, metadata)
-        volume_mm3 = math.pi * radius_mm**2 * thickness_mm
+        if layer in layer_volumes:
+            volume_mm3 = layer_volumes[layer]
+        else:
+            thickness_mm = _layer_thickness_mm(layer, metadata)
+            n_cols = len(layer_areas.get(layer, ())) or 1
+            volume_mm3 = n_cols * area_mm2 * thickness_mm
         out[layer] = float(count) / volume_mm3 if volume_mm3 > 0.0 else 0.0
+    return out
+
+
+def _probe_table(probes: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Build a collision-free probe mapping preserving unnamed and duplicate entries."""
+    out: dict[str, Any] = {}
+    for probe in probes:
+        raw_name = probe.get("name")
+        base = str(raw_name) if raw_name not in (None, "") else "unnamed"
+        key = base
+        suffix = 1
+        while key in out:
+            key = f"{base}_{suffix}"
+            suffix += 1
+        out[key] = probe
     return out
 
 
@@ -821,7 +885,7 @@ def configuration_table(cfg: Configuration) -> dict[str, Any]:
         "connectivity": cfg.metadata.get("connectivity", {}),
         "inter_column_connectivity": cfg.metadata.get("inter_column_connectivity", {}),
         "drive": cfg.metadata.get("drive", {}),
-        "probes": {p.get("name", "unnamed"): p for p in cfg.probes},
+        "probes": _probe_table(cfg.probes),
         "field": cfg.metadata.get("field", {}),
         "objective": cfg.metadata.get("objective", {}),
         "optimizer": cfg.metadata.get("optimizer", {}),
@@ -851,16 +915,16 @@ def validate_configuration(
 
     Checks
     ------
-    - All required domains present (or optional with sensible defaults)
-    - Layer fractions sum to 1.0
-    - Cell-type fractions sum to 1.0
-    - Total neuron count > 0
-    - Connectivity parameters are valid
-    - Field domain is declared
-    - Probes list is non-empty
-    - No physical_amplitude_calibrated overrides
-    - claim_level = computational_scaffold
-    - field_solver_status = linear_solver
+    - Required domains declared (``networks``, ``emitters``, ``fields``, ``probes``)
+    - ``physical_amplitude_calibrated`` is ``False``
+    - ``claim_level`` is in ``_ALLOWED_CLAIM_LEVELS`` (``"computational_scaffold"``)
+    - ``field_solver_status`` is in ``_ALLOWED_FIELD_SOLVER_STATUS``
+      (``"linear_solver"``, ``"not_computed"``, ``"experimental_pde_solver"``,
+      ``"pde_solver"``)
+
+    Domain-level checks (layer/cell-type fractions, neuron counts, connectivity
+    parameters) are enforced by the ``Configuration`` builder methods and are
+    not re-checked here.
     """
     issues = []
 
@@ -887,6 +951,13 @@ def validate_configuration(
 
     if physical_amplitude_claim is not False:
         issues.append("physical_amplitude_calibrated_is_true")
+    if not isinstance(claim_level, str) or claim_level not in _ALLOWED_CLAIM_LEVELS:
+        issues.append("invalid_claim_level")
+    if (
+        not isinstance(field_solver_status, str)
+        or field_solver_status not in _ALLOWED_FIELD_SOLVER_STATUS
+    ):
+        issues.append("invalid_field_solver_status")
 
     if strict and issues:
         return {
@@ -980,6 +1051,9 @@ def laminar_cortex_config(
     """
     if areas is None:
         areas = ["V1"]
+    areas = list(areas)
+    if not areas:
+        raise ValueError("areas must not be empty")
     if layers is None:
         layers = ["L2/3", "L4", "L5", "L6"]
     if cell_types is None:
