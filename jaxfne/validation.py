@@ -12,6 +12,7 @@ from __future__ import annotations
 import math
 from typing import Any, Mapping, Optional
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 
@@ -23,6 +24,52 @@ def _to_numpy(arr: Any) -> np.ndarray:
     if hasattr(arr, "tolist"):
         return np.asarray(arr.tolist())
     return np.asarray(arr)
+
+
+def _is_bool_like(val: Any) -> bool:
+    """Return True for Python, NumPy, or 0-D boolean array scalars."""
+    if isinstance(val, (bool, np.bool_)):
+        return True
+    dtype = getattr(val, "dtype", None)
+    ndim = getattr(val, "ndim", None)
+    if ndim == 0 and dtype is not None:
+        try:
+            return np.dtype(dtype) == np.dtype(bool)
+        except TypeError:
+            return False
+    return False
+
+
+def _parse_real_scalar(val: Any) -> float:
+    """Convert a non-boolean real scalar to Python float."""
+    if _is_bool_like(val):
+        raise TypeError(f"Expected real scalar, got boolean {val!r}")
+    if isinstance(val, (complex, np.complexfloating)):
+        raise TypeError(f"Expected real scalar, got complex {val!r}")
+    dtype = getattr(val, "dtype", None)
+    if dtype is not None and getattr(val, "ndim", None) == 0:
+        try:
+            np_dtype = np.dtype(dtype)
+        except TypeError:
+            np_dtype = None
+        if np_dtype is not None and np_dtype.kind in {"b", "c"}:
+            raise TypeError(f"Expected real scalar, got dtype {np_dtype}")
+    return float(val)
+
+
+def _parse_tolerance(tolerance: Any) -> float:
+    """Validate and return a finite non-negative real tolerance."""
+    tol = _parse_real_scalar(tolerance)
+    if not math.isfinite(tol) or tol < 0.0:
+        raise ValueError(f"tolerance must be finite and >= 0, got {tolerance!r}")
+    return tol
+
+
+def _all_finite_no_downcast(arr: Any) -> bool:
+    """Check finiteness without downcasting NumPy float64 arrays through JAX."""
+    if isinstance(arr, np.ndarray):
+        return bool(np.all(np.isfinite(arr)))
+    return bool(jnp.isfinite(arr).all())
 
 
 def is_valid_signal(signals: Any) -> bool:
@@ -77,11 +124,14 @@ def is_valid_signal(signals: Any) -> bool:
         else:
             return False
 
-        # Check that arrays are finite
-        v_m_finite = jnp.isfinite(v_m).all()
-        spikes_finite = jnp.isfinite(spikes).all()
+        # Check that arrays are finite without downcasting NumPy float64 arrays.
+        # Evaluate both before combining so ConcretizationTypeError is never masked.
+        v_m_finite = _all_finite_no_downcast(v_m)
+        spikes_finite = _all_finite_no_downcast(spikes)
 
         return bool(v_m_finite and spikes_finite)
+    except jax.errors.ConcretizationTypeError:
+        raise
     except (AttributeError, KeyError, TypeError, ValueError):
         return False
 
@@ -94,8 +144,9 @@ def validate_scalar_conductivity(
     Returns:
         dict with keys: is_valid, is_positive, is_finite, value, status, evidence
     """
+    tol = _parse_tolerance(tolerance)
     try:
-        sigma_float = float(sigma)
+        sigma_float = _parse_real_scalar(sigma)
     except (TypeError, ValueError):
         return {
             "is_valid": False,
@@ -107,7 +158,7 @@ def validate_scalar_conductivity(
         }
 
     is_finite = math.isfinite(sigma_float)
-    is_positive = sigma_float > tolerance if is_finite else False
+    is_positive = sigma_float > tol if is_finite else False
     is_valid = is_finite and is_positive
 
     return {
@@ -128,6 +179,7 @@ def validate_diagonal_conductivity(
     Returns:
         dict with keys: is_valid, is_spd, is_finite, diag_values, min_eigenvalue, status, evidence
     """
+    tol = _parse_tolerance(tolerance)
     try:
         arr = _to_numpy(sigma)
     except (TypeError, ValueError):
@@ -152,16 +204,71 @@ def validate_diagonal_conductivity(
             "evidence": f"Shape {arr.shape}; expected (N, N)",
         }
 
+    if arr.size == 0:
+        return {
+            "is_valid": False,
+            "is_spd": False,
+            "is_finite": False,
+            "diag_values": None,
+            "min_eigenvalue": None,
+            "status": "empty_matrix",
+            "evidence": "Empty matrix",
+        }
+
+    if arr.dtype.kind == "b":
+        return {
+            "is_valid": False,
+            "is_spd": False,
+            "is_finite": False,
+            "diag_values": None,
+            "min_eigenvalue": None,
+            "status": "boolean_dtype",
+            "evidence": f"Boolean dtype is not a valid conductivity tensor: {arr.dtype}",
+        }
+
+    if arr.dtype.kind == "c":
+        return {
+            "is_valid": False,
+            "is_spd": False,
+            "is_finite": False,
+            "diag_values": None,
+            "min_eigenvalue": None,
+            "status": "complex_dtype",
+            "evidence": f"Complex dtype is not a valid conductivity tensor: {arr.dtype}",
+        }
+
+    if arr.dtype.kind not in {"f", "i", "u"}:
+        return {
+            "is_valid": False,
+            "is_spd": False,
+            "is_finite": False,
+            "diag_values": None,
+            "min_eigenvalue": None,
+            "status": "not_numeric",
+            "evidence": f"Non-numeric dtype: {arr.dtype}",
+        }
+
+    if not np.all(np.isfinite(arr)):
+        return {
+            "is_valid": False,
+            "is_spd": False,
+            "is_finite": False,
+            "diag_values": None,
+            "min_eigenvalue": None,
+            "status": "non_finite_elements",
+            "evidence": "Found NaN or Inf in tensor",
+        }
+
     # Check if diagonal by verifying off-diagonal elements are near zero
     off_diag = arr - np.diag(np.diag(arr))
     max_off_diag = float(np.max(np.abs(off_diag)))
-    is_diagonal = bool(max_off_diag < tolerance)
+    is_diagonal = bool(max_off_diag <= tol)
 
     if not is_diagonal:
         return {
             "is_valid": False,
             "is_spd": False,
-            "is_finite": False,
+            "is_finite": True,
             "diag_values": None,
             "min_eigenvalue": None,
             "status": "not_diagonal",
@@ -169,9 +276,9 @@ def validate_diagonal_conductivity(
         }
 
     diag_vals = np.diag(arr)
-    is_finite = bool(np.all(np.isfinite(diag_vals)))
-    is_positive = bool(np.all(diag_vals > tolerance)) if is_finite else False
-    min_eig = float(np.min(diag_vals)) if is_finite else None
+    is_finite = True
+    is_positive = bool(np.all(diag_vals > tol))
+    min_eig = float(np.min(diag_vals))
     is_spd = is_finite and is_positive
     is_valid = is_spd
 
@@ -179,9 +286,9 @@ def validate_diagonal_conductivity(
         "is_valid": is_valid,
         "is_spd": is_spd,
         "is_finite": is_finite,
-        "diag_values": [float(v) if np.isfinite(v) else None for v in diag_vals],
+        "diag_values": [float(v) for v in diag_vals],
         "min_eigenvalue": min_eig,
-        "status": "passed" if is_valid else ("non_positive" if is_finite else "non_finite"),
+        "status": "passed" if is_valid else "non_positive",
         "evidence": None if is_valid else f"min_eigenvalue={min_eig}",
     }
 
@@ -195,6 +302,7 @@ def validate_full_spd_conductivity(
         dict with keys: is_valid, is_spd, is_symmetric, is_finite, min_eigenvalue,
                        condition_number, status, evidence
     """
+    tol = _parse_tolerance(tolerance)
     try:
         arr = _to_numpy(sigma)
     except (TypeError, ValueError):
@@ -219,6 +327,54 @@ def validate_full_spd_conductivity(
             "condition_number": None,
             "status": "not_square_matrix",
             "evidence": f"Shape {arr.shape}; expected (N, N)",
+        }
+
+    if arr.size == 0:
+        return {
+            "is_valid": False,
+            "is_spd": False,
+            "is_symmetric": False,
+            "is_finite": False,
+            "min_eigenvalue": None,
+            "condition_number": None,
+            "status": "empty_matrix",
+            "evidence": "Empty matrix",
+        }
+
+    if arr.dtype.kind == "b":
+        return {
+            "is_valid": False,
+            "is_spd": False,
+            "is_symmetric": False,
+            "is_finite": False,
+            "min_eigenvalue": None,
+            "condition_number": None,
+            "status": "boolean_dtype",
+            "evidence": f"Boolean dtype is not a valid conductivity tensor: {arr.dtype}",
+        }
+
+    if arr.dtype.kind == "c":
+        return {
+            "is_valid": False,
+            "is_spd": False,
+            "is_symmetric": False,
+            "is_finite": False,
+            "min_eigenvalue": None,
+            "condition_number": None,
+            "status": "complex_dtype",
+            "evidence": f"Complex dtype is not a valid conductivity tensor: {arr.dtype}",
+        }
+
+    if arr.dtype.kind not in {"f", "i", "u"}:
+        return {
+            "is_valid": False,
+            "is_spd": False,
+            "is_symmetric": False,
+            "is_finite": False,
+            "min_eigenvalue": None,
+            "condition_number": None,
+            "status": "not_numeric",
+            "evidence": f"Non-numeric dtype: {arr.dtype}",
         }
 
     is_finite = bool(np.all(np.isfinite(arr)))
@@ -236,7 +392,7 @@ def validate_full_spd_conductivity(
 
     # Check symmetry
     diff = float(np.max(np.abs(arr - arr.T)))
-    is_symmetric = bool(diff < tolerance)
+    is_symmetric = bool(diff <= tol)
 
     if not is_symmetric:
         return {
@@ -255,8 +411,8 @@ def validate_full_spd_conductivity(
         evals = np.linalg.eigvalsh(arr)
         min_eig = float(np.min(evals))
         max_eig = float(np.max(evals))
-        cond = max_eig / (min_eig + 1e-16) if min_eig > 0 else np.inf
-        is_spd = bool(min_eig > tolerance)
+        cond = (max_eig / min_eig) if min_eig > 0.0 else np.inf
+        is_spd = bool(min_eig > tol)
         is_valid = is_spd
     except Exception as e:
         return {
@@ -480,13 +636,21 @@ class CalibrationSpec:
             raise ValueError(
                 f"Invalid mode '{mode}'. Allowed: {self.ALLOWED_MODES}"
             )
-        if not target:
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("name must be a non-empty string")
+        if not isinstance(target, str) or not target.strip():
             raise ValueError("target must be a non-empty string")
 
-        self.name = str(name)
-        self.target = str(target)
+        scale_val: float | None = None
+        if scale is not None:
+            scale_val = _parse_real_scalar(scale)
+            if not math.isfinite(scale_val) or scale_val <= 0.0:
+                raise ValueError(f"scale must be finite and > 0, got {scale!r}")
+
+        self.name = name
+        self.target = target
         self.mode = str(mode)
-        self.scale = float(scale) if scale is not None else None
+        self.scale = scale_val
         self.units = str(units) if units is not None else None
         self.reference = str(reference) if reference is not None else None
         self.description = str(description) if description is not None else None
@@ -618,8 +782,14 @@ def make_source_balance_diagnostic(
         status = "not_applicable_proxy_mode"
         residual_value = None
     elif operator_path == "physical_candidate":
-        status = "candidate_only" if residual is None else "checked"
-        residual_value = float(residual) if residual is not None else None
+        if residual is None:
+            status = "candidate_only"
+            residual_value = None
+        else:
+            residual_value = _parse_real_scalar(residual)
+            if not math.isfinite(residual_value):
+                raise ValueError(f"residual must be finite, got {residual!r}")
+            status = "checked"
     else:
         raise ValueError(f"Invalid operator_path: {operator_path}")
 
@@ -668,7 +838,19 @@ def make_gauge_diagnostic(
         status = "not_tested"
         if field_array is not None:
             arr = _to_numpy(field_array)
-            residual_value = float(jnp.mean(arr))
+            if arr.size == 0:
+                raise ValueError("field_array must be non-empty")
+            if arr.dtype.kind == "b":
+                raise TypeError(f"field_array must be numeric, got boolean dtype {arr.dtype}")
+            if arr.dtype.kind == "c":
+                raise TypeError(f"field_array must be real numeric, got complex dtype {arr.dtype}")
+            if arr.dtype.kind not in {"f", "i", "u"}:
+                raise TypeError(f"field_array must be numeric, got dtype {arr.dtype}")
+            if not np.all(np.isfinite(arr)):
+                raise ValueError("field_array contains non-finite values")
+            residual_value = float(np.mean(arr))
+            if not math.isfinite(residual_value):
+                raise ValueError("field_array mean is non-finite")
             status = "checked"
         else:
             residual_value = None
@@ -748,8 +930,16 @@ def make_manufactured_residual_diagnostic(
         status = "not_applicable_proxy_mode"
         residual_value = None
     elif operator_path == "physical_candidate":
-        status = "candidate_only" if residual_l2_relative is None else "checked"
-        residual_value = float(residual_l2_relative) if residual_l2_relative is not None else None
+        if residual_l2_relative is None:
+            status = "candidate_only"
+            residual_value = None
+        else:
+            residual_value = _parse_real_scalar(residual_l2_relative)
+            if not math.isfinite(residual_value) or residual_value < 0.0:
+                raise ValueError(
+                    f"residual_l2_relative must be finite and >= 0, got {residual_l2_relative!r}"
+                )
+            status = "checked"
     else:
         raise ValueError(f"Invalid operator_path: {operator_path}")
 
@@ -840,27 +1030,41 @@ def validate_poisson_spd_conductivity(
     tuple[bool or None, str]
         (is_spd, diagnostic_message); is_spd is None when no conductivity is given (not evaluated).
     """
+    tol = _parse_tolerance(tolerance)
     if conductivity is None:
         return None, "conductivity SPD: not evaluated (data not available)"
     try:
         cond_np = _to_numpy(conductivity)
+        if cond_np.size == 0:
+            return False, "conductivity is empty"
+        if cond_np.dtype.kind == "b":
+            return False, "conductivity has boolean dtype"
+        if cond_np.dtype.kind == "c":
+            return False, "conductivity has complex dtype"
+        if cond_np.dtype.kind not in {"f", "i", "u"}:
+            return False, f"conductivity has non-real numeric dtype {cond_np.dtype}"
         if not np.all(np.isfinite(cond_np)):
             return False, "conductivity has nonfinite entries"
         if cond_np.ndim == 0:
             return False, "conductivity is scalar; requires matrix/tensor"
+        if cond_np.ndim < 2 or cond_np.shape[-2] != cond_np.shape[-1]:
+            return False, f"conductivity must be square matrix/tensor; got shape {cond_np.shape}"
 
-        # Check symmetry (for square matrices)
-        if cond_np.ndim >= 2 and cond_np.shape[-2] == cond_np.shape[-1]:
-            sym_err = np.linalg.norm(cond_np - cond_np.T) / (
-                np.linalg.norm(cond_np) + 1e-16
-            )
-            if sym_err > tolerance:
-                return False, f"conductivity not symmetric; relative error {sym_err:.2e}"
+        # Check symmetry on the last two axes (supports 3D+ batched tensors)
+        cond_t = np.swapaxes(cond_np, -1, -2)
+        sym_err = np.linalg.norm(cond_np - cond_t, axis=(-2, -1)) / (
+            np.linalg.norm(cond_np, axis=(-2, -1)) + 1e-16
+        )
+        max_sym_err = float(np.max(sym_err))
+        if max_sym_err > tol:
+            return False, f"conductivity not symmetric; relative error {max_sym_err:.2e}"
 
         # Check positive definiteness (compute eigenvalues)
         evals = np.linalg.eigvalsh(cond_np)
         min_eval = float(np.min(evals))
-        if min_eval < -tolerance:
+        if not math.isfinite(min_eval):
+            return False, "conductivity eigenvalues are nonfinite"
+        if min_eval <= 0.0:
             return False, f"conductivity not positive definite; min eigenvalue {min_eval:.2e}"
 
         return True, f"SPD verified; min eigenvalue {min_eval:.2e}"
@@ -896,21 +1100,22 @@ def validate_poisson_source_conservation(
         (is_conserved, diagnostic_message, residual); is_conserved is None when either integral is missing
         (not evaluated).
     """
+    tol = _parse_tolerance(tolerance)
     if integrated_source is None or integrated_boundary_flux is None:
         return None, "source conservation: not evaluated (data not available)", None
 
     try:
-        src_val = float(integrated_source)
-        flux_val = float(integrated_boundary_flux)
+        src_val = _parse_real_scalar(integrated_source)
+        flux_val = _parse_real_scalar(integrated_boundary_flux)
         if not (math.isfinite(src_val) and math.isfinite(flux_val)):
             return False, f"source conservation: nonfinite integral (source {src_val}, flux {flux_val})", None
         # Conservation: source + flux = 0 (flux already includes the negative)
         residual = abs(src_val + flux_val)
 
-        if residual > tolerance:
+        if residual > tol:
             return (
                 False,
-                f"source not conserved; residual {residual:.2e} > tol {tolerance:.2e}",
+                f"source not conserved; residual {residual:.2e} > tol {tol:.2e}",
                 residual,
             )
 
@@ -942,16 +1147,17 @@ def validate_poisson_gauge_condition(
     tuple[bool or None, str]
         (gauge_satisfied, diagnostic_message); gauge_satisfied is None when no mean is given (not evaluated).
     """
+    tol = _parse_tolerance(tolerance)
     if mean_potential is None:
         return None, f"gauge ({gauge}): not evaluated (data not available)"
 
     try:
-        mean_val = float(mean_potential)
+        mean_val = _parse_real_scalar(mean_potential)
         if not math.isfinite(mean_val):
             return False, f"gauge {gauge}: nonfinite mean(phi_e) {mean_val}"
 
         if gauge == "mean_zero":
-            if abs(mean_val) > tolerance:
+            if abs(mean_val) > tol:
                 return False, f"gauge {gauge} violated; |mean(phi_e)| {abs(mean_val):.2e} > tol"
             return True, f"gauge {gauge} satisfied; |mean(phi_e)| {abs(mean_val):.2e}"
         else:
@@ -1132,13 +1338,27 @@ def build_poisson_admissibility_report(
     from .fields.solvers import poisson_manifest_provenance
 
     boundary_condition = _checked_solver_declarations(boundary_condition, gauge, converged, solver_manifest)
+    if solver_residual_l2 is not None:
+        solver_residual_l2 = _parse_real_scalar(solver_residual_l2)
+        if not math.isfinite(solver_residual_l2) or solver_residual_l2 < 0.0:
+            raise ValueError(
+                f"solver_residual_l2 must be finite and >= 0, got {solver_residual_l2!r}"
+            )
+    if n_iterations is not None:
+        if _is_bool_like(n_iterations) or not isinstance(n_iterations, (int, np.integer)):
+            raise TypeError(
+                f"n_iterations must be a non-negative integer, got {n_iterations!r}"
+            )
+        n_iterations = int(n_iterations)
+        if n_iterations < 0:
+            raise ValueError(f"n_iterations must be >= 0, got {n_iterations!r}")
     provenance = poisson_manifest_provenance(solver_manifest, phi_e)
     cond_spd, cond_msg = validate_poisson_spd_conductivity(conductivity)
 
     cons_ok, cons_msg, cons_residual = validate_poisson_source_conservation(
         integrated_source, integrated_boundary_flux
     )
-    if cons_ok is None and solver_manifest.get("source_compatible") is False:
+    if solver_manifest.get("source_compatible") is False:
         cons_ok = False
         cons_residual = solver_manifest.get("compatibility_residual")
         eta_c = solver_manifest.get("source_compatibility_error")
@@ -1513,8 +1733,12 @@ def make_recompilation_guard(
         # Runs once per genuine JAX retrace ONLY if this function is itself
         # passed to jax.jit before being called -- see the docstring above.
         """Documented public function `wrapped`."""
-        compilation_registry.set_mode(recompilation_guard)
-        compilation_registry.track_trace(name, (B, Z, C, T), cache_key, compile_cache)
+        prev_mode = compilation_registry.mode
+        try:
+            compilation_registry.set_mode(recompilation_guard)
+            compilation_registry.track_trace(name, (B, Z, C, T), cache_key, compile_cache)
+        finally:
+            compilation_registry.mode = prev_mode
         return fn(*args, **kwargs)
     return wrapped
 
