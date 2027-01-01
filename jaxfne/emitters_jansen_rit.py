@@ -78,7 +78,7 @@ def _checked_float(name: str, value: float, requirement: str) -> float:
     if (
         isinstance(value, (bool, np.bool_))
         or getattr(value, "ndim", 0) != 0
-        or not isinstance(value, (int, float))
+        or not isinstance(value, (int, float, np.integer, np.floating))
     ):
         raise ValueError(
             f"jansen_rit param {name}={value!r} is not realized: it takes "
@@ -156,9 +156,18 @@ def _checked_n_steps(n_steps: int) -> tuple[int, float]:
     return steps_int, steps_float
 
 
+def _contains_bool_leaf(obj: object) -> bool:
+    """Return True if a Python list/tuple tree contains any bool-like leaf."""
+    if isinstance(obj, (bool, np.bool_)) or getattr(getattr(obj, "dtype", None), "kind", None) == "b":
+        return True
+    if isinstance(obj, (list, tuple)):
+        return any(_contains_bool_leaf(item) for item in obj)
+    return False
+
+
 def _check_drive(drive: np.ndarray, steps: int) -> np.ndarray:
     """Validate ``drive`` as a 1-D finite real numeric array of length ``steps``."""
-    if isinstance(drive, (str, bytes, bytearray)):
+    if isinstance(drive, (str, bytes, bytearray)) or _contains_bool_leaf(drive):
         raise ValueError(
             "jansen_rit param drive is not realized: it takes finite real numeric samples"
         )

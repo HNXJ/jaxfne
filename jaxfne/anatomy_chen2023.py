@@ -547,27 +547,19 @@ def _largest_remainder_counts(fractions: Mapping[str, float], total: int) -> dic
         vals.append(v)
     if not math.isclose(sum(vals), 1.0, abs_tol=1e-9):
         raise ValueError(f"fractions must sum to 1.0, got {sum(vals)!r}")
-    if total > (1 << 53):
-        fracs = [Fraction(v) for v in vals]
-        frac_sum = sum(fracs)
-        raw_frac = {k: (f * total) / frac_sum for k, f in zip(keys, fracs)}
-        counts = {k: raw_frac[k].numerator // raw_frac[k].denominator for k in keys}
-        rem = total - sum(counts.values())
-        if rem > 0:
-            order = sorted(
-                keys,
-                key=lambda k: (raw_frac[k] - counts[k], raw_frac[k]),
-                reverse=True,
-            )
-            for k in order[:rem]:
-                counts[k] += 1
-        return counts
-    val_map = dict(zip(keys, vals))
-    raw = {k: v * total for k, v in val_map.items()}
-    counts = {k: int(raw[k] // 1) for k in keys}
+    if total == 0:
+        return {k: 0 for k in keys}
+    fracs = [Fraction(v) for v in vals]
+    frac_sum = sum(fracs)
+    raw_frac = {k: (f * total) / frac_sum for k, f in zip(keys, fracs)}
+    counts = {k: raw_frac[k].numerator // raw_frac[k].denominator for k in keys}
     rem = total - sum(counts.values())
     if rem > 0:
-        order = sorted(keys, key=lambda k: (raw[k] - counts[k], val_map[k]), reverse=True)
+        order = sorted(
+            keys,
+            key=lambda k: (raw_frac[k] - counts[k], raw_frac[k]),
+            reverse=True,
+        )
         for k in order[:rem]:
             counts[k] += 1
     return counts

@@ -453,6 +453,19 @@ def test_billeh_distance_rejects_non_numeric_and_handles_huge_finite_without_war
     np.testing.assert_array_equal(out, np.array([0.0, 0.0]))
 
 
+def test_billeh_distance_refuses_mixed_bool_leaves_in_sequences():
+    import jax.numpy as jnp
+
+    for bad in (
+        [1.0, True],
+        (1.0, np.bool_(False)),
+        [1.0, jnp.bool_(True)],
+        [[1.0, True], [2.0, 3.0]],
+    ):
+        with pytest.raises(ValueError, match="r_um"):
+            b.connection_probability("e2", "e2", bad)
+
+
 # --- Consolidated from tests/test_w7_dense_nxn_inventory.py ---
 
 

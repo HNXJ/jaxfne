@@ -138,6 +138,11 @@ def test_largest_remainder_rejects_bad_fraction_scalars_and_handles_huge_total()
     counts2 = _largest_remainder_counts({"A": 0.5, "B": 0.5 + 1e-10}, near_total)
     assert sum(counts2.values()) == near_total
 
+    # Below 2**53 too, sum slightly off 1.0 within abs_tol=1e-9 sums to total exactly.
+    mid_total = 10**11
+    counts3 = _largest_remainder_counts({"A": 0.5, "B": 0.5 + 1e-10}, mid_total)
+    assert sum(counts3.values()) == mid_total
+
 
 def test_build_macaque_multi_area_columns_rejects_str_bytes_bytearray() -> None:
     for bad in ("V1", b"V1", bytearray(b"V1")):

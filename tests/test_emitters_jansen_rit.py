@@ -204,3 +204,30 @@ def test_jansen_rit_active_dtype_float32_overflow_refused():
             simulate_linear_kernel(1e20, 1e20, 1e-4, 4, np.zeros(4))
         with pytest.raises(ValueError, match="float32"):
             simulate_linear_kernel(2.0, 10.0, 1e-4, 4, np.full(4, 1e40))
+
+
+def test_jansen_rit_accepts_numpy_real_scalars_and_refuses_mixed_bool_drive():
+    """Valid numpy integer/float scalars pass; mixed bool leaves in drive lists are refused."""
+    import jax.numpy as jnp
+
+    kw = _valid_kwargs(
+        C1=np.int64(135),
+        A=np.float32(10.0),
+        n_steps=4,
+        drive=np.zeros(4),
+    )
+    out = check_jansen_rit_params(**kw)
+    assert out["C1"] == 135.0
+    assert out["A"] == 10.0
+
+    for bad_drive in (
+        [1.0, True, 0.0, 0.0],
+        (1.0, np.bool_(False), 0.0, 0.0),
+        [1.0, jnp.bool_(True), 0.0, 0.0],
+        [[1.0, True], [0.0, 0.0]],
+    ):
+        kw_bad = _valid_kwargs(n_steps=4, drive=bad_drive)
+        with pytest.raises(ValueError, match="param drive"):
+            check_jansen_rit_params(**kw_bad)
+        with pytest.raises(ValueError, match="param drive"):
+            simulate_linear_kernel(2.0, 10.0, 1e-4, 4, bad_drive)
