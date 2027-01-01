@@ -800,7 +800,14 @@ def _check_edges(N, R, given):
     if missing:
         return None
     arrs = {}
+    weight_is_tracer = isinstance(given["edge_weight_nS"], jax.core.Tracer)
     for k in _EDGE_ARGS:
+        if k == "edge_weight_nS" and weight_is_tracer:
+            w = given[k]
+            if len(w.shape) != 1:
+                raise ValueError(f"{k} must be one-dimensional, got shape {w.shape}")
+            arrs[k] = w
+            continue
         a = np.asarray(given[k])
         if a.ndim != 1:
             raise ValueError(f"{k} must be one-dimensional, got shape {a.shape}")
@@ -827,10 +834,11 @@ def _check_edges(N, R, given):
         raise ValueError(f"edge_delay_steps must be >= 1; got min {delay.min()}")
     if rec.size and (rec.min() < 0 or rec.max() >= R):
         raise ValueError(f"edge_receptor must index receptors in [0, {R}); got min {rec.min()}, max {rec.max()}")
+    weight_out = arrs["edge_weight_nS"] if weight_is_tracer else arrs["edge_weight_nS"].astype(np.float64)
     return {
         "pre": pre,
         "post": post,
-        "weight": arrs["edge_weight_nS"].astype(np.float64),
+        "weight": weight_out,
         "receptor": rec,
         "delay": delay,
     }
@@ -948,7 +956,9 @@ def _event_delivery_core(src, n_src, seg, absw, gain_mask, n_out, dtype):
     """Build explicit ``(arrays, spec, info)`` for event-driven delayed-edge delivery."""
     src = np.asarray(src, dtype=np.int64)
     seg = np.asarray(seg, dtype=np.int64)
-    absw = np.asarray(absw, dtype=np.float64)
+    absw_is_tracer = isinstance(absw, jax.core.Tracer)
+    if not absw_is_tracer:
+        absw = np.asarray(absw, dtype=np.float64)
     E = int(src.size)
     perm = np.argsort(src, kind="stable")
     deg = np.bincount(src, minlength=n_src)
@@ -965,14 +975,21 @@ def _event_delivery_core(src, n_src, seg, absw, gain_mask, n_out, dtype):
         caps.append(k)
         k *= _EVENT_TIER_GROWTH
 
+    if absw_is_tracer:
+        w_d = jnp.asarray(absw, dtype)
+        w_c = jnp.append(w_d[jnp.asarray(perm, jnp.int32)], jnp.asarray(0.0, dtype))
+    else:
+        w_d = jnp.asarray(absw, dtype)
+        w_c = jnp.asarray(np.append(absw[perm], 0.0), dtype)
+
     arrays = _EventDeliveryArrays(
         src_d=jnp.asarray(src, jnp.int32),
         seg_d=jnp.asarray(seg, jnp.int32),
-        w_d=jnp.asarray(absw, dtype),
+        w_d=w_d,
         gm_d=None if gain_mask is None else jnp.asarray(gain_mask),
         # CSR arrays with one pad slot at index E: weight 0, target n_out (dropped).
         seg_c=jnp.asarray(np.append(seg[perm], n_out), jnp.int32),
-        w_c=jnp.asarray(np.append(absw[perm], 0.0), dtype),
+        w_c=w_c,
         gm_c=None if gain_mask is None else jnp.asarray(np.append(np.asarray(gain_mask)[perm], False)),
         start_c=jnp.asarray(start, jnp.int32),  # start_c[n_src] = E: the fill source's slots pad
         deg_c=jnp.asarray(np.append(deg, 0), jnp.int32),
@@ -2201,7 +2218,12 @@ def simulate_adex(
 
     pre_j = jnp.asarray(edges["pre"], jnp.int32)
     seg_j = jnp.asarray(edges["post"] * R + edges["receptor"], jnp.int32)
-    absw_j = jnp.asarray(np.abs(edges["weight"]), dtype)
+    if isinstance(edges["weight"], jax.core.Tracer):
+        absw_in: Any = jnp.abs(jnp.asarray(edges["weight"], dtype))
+        absw_j = absw_in
+    else:
+        absw_in = np.abs(edges["weight"])
+        absw_j = jnp.asarray(absw_in, dtype)
     lag_j = jnp.asarray(delay_eff, jnp.int32)
     event_arrays: _EventDeliveryArrays | None = None
     event_spec: _EventDeliverySpec | None = None
@@ -2221,7 +2243,7 @@ def simulate_adex(
         src_lag_j = jnp.asarray(src_key % (L + 1), jnp.int32)
         event_arrays, event_spec, event_info = _event_delivery_core(
             src_of_edge.reshape(-1), int(src_key.size), edges["post"] * R + edges["receptor"],
-            np.abs(edges["weight"]), None if gain_mask_j is None else np.asarray(gain_mask_j),
+            absw_in, None if gain_mask_j is None else np.asarray(gain_mask_j),
             N * R, dtype,
         )
 

@@ -162,8 +162,6 @@ def _route_base(route):
 _PER_MODEL_ROUTES = {
     "homeostatic": ("simulate_homeostatic", lambda: _route_base("simulate_homeostatic")),
     "hdp": ("simulate_hdp", lambda: _route_base("simulate_hdp")),
-    "adex": ("simulate_adex", lambda: _route_adex("adex")),
-    "adex2comp": ("simulate_adex2comp", lambda: _route_adex("adex2comp")),
     "batch": ("simulate_batch", _route_batch),
 }
 
@@ -261,7 +259,7 @@ def test_registry_keeps_one_entry_per_key_however_many_models_compile_it():
     assert list(compilation_registry.traced_cache_keys.values()) == [50]
 
 
-@pytest.mark.parametrize("route", ["simulate_recurrent", "simulate_lif"])
+@pytest.mark.parametrize("route", ["simulate_recurrent", "simulate_lif", "simulate_adex", "simulate_adex2comp"])
 def test_shared_cache_route_compiles_once_across_models_and_alerts_when_the_entry_is_lost(route):
     """The shared cache belongs to the process: a second Model reuses the entry (no trace, no alert); if
     the entry is gone and a second Model compiles the same key, that is a true sharing failure."""
@@ -270,8 +268,12 @@ def test_shared_cache_route_compiles_once_across_models_and_alerts_when_the_entr
     if route == "simulate_recurrent":
         sim = _guarded(recurrent_backend="edge_list")
         make, run = _base_model, (lambda m: m.simulate(sim))
-    else:
+    elif route == "simulate_lif":
         make, run = _route_lif()
+    elif route == "simulate_adex":
+        make, run = _route_adex("adex")
+    else:
+        make, run = _route_adex("adex2comp")
     compilation_registry.reset()
     compilation_registry.set_mode("exception")
     first, second = make(), make()

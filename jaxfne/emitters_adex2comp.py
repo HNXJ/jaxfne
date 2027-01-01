@@ -904,7 +904,12 @@ def simulate_adex2comp(
 
     pre_j = jnp.asarray(edges["pre"], jnp.int32)
     seg_j = jnp.asarray(edges["post"] * R_eff + edge_rec_eff, jnp.int32)
-    absw_j = jnp.asarray(np.abs(edges["weight"]), dtype)
+    if isinstance(edges["weight"], jax.core.Tracer):
+        absw_in: Any = jnp.abs(jnp.asarray(edges["weight"], dtype))
+        absw_j = absw_in
+    else:
+        absw_in = np.abs(edges["weight"])
+        absw_j = jnp.asarray(absw_in, dtype)
     lag_j = jnp.asarray(delay_eff, jnp.int32)
     event_arrays: _EventDeliveryArrays | None = None
     event_spec: _EventDeliverySpec | None = None
@@ -920,7 +925,7 @@ def simulate_adex2comp(
             src_of_edge.reshape(-1),
             int(src_key.size),
             edges["post"] * R_eff + edge_rec_eff,
-            np.abs(edges["weight"]),
+            absw_in,
             None,
             N * R_eff,
             dtype,

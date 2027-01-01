@@ -2813,14 +2813,18 @@ def _adex_drive_fingerprint(drive_kwargs: Mapping[str, Any]) -> tuple:
 def _run_cached_adex_sim(
     self: "Model",
     cache_key: tuple,
+    shared_key: tuple,
     guard_name: str,
-    fn: Any,
-    *dyn_args: Any,
+    target_fn: Any,
+    shared_args: tuple[Any, ...],
+    *,
     n_neurons: int,
+    n_edges: int,
     n_steps: int,
     runtime_cfg: RuntimeConfig,
+    wrap_model_cache: Any,
 ) -> dict[str, Any]:
-    """Run ``fn`` under ``self._compiled_cache`` + ``make_recompilation_guard``."""
+    """Run ``target_fn`` under ``_SHARED_COMPILED_CACHE`` + ``make_recompilation_guard``."""
     import time
     from .validation import make_recompilation_guard
 
@@ -2830,27 +2834,29 @@ def _run_cached_adex_sim(
         object.__setattr__(self, "_warmup_times", [])
 
     with _device_scope(runtime_cfg.selected_backend):
-        if cache_key not in self._compiled_cache:
+        if shared_key not in _SHARED_COMPILED_CACHE:
             guarded = make_recompilation_guard(
-                fn,
+                target_fn,
                 name=guard_name,
                 recompilation_guard=runtime_cfg.recompilation_guard,
                 B=1,
-                Z=0,
+                Z=int(n_edges),
                 C=int(n_neurons),
                 T=int(n_steps),
-                cache_key=cache_key,
-                compile_cache=self._compiled_cache,
+                cache_key=shared_key,
             )
-            compiled = jax.jit(guarded)
-            self._compiled_cache[cache_key] = compiled
+            shared_fn = jax.jit(guarded)
+            _SHARED_COMPILED_CACHE[shared_key] = shared_fn
+            self._compiled_cache[cache_key] = wrap_model_cache(shared_fn)
             t0 = time.perf_counter()
-            out = compiled(*dyn_args)
+            out = shared_fn(*shared_args)
             t1 = time.perf_counter()
             self._warmup_times.append(t1 - t0)
             return out
-        compiled = self._compiled_cache[cache_key]
-        return compiled(*dyn_args)
+        shared_fn = _SHARED_COMPILED_CACHE[shared_key]
+        if cache_key not in self._compiled_cache:
+            self._compiled_cache[cache_key] = wrap_model_cache(shared_fn)
+        return shared_fn(*shared_args)
 
 
 def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -> Signals:
@@ -2909,13 +2915,20 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
             and ("ext_target_groups" not in drive_kwargs)
         )
         if can_jit:
+            from .emitters_adex import AdExParams
+
             dyn_key = drive_kwargs.get("key")
             static_drive = {k: v for k, v in drive_kwargs.items() if k != "key"}
-            dyn_args = []
-            if dyn_key is not None:
-                dyn_args.append(dyn_key)
-            if replace_key is not None:
-                dyn_args.append(replace_key)
+            _params_obj = kwargs["params"]
+            _entry_labels = tuple(_params_obj.labels)
+            _param_arrays = tuple(_params_obj[:-1])
+            _edge_weight = kwargs.get("edge_weight_nS")
+            _has_i_ext = "I_ext_pA" in kwargs
+            _i_ext = kwargs.get("I_ext_pA")
+            _static_kwargs = {
+                k: v for k, v in kwargs.items() if k not in ("params", "edge_weight_nS", "I_ext_pA")
+            }
+            _n_edges = int(_edge_weight.shape[0]) if _edge_weight is not None else 0
             manip_fp = _adex_drive_fingerprint(
                 {
                     "silence_mask": silence_mask,
@@ -2937,46 +2950,88 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
                 _adex_drive_fingerprint(drive_kwargs),
                 manip_fp,
             )
-            # The compiled function kept below is traced again when JAX drops its code: it reads
-            # private copies, since these arrays may be the caller's own (an edge_gain schedule).
-            static_drive = _private_copy(static_drive)
-            gain_call = _private_copy(gain_call)
-            silence_mask = _private_copy(silence_mask)
-            replace_mask = _private_copy(replace_mask)
-            replace_lam = _private_copy(replace_lam)
+            shared_key = cache_key + (
+                ("adex_labels", _entry_labels),
+                ("param_arrays_sig", _pytree_structural_sig(_param_arrays)),
+                ("edge_weight_sig", _pytree_structural_sig(_edge_weight)),
+                ("has_i_ext", _has_i_ext),
+                ("i_ext_sig", _pytree_structural_sig(_i_ext)),
+                ("dyn_key_sig", _pytree_structural_sig(dyn_key)),
+                ("replace_key_sig", _pytree_structural_sig(replace_key)),
+                ("static_kwargs", _tree_fingerprint(_static_kwargs)),
+            )
+            # The compiled function kept in _SHARED_COMPILED_CACHE is traced again when JAX drops
+            # its code: it reads private copies, since these arrays may be the caller's own.
+            _entry_static_kwargs = _private_copy(_static_kwargs)
+            _entry_static_drive = _private_copy(static_drive)
+            _entry_gain_call = _private_copy(gain_call)
+            _entry_silence_mask = _private_copy(silence_mask)
+            _entry_replace_mask = _private_copy(replace_mask)
+            _entry_replace_lam = _private_copy(replace_lam)
+            _entry_onset = int(silence_onset)
+            _has_dyn_key = dyn_key is not None
+            _n_steps_i = int(sim.n_steps)
+            _dt_f = float(sim.dt_ms)
+            _edge_delivery = runtime_cfg.edge_delivery
 
-            def _run_adex(*args):
-                idx = 0
-                dk = {}
-                if dyn_key is not None:
-                    dk = {"key": args[idx]}
-                    idx += 1
-                rk = args[idx] if replace_key is not None else None
+            def _run_adex(param_arrays_in, ew_in, i_ext_in, dk_in, rk_in):
+                p_run = AdExParams(*param_arrays_in, labels=_entry_labels)
+                kw_run = dict(_entry_static_kwargs)
+                if ew_in is not None:
+                    kw_run["edge_weight_nS"] = ew_in
+                if _has_i_ext:
+                    kw_run["I_ext_pA"] = i_ext_in
+                dk = {"key": dk_in} if _has_dyn_key else {}
                 return simulate_adex(
-                    **kwargs,
-                    **static_drive,
+                    params=p_run,
+                    **kw_run,
+                    **_entry_static_drive,
                     **dk,
-                    n_steps=sim.n_steps,
-                    dt_ms=sim.dt_ms,
+                    n_steps=_n_steps_i,
+                    dt_ms=_dt_f,
                     record_v=True,
-                    spike_out_mask=silence_mask,
-                    spike_out_onset_step=int(silence_onset),
-                    spike_replace_mask=replace_mask,
-                    spike_replace_lam=replace_lam,
-                    spike_replace_key=rk,
-                    edge_delivery=runtime_cfg.edge_delivery,
-                    **gain_call,
+                    spike_out_mask=_entry_silence_mask,
+                    spike_out_onset_step=_entry_onset,
+                    spike_replace_mask=_entry_replace_mask,
+                    spike_replace_lam=_entry_replace_lam,
+                    spike_replace_key=rk_in,
+                    edge_delivery=_edge_delivery,
+                    **_entry_gain_call,
                 )
+
+            _has_rep_key = replace_key is not None
+
+            def _wrap_adex(
+                shared_fn,
+                _pa=_param_arrays,
+                _ew=_edge_weight,
+                _ie=_i_ext,
+                _has_dk=_has_dyn_key,
+                _has_rk=_has_rep_key,
+            ):
+                def _entry(*args):
+                    idx = 0
+                    dk_arg = None
+                    if _has_dk:
+                        dk_arg = args[idx]
+                        idx += 1
+                    rk_arg = args[idx] if _has_rk else None
+                    return shared_fn(_pa, _ew, _ie, dk_arg, rk_arg)
+
+                return _entry
 
             out = _run_cached_adex_sim(
                 self,
                 cache_key,
+                shared_key,
                 "simulate_adex",
                 _run_adex,
-                *dyn_args,
+                (_param_arrays, _edge_weight, _i_ext, dyn_key, replace_key),
                 n_neurons=n_neurons,
+                n_edges=_n_edges,
                 n_steps=sim.n_steps,
                 runtime_cfg=runtime_cfg,
+                wrap_model_cache=_wrap_adex,
             )
             used_jit = True
         else:
@@ -3338,8 +3393,26 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
     if not hdp_on:
         _refuse_unrealized_hdp_params(runtime_cfg, consumed=(), route="adex2comp")
         if effective_jit:
+            from .emitters_adex2comp import AdEx2CompParams
+
             dyn_key = drive_kwargs.get("key")
             static_drive = {k: v for k, v in drive_kwargs.items() if k != "key"}
+            _params_obj = kwargs["params"]
+            _entry_labels = tuple(_params_obj.labels)
+            _entry_mode = _params_obj.parameterization_mode
+            _param_arrays = tuple(_params_obj[:-2])
+            _edge_weight = kwargs.get("edge_weight_nS")
+            _has_is = "I_ext_s_pA" in kwargs
+            _is_ext = kwargs.get("I_ext_s_pA")
+            _has_id = "I_ext_d_pA" in kwargs
+            _id_ext = kwargs.get("I_ext_d_pA")
+            _static_kwargs = {
+                k: v
+                for k, v in kwargs.items()
+                if k not in ("params", "edge_weight_nS", "I_ext_s_pA", "I_ext_d_pA")
+            }
+            _n_edges = int(_edge_weight.shape[0]) if _edge_weight is not None else 0
+            _scan_unroll = int(runtime_cfg.scan_unroll)
             cache_key = (
                 "simulate_adex2comp",
                 int(sim.n_steps),
@@ -3350,33 +3423,77 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
                 dyn_key is not None,
                 _adex_drive_fingerprint(drive_kwargs),
             )
+            shared_key = cache_key + (
+                ("scan_unroll", _scan_unroll),
+                ("adex2comp_labels", _entry_labels),
+                ("adex2comp_mode", _entry_mode),
+                ("param_arrays_sig", _pytree_structural_sig(_param_arrays)),
+                ("edge_weight_sig", _pytree_structural_sig(_edge_weight)),
+                ("has_i_ext_s", _has_is),
+                ("i_ext_s_sig", _pytree_structural_sig(_is_ext)),
+                ("has_i_ext_d", _has_id),
+                ("i_ext_d_sig", _pytree_structural_sig(_id_ext)),
+                ("dyn_key_sig", _pytree_structural_sig(dyn_key)),
+                ("static_kwargs", _tree_fingerprint(_static_kwargs)),
+            )
 
-            # The compiled function kept below reads private copies of the drive arrays.
-            static_drive = _private_copy(static_drive)
+            # The compiled function kept in _SHARED_COMPILED_CACHE reads private copies of static inputs.
+            _entry_static_kwargs = _private_copy(_static_kwargs)
+            _entry_static_drive = _private_copy(static_drive)
+            _has_dyn_key = dyn_key is not None
+            _n_steps_i = int(sim.n_steps)
+            _dt_f = float(sim.dt_ms)
 
-            def _run_adex2comp(*args):
-                dk = {"key": args[0]} if args else {}
+            def _run_adex2comp(param_arrays_in, ew_in, is_in, id_in, dk_in):
+                p_run = AdEx2CompParams(
+                    *param_arrays_in, labels=_entry_labels, parameterization_mode=_entry_mode
+                )
+                kw_run = dict(_entry_static_kwargs)
+                if ew_in is not None:
+                    kw_run["edge_weight_nS"] = ew_in
+                if _has_is:
+                    kw_run["I_ext_s_pA"] = is_in
+                if _has_id:
+                    kw_run["I_ext_d_pA"] = id_in
+                dk = {"key": dk_in} if _has_dyn_key else {}
                 return simulate_adex2comp(
-                    **kwargs,
-                    **static_drive,
+                    params=p_run,
+                    **kw_run,
+                    **_entry_static_drive,
                     **dk,
-                    n_steps=sim.n_steps,
-                    dt_ms=sim.dt_ms,
+                    n_steps=_n_steps_i,
+                    dt_ms=_dt_f,
                     record_v=True,
                     edge_delivery=edge_delivery,
-                    unroll=runtime_cfg.scan_unroll,
+                    unroll=_scan_unroll,
                 )
 
-            dyn_args = (dyn_key,) if dyn_key is not None else ()
+            def _wrap_adex2comp(
+                shared_fn,
+                _pa=_param_arrays,
+                _ew=_edge_weight,
+                _is=_is_ext,
+                _id=_id_ext,
+                _has_dk=_has_dyn_key,
+            ):
+                def _entry(*args):
+                    dk_arg = args[0] if (_has_dk and args) else None
+                    return shared_fn(_pa, _ew, _is, _id, dk_arg)
+
+                return _entry
+
             out = _run_cached_adex_sim(
                 self,
                 cache_key,
+                shared_key,
                 "simulate_adex2comp",
                 _run_adex2comp,
-                *dyn_args,
+                (_param_arrays, _edge_weight, _is_ext, _id_ext, dyn_key),
                 n_neurons=n_neurons,
+                n_edges=_n_edges,
                 n_steps=sim.n_steps,
                 runtime_cfg=runtime_cfg,
+                wrap_model_cache=_wrap_adex2comp,
             )
             used_jit = True
         else:
