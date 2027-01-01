@@ -10,7 +10,6 @@ an explicit calibration bridge is supplied later.
 
 from __future__ import annotations
 
-from collections import Counter
 from dataclasses import dataclass, replace as dataclass_replace
 from functools import lru_cache, partial
 from typing import Any, Literal, Mapping, NamedTuple, Sequence
@@ -726,7 +725,13 @@ def simulate_eig_izhikevich(
     dt = jnp.asarray(dt_ms, dtype=jdtype)
 
     if update_order == "net_m":
-        if float(dt_ms) != 1.0:
+        if isinstance(dt_ms, (bool, np.bool_)):
+            raise ValueError(f"dt_ms must be numeric 1.0, got bool {dt_ms!r}")
+        try:
+            dt_val = float(dt_ms)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"dt_ms must be numeric 1.0, got {dt_ms!r}") from exc
+        if not np.isfinite(dt_val) or dt_val != 1.0:
             raise ValueError(
                 "update_order='net_m' hard-codes two 0.5 ms v half-steps per "
                 f"1 ms step; dt_ms must be 1.0, got {dt_ms!r}"
@@ -957,20 +962,31 @@ def edge_delay_steps_from_ms(
     Protocol D (0.4.16): ``n_ij = delay_ms / dt_ms`` must be an integer within
     tolerance. Non-grid-aligned values reject rather than round.
     """
-    if dt_ms <= 0.0:
-        raise ValueError(f"dt_ms must be positive, got {dt_ms}")
+    if isinstance(dt_ms, (bool, np.bool_)):
+        raise ValueError(f"dt_ms must be numeric and positive, got bool {dt_ms!r}")
+    dt_val = float(dt_ms)
+    if not np.isfinite(dt_val) or dt_val <= 0.0:
+        raise ValueError(f"dt_ms must be finite and positive, got {dt_ms}")
+    if isinstance(delay_ms, (bool, np.bool_)) or np.asarray(delay_ms).dtype == np.bool_:
+        raise ValueError(f"edge delay_ms must be numeric, got bool {delay_ms!r}")
     arr = np.asarray(delay_ms, dtype=np.float64)
+    if not np.all(np.isfinite(arr)):
+        raise ValueError("edge delay_ms must be finite (got NaN/inf)")
     if np.any(arr < 0.0):
         raise ValueError(
             f"edge delay_ms must be >= 0 (got min={float(np.min(arr))!r} at dt_ms={dt_ms}); "
             "pass non-negative delays in ms"
         )
-    steps = arr / float(dt_ms)
+    steps = arr / dt_val
     rounded = np.rint(steps)
     if not np.allclose(steps, rounded, rtol=0.0, atol=1e-9):
         raise ValueError(
             "edge delay_ms must be grid-aligned to dt_ms "
             f"(delay_ms/dt_ms not integer within tolerance; dt_ms={dt_ms})"
+        )
+    if np.any(rounded > float(np.iinfo(np.int32).max)):
+        raise ValueError(
+            f"edge delay_ms exceeds int32 step range (max steps={float(np.max(rounded))!r})"
         )
     return rounded.astype(np.int32)
 
@@ -1002,6 +1018,7 @@ def edge_list_with_delay_ms(
 
 
 _VALID_TAU_STORAGE = ("per_edge", "sign_from_receptor", "from_mechanism_table")
+_VALID_WEIGHT_STORAGE = ("per_edge", "sign_from_receptor", "magnitude_times_presynaptic_sign")
 _VALID_DELAY_STORAGE = ("per_edge", "uniform", "uniform_zero")
 _VALID_RECEPTOR_INDEX_STORAGE = ("per_edge_int32", "per_edge_uint8")
 
@@ -1227,6 +1244,11 @@ class EdgeList:
                 f"unsupported EdgeList receptor_index_storage={receptor_index_storage!r}; "
                 "expected 'per_edge_int32' or 'per_edge_uint8'"
             )
+        if weight_storage not in _VALID_WEIGHT_STORAGE:
+            raise ValueError(
+                f"unsupported EdgeList weight_storage={weight_storage!r}; "
+                "expected 'per_edge', 'sign_from_receptor', or 'magnitude_times_presynaptic_sign'"
+            )
         expected = {
             "pre": n,
             "post": n,
@@ -1266,6 +1288,11 @@ class EdgeList:
         weight_magnitude = d.get("weight_magnitude")
         if weight_magnitude is not None:
             weight_magnitude = _as_typed_arr("weight_magnitude", weight_magnitude)
+        if weight_storage == "sign_from_receptor" and n > 0 and weight_magnitude is None:
+            raise ValueError(
+                "EdgeList weight_storage='sign_from_receptor' requires weight_magnitude "
+                "when n_edges > 0"
+            )
         mechanism_weight_magnitude_table = d.get("mechanism_weight_magnitude_table")
         if mechanism_weight_magnitude_table is not None:
             mechanism_weight_magnitude_table = _as_typed_arr(
@@ -1432,6 +1459,11 @@ def resolve_edge_weight(
                 "weight_magnitude or mechanism_weight_magnitude_table"
             )
         return (mag * sign_pre).astype(jdtype)
+    if edges.weight_storage != "per_edge":
+        raise ValueError(
+            f"unsupported edge_list.weight_storage={edges.weight_storage!r}; "
+            "expected 'per_edge', 'sign_from_receptor', or 'magnitude_times_presynaptic_sign'"
+        )
     if int(edges.weight.shape[0]) != n:
         raise ValueError(
             f"edge_list.weight has shape {edges.weight.shape}, expected "
@@ -1524,6 +1556,8 @@ def make_edge_list_from_dense(
         ndtype = np.dtype(jdtype)
         tiny = np.finfo(ndtype).tiny
         W = np.asarray(weights, dtype=ndtype)
+        if W.ndim != 2:
+            raise ValueError(f"weights must be a 2D matrix, got shape {W.shape}")
         thr = np.asarray(threshold, dtype=ndtype)
         thr = np.where(np.abs(thr) < tiny, ndtype.type(0.0), thr)
         mag = np.abs(W)
@@ -1539,6 +1573,8 @@ def make_edge_list_from_dense(
             receptor_index=jnp.asarray(receptor_index),
             tau_ms=jnp.asarray(tau_ms),
         )
+    if weights.ndim != 2:
+        raise ValueError(f"weights must be a 2D matrix, got shape {weights.shape}")
     W = jnp.asarray(weights, dtype=jdtype)
     post, pre = jnp.nonzero(jnp.abs(W) > jnp.asarray(threshold, dtype=jdtype))
     signed_weight = W[post, pre].astype(jdtype)
@@ -1821,7 +1857,11 @@ def _simulate_edge_recurrent_izhikevich_delayed(
         "delay_state": final[4],
         "spike_history": final[4],
         "delay_steps_max": jnp.asarray(max_delay, dtype=jnp.int32),
-        "continuation_step_offset": step_indices[-1] + jnp.asarray(1, dtype=jnp.int32),
+        "continuation_step_offset": (
+            jnp.asarray(time_step_offset, dtype=jnp.int32)
+            if int(n_steps) == 0
+            else step_indices[-1] + jnp.asarray(1, dtype=jnp.int32)
+        ),
         "presynaptic_drive_trace": presyn_trace,
     }
     if record_edge_current:
@@ -2844,7 +2884,7 @@ def simulate_edge_recurrent_izhikevich_static_h_k_recovery(
         h_host = np.asarray(jax.device_get(h_k_arr))
     except (jax.errors.TracerArrayConversionError, TypeError, ValueError):
         h_host = None
-    if h_host is not None and np.any(h_host <= 0):
+    if h_host is not None and not bool(np.all(np.isfinite(h_host) & (h_host > 0))):
         raise ValueError("static H_K recovery requires H_K > 0")
 
     a = params.a.astype(jdtype)
@@ -2970,7 +3010,10 @@ def simulate_edge_recurrent_izhikevich_dynamic_h_k_recovery(
     ``noise_scale`` is defined at the reference step 0.5 ms (``DT_REF_MS``); the
     realized coefficient is scaled by ``sqrt(0.5 / dt_ms)``.
     """
-    if tau_k_ms <= 0:
+    if not _holds_tracer(tau_k_ms) and (
+        isinstance(tau_k_ms, (bool, np.bool_))
+        or not (np.isfinite(float(tau_k_ms)) and float(tau_k_ms) > 0)
+    ):
         raise ValueError("tau_k_ms must be > 0")
 
     if _edge_delays_any_positive(edges):
@@ -2985,7 +3028,7 @@ def simulate_edge_recurrent_izhikevich_dynamic_h_k_recovery(
         h_host = np.asarray(jax.device_get(h_k_init))
     except (jax.errors.TracerArrayConversionError, TypeError, ValueError):
         h_host = None
-    if h_host is not None and np.any(h_host <= 0):
+    if h_host is not None and not bool(np.all(np.isfinite(h_host) & (h_host > 0))):
         raise ValueError("dynamic H_K recovery requires H_K > 0")
 
     a = params.a.astype(jdtype)
@@ -3125,7 +3168,10 @@ def simulate_edge_recurrent_izhikevich_owned_h_k_delayed(
     ``noise_scale`` is defined at the reference step 0.5 ms (``DT_REF_MS``); the
     realized coefficient is scaled by ``sqrt(0.5 / dt_ms)``.
     """
-    if dynamic and tau_k_ms <= 0:
+    if dynamic and not _holds_tracer(tau_k_ms) and (
+        isinstance(tau_k_ms, (bool, np.bool_))
+        or not (np.isfinite(float(tau_k_ms)) and float(tau_k_ms) > 0)
+    ):
         raise ValueError("dynamic owned H_K requires tau_k_ms > 0")
 
     jdtype = _dtype_from_policy(dtype)
@@ -3311,7 +3357,11 @@ def simulate_edge_recurrent_izhikevich_owned_h_k_delayed(
             "b_eff_equals_H_K_times_b" if gamma_h_enabled else "Gamma_H_identity_b_eff_equals_b"
         ),
         "delay_steps_max": jnp.asarray(max_delay, dtype=jnp.int32),
-        "continuation_step_offset": step_indices[-1] + jnp.asarray(1, dtype=jnp.int32),
+        "continuation_step_offset": (
+            jnp.asarray(time_step_offset, dtype=jnp.int32)
+            if int(n_steps) == 0
+            else step_indices[-1] + jnp.asarray(1, dtype=jnp.int32)
+        ),
     }
     return voltages, spikes, sources, final_state
 
@@ -3373,7 +3423,12 @@ def simulate_edge_recurrent_izhikevich_activity_h_k_rbd(
     ``noise_scale`` is defined at the reference step 0.5 ms (``DT_REF_MS``); the
     realized coefficient is scaled by ``sqrt(0.5 / dt_ms)``.
     """
-    if tau_a_ms <= 0 or tau_k_ms <= 0:
+    if not _holds_tracer(tau_a_ms, tau_k_ms) and (
+        isinstance(tau_a_ms, (bool, np.bool_))
+        or isinstance(tau_k_ms, (bool, np.bool_))
+        or not (np.isfinite(float(tau_a_ms)) and float(tau_a_ms) > 0)
+        or not (np.isfinite(float(tau_k_ms)) and float(tau_k_ms) > 0)
+    ):
         raise ValueError("tau_a_ms and tau_k_ms must be > 0")
 
     if _edge_delays_any_positive(edges):
@@ -3396,9 +3451,9 @@ def simulate_edge_recurrent_izhikevich_activity_h_k_rbd(
         ha_host = np.asarray(jax.device_get(h_a_init))
     except (jax.errors.TracerArrayConversionError, TypeError, ValueError):
         h_host = ha_host = None
-    if h_host is not None and np.any(h_host <= 0):
+    if h_host is not None and not bool(np.all(np.isfinite(h_host) & (h_host > 0))):
         raise ValueError("D2b requires H_K > 0")
-    if ha_host is not None and np.any(ha_host < 0):
+    if ha_host is not None and not bool(np.all(np.isfinite(ha_host) & (ha_host >= 0))):
         raise ValueError("D2b requires H_A >= 0")
 
     a = params.a.astype(jdtype)
@@ -3533,7 +3588,8 @@ def _rbd_restoring_term(family: str, H: jax.Array, *, jdtype: jnp.dtype) -> jax.
         return jnp.zeros_like(H, dtype=jdtype)
     if family == "f1":
         return jnp.ones_like(H, dtype=jdtype) - H
-    return jnp.where(H > 0, (1.0 / H) - 1.0, jnp.nan)
+    safe_H = jnp.where(H > 0, H, jnp.ones_like(H, dtype=jdtype))
+    return jnp.where(H > 0, (1.0 / safe_H) - 1.0, jnp.nan)
 
 
 def _rbd_advance_h(
@@ -3606,7 +3662,7 @@ def _rbd_host_validate_gain_if_concrete(family: str, H0: jax.Array, beta_h: floa
     except (jax.errors.TracerArrayConversionError, TypeError, ValueError):
         return
     g0 = 1.0 + beta_h * (h_host - 1.0)
-    if np.any(g0 <= 0):
+    if not bool(np.all(np.isfinite(g0) & (g0 > 0))):
         raise ValueError(
             "Protocol H1c requires G_H(H;beta_H)>0; nonpositive recurrent gain "
             "invalidates the trajectory"
@@ -3624,7 +3680,7 @@ def _rbd_host_validate_h0_if_concrete(family: str, H0: jax.Array) -> None:
 
 
 def _rbd_host_validate_h0(family: str, H0_host: np.ndarray) -> None:
-    if family == "f2" and np.any(H0_host <= 0):
+    if family == "f2" and not bool(np.all(np.isfinite(H0_host) & (H0_host > 0))):
         raise ValueError(
             "Protocol H F2 requires H>0; nonpositive initial H invalidates the trajectory"
         )
@@ -3676,6 +3732,20 @@ def _validate_delayed_init_state(
         )
     if "delay_state" not in init_state and "spike_history" not in init_state:
         raise ValueError("delayed continuation requires delay_state (or legacy spike_history)")
+    ds = init_state.get("delay_state", init_state.get("spike_history"))
+    ds_shape = getattr(ds, "shape", None)
+    if ds_shape is None:
+        ds_shape = np.shape(ds)
+    if tuple(ds_shape) != (bufsize, n_neurons):
+        raise ValueError(
+            f"delay_state must have shape ({bufsize}, {n_neurons}), got {tuple(ds_shape)}"
+        )
+    syn = init_state["syn_state"]
+    syn_shape = getattr(syn, "shape", None)
+    if syn_shape is None:
+        syn_shape = np.shape(syn)
+    if tuple(syn_shape) != (n_edges,):
+        raise ValueError(f"syn_state must have shape ({n_edges},), got {tuple(syn_shape)}")
 
 
 def _rbd_validate_delayed_init_state(
@@ -3691,15 +3761,6 @@ def _rbd_validate_delayed_init_state(
         n_neurons=n_neurons,
         n_edges=n_edges,
     )
-    ds = init_state.get("delay_state", init_state.get("spike_history"))
-    ds_host = np.asarray(ds)
-    if ds_host.shape != (bufsize, n_neurons):
-        raise ValueError(
-            f"delay_state must have shape ({bufsize}, {n_neurons}), got {ds_host.shape}"
-        )
-    syn = np.asarray(init_state["syn_state"])
-    if syn.shape != (n_edges,):
-        raise ValueError(f"syn_state must have shape ({n_edges},), got {syn.shape}")
 
 
 def simulate_edge_recurrent_izhikevich_rbd(
@@ -3750,9 +3811,15 @@ def simulate_edge_recurrent_izhikevich_rbd(
     realized coefficient is scaled by ``sqrt(0.5 / dt_ms)``.
     """
     family = _validate_rbd_family(rbd_family)
-    if tau_h_ms <= 0:
+    if not _holds_tracer(tau_h_ms) and (
+        isinstance(tau_h_ms, (bool, np.bool_))
+        or not (np.isfinite(float(tau_h_ms)) and float(tau_h_ms) > 0)
+    ):
         raise ValueError("tau_h_ms must be > 0")
-    if i_ref <= 0:
+    if not _holds_tracer(i_ref) and (
+        isinstance(i_ref, (bool, np.bool_))
+        or not (np.isfinite(float(i_ref)) and float(i_ref) > 0)
+    ):
         raise ValueError("i_ref must be > 0")
 
     _validate_edge_delays_nonnegative_eager(edges)
@@ -3805,7 +3872,7 @@ def simulate_edge_recurrent_izhikevich_rbd(
         delay_steps = resolve_edge_delay_steps(edges)
         max_delay = _edge_max_delay_steps(edges)
         bufsize = max_delay + 1
-        time_step_offset = _rbd_continuation_step_offset(init_state)
+        time_step_offset = _rbd_continuation_step_offset_array(init_state)
         if init_state is not None and "v" in init_state:
             _rbd_validate_delayed_init_state(
                 init_state,
@@ -3833,11 +3900,16 @@ def simulate_edge_recurrent_izhikevich_rbd(
                 jnp.zeros((bufsize, n_neurons), dtype=jdtype),
                 H0,
             )
-        step_indices = jnp.arange(
-            int(time_step_offset),
-            int(time_step_offset) + int(n_steps),
-            dtype=jnp.int32,
-        )
+        if isinstance(time_step_offset, int):
+            step_indices = jnp.arange(
+                time_step_offset,
+                time_step_offset + int(n_steps),
+                dtype=jnp.int32,
+            )
+        else:
+            step_indices = jnp.asarray(time_step_offset, dtype=jnp.int32) + jnp.arange(
+                int(n_steps), dtype=jnp.int32
+            )
 
         def step_delayed_rbd(carry, xs_t):
             t_idx, noise_t = xs_t
@@ -3942,9 +4014,8 @@ def simulate_edge_recurrent_izhikevich_rbd(
             "delay_state": final[4],
             "spike_history": final[4],
             "delay_steps_max": jnp.asarray(max_delay, dtype=jnp.int32),
-            "continuation_step_offset": jnp.asarray(
-                int(time_step_offset) + int(n_steps), dtype=jnp.int32
-            ),
+            "continuation_step_offset": jnp.asarray(time_step_offset, dtype=jnp.int32)
+            + jnp.asarray(int(n_steps), dtype=jnp.int32),
             "H_final": final[5],
             "H_trace": H_trace,
             "tau_h_ms": tau_h,
@@ -3972,7 +4043,7 @@ def simulate_edge_recurrent_izhikevich_rbd(
             H0,
         )
 
-    time_step_offset = _rbd_continuation_step_offset(init_state)
+    time_step_offset = _rbd_continuation_step_offset_array(init_state)
 
     # Single schedule path (None = exact-zero schedule, bit-for-bit legacy).
     if drive_schedule is None:
@@ -4023,9 +4094,8 @@ def simulate_edge_recurrent_izhikevich_rbd(
         "u": final[1],
         "prev_spikes": final[2],
         "syn_state": final[3],
-        "continuation_step_offset": jnp.asarray(
-            int(time_step_offset) + int(n_steps), dtype=jnp.int32
-        ),
+        "continuation_step_offset": jnp.asarray(time_step_offset, dtype=jnp.int32)
+        + jnp.asarray(int(n_steps), dtype=jnp.int32),
         "H_final": final[4],
         "H_trace": H_trace,
         "tau_h_ms": tau_h,
@@ -4151,6 +4221,11 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
             f"record_weight_trace must be a bool, got {type(record_weight_trace).__name__}"
         )
     # Homeostasis parameters (cast to dtype)
+    if not _holds_tracer(tau_r_ms) and (
+        isinstance(tau_r_ms, (bool, np.bool_))
+        or not (np.isfinite(float(tau_r_ms)) and float(tau_r_ms) > 0)
+    ):
+        raise ValueError(f"tau_r_ms must be finite and > 0, got {tau_r_ms!r}")
     r_star_arr = jnp.asarray(r_star, dtype=jdtype)
     tau_r = jnp.asarray(tau_r_ms, dtype=jdtype)
     decay_r = jnp.exp(-dt / tau_r)  # unconditionally stable (in (0,1))
@@ -4219,6 +4294,11 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
         # A traced bound (jit, grad or vmap over w_min or w_max) has no value to check here.
         if not _holds_tracer(w_min, w_max) and np.any(np.asarray(w_min) > np.asarray(w_max)):
             raise ValueError(f"w_min ({w_min}) must be <= w_max ({w_max})")
+        if not _holds_tracer(tau_x_ms) and (
+            isinstance(tau_x_ms, (bool, np.bool_))
+            or not (np.isfinite(float(tau_x_ms)) and float(tau_x_ms) > 0)
+        ):
+            raise ValueError(f"tau_x_ms must be finite and > 0, got {tau_x_ms!r}")
         eta_arr: jax.Array | None = jnp.asarray(eta, dtype=jdtype)
         decay_x: jax.Array | None = jnp.exp(-dt / jnp.asarray(tau_x_ms, dtype=jdtype))
         w_min_arr = jnp.asarray(w_min, dtype=jdtype)
@@ -4504,6 +4584,8 @@ DEFAULT_HDP_SIZE_SCALE_BY_CELL_TYPE: dict[str, float] = {
     "SST": 1.5,
     "Ing": 1.5,
     "VIP": 1.5,
+    # Explicit alias of VIP, matching IZHIKEVICH_CELL_TYPE_DEFAULTS["I"].
+    "I": 1.5,
 }
 
 
@@ -5028,6 +5110,11 @@ def simulate_edge_recurrent_izhikevich_hdp(
     resolved_edge_weight = _resolved_edge_weight(edges, jdtype, params)
     exc_mask = _excitatory_edges(resolved_edge_weight, resolve_receptor_index(edges))
 
+    if hdp_rule not in ("signed_linear", "signed_quadratic", "hebbian_product"):
+        raise ValueError(
+            f"Unknown hdp_rule: {hdp_rule!r}. Must be one of: "
+            "signed_linear, signed_quadratic, hebbian_product"
+        )
     if isinstance(h_state_dim, bool) or not isinstance(h_state_dim, (int, np.integer)):
         raise ValueError("h_state_dim must be a positive integer")
     h_dim = int(h_state_dim)
@@ -5123,6 +5210,11 @@ def simulate_edge_recurrent_izhikevich_hdp(
                 f"h_state_coupling must have shape ({h_dim}, {h_dim}), got {coupling.shape}"
             )
 
+    if not _holds_tracer(tau_0_ms) and (
+        isinstance(tau_0_ms, (bool, np.bool_))
+        or not (np.isfinite(float(tau_0_ms)) and float(tau_0_ms) > 0)
+    ):
+        raise ValueError(f"tau_0_ms must be finite and > 0, got {tau_0_ms!r}")
     if size_scale_override is not None:
         size_arr = jnp.asarray(size_scale_override, dtype=jdtype)
     else:
@@ -5162,6 +5254,32 @@ def simulate_edge_recurrent_izhikevich_hdp(
     H_boost_gain_arr = jnp.asarray(H_boost_gain, dtype=jdtype)
 
     if enable_boundary_stabilization:
+        if h_dim != 1:
+            raise ValueError(
+                f"enable_boundary_stabilization=True requires h_state_dim=1, got {h_dim}"
+            )
+        if _holds_tracer(H_min, H_max):
+            raise ValueError(
+                "enable_boundary_stabilization=True requires concrete H_min=0.1 and H_max=10.0"
+            )
+        _h_min_np = np.asarray(H_min, dtype=np.float64)
+        _h_max_np = np.asarray(H_max, dtype=np.float64)
+        if not bool(np.all(np.isfinite(_h_min_np)) and np.allclose(_h_min_np, 0.1, rtol=0.0, atol=1e-6)):
+            raise ValueError(
+                f"enable_boundary_stabilization=True requires H_min=0.1 (hard-coded barrier); got {H_min!r}"
+            )
+        if not bool(np.all(np.isfinite(_h_max_np)) and np.allclose(_h_max_np, 10.0, rtol=0.0, atol=1e-6)):
+            raise ValueError(
+                f"enable_boundary_stabilization=True requires H_max=10.0 (hard-coded barrier); got {H_max!r}"
+            )
+        if _holds_tracer(beta) or not bool(
+            np.all(np.isfinite(np.asarray(beta, dtype=np.float64)))
+            and np.all(np.asarray(beta, dtype=np.float64) == 0.0)
+        ):
+            raise ValueError(
+                f"enable_boundary_stabilization=True does not accept nonzero beta (got {beta!r}); "
+                "use beta_softplus instead"
+            )
         c_val = 0.01 if barrier_c == 0.0 and barrier_d == 0.0 else barrier_c
         d_val = 1.00 if barrier_c == 0.0 and barrier_d == 0.0 else barrier_d
         c_arr = _h_component_param(c_val, "barrier_c")
@@ -5205,8 +5323,13 @@ def simulate_edge_recurrent_izhikevich_hdp(
         else drive_schedule.astype(jdtype)
     )
 
+    if _holds_tracer(K_HDP, K_w_ctrl):
+        raise ValueError(
+            "simulate_edge_recurrent_izhikevich_hdp requires concrete K_HDP and K_w_ctrl "
+            "(they select the static scan graph)"
+        )
     has_plastic_weights = bool(
-        (float(np.asarray(K_HDP).sum()) != 0.0) or (float(np.asarray(K_w_ctrl).sum()) != 0.0)
+        np.any(np.asarray(K_HDP) != 0.0) or np.any(np.asarray(K_w_ctrl) != 0.0)
     )
     _validate_edge_delays_nonnegative_eager(edges)
     has_nonzero_delay = _edge_delays_any_positive(edges)
@@ -5218,7 +5341,7 @@ def simulate_edge_recurrent_izhikevich_hdp(
         delay_steps_arr = resolve_edge_delay_steps(edges)
         time_step_offset = _rbd_continuation_step_offset_array(init_state)
         if init_state is not None and (
-            "delay_state" in init_state or "spike_history" in init_state
+            "v" in init_state or "delay_state" in init_state or "spike_history" in init_state
         ):
             _validate_delayed_init_state(
                 init_state, bufsize=bufsize, n_neurons=n_neurons, n_edges=edges.n_edges
@@ -5230,6 +5353,11 @@ def simulate_edge_recurrent_izhikevich_hdp(
             spike_hist0 = jnp.zeros((bufsize, n_neurons), dtype=jdtype)
         if step_indices is not None:
             step_indices_arr = jnp.asarray(step_indices, dtype=jnp.int32).reshape(-1)
+            if int(step_indices_arr.shape[0]) != int(n_steps):
+                raise ValueError(
+                    "step_indices must have shape (n_steps,) when provided; got "
+                    f"{step_indices_arr.shape} for n_steps={n_steps}"
+                )
         else:
             off = time_step_offset
             if isinstance(off, int):
@@ -5502,8 +5630,10 @@ def simulate_edge_recurrent_izhikevich_hdp(
             diagnostics_dict["delay_state"] = final[-1]
             diagnostics_dict["spike_history"] = final[-1]
             diagnostics_dict["delay_steps_max"] = jnp.asarray(max_delay, dtype=jnp.int32)
-            diagnostics_dict["continuation_step_offset"] = step_indices_arr[-1] + jnp.asarray(
-                1, dtype=jnp.int32
+            diagnostics_dict["continuation_step_offset"] = (
+                jnp.asarray(time_step_offset, dtype=jnp.int32)
+                if int(n_steps) == 0
+                else step_indices_arr[-1] + jnp.asarray(1, dtype=jnp.int32)
             )
         return voltages, spikes, sources, diagnostics_dict
 
@@ -5550,8 +5680,10 @@ def simulate_edge_recurrent_izhikevich_hdp(
             diagnostics_dict["delay_state"] = final[-1]
             diagnostics_dict["spike_history"] = final[-1]
             diagnostics_dict["delay_steps_max"] = jnp.asarray(max_delay, dtype=jnp.int32)
-            diagnostics_dict["continuation_step_offset"] = step_indices_arr[-1] + jnp.asarray(
-                1, dtype=jnp.int32
+            diagnostics_dict["continuation_step_offset"] = (
+                jnp.asarray(time_step_offset, dtype=jnp.int32)
+                if int(n_steps) == 0
+                else step_indices_arr[-1] + jnp.asarray(1, dtype=jnp.int32)
             )
         return voltages, spikes, sources, diagnostics_dict
 
@@ -5596,8 +5728,10 @@ def simulate_edge_recurrent_izhikevich_hdp(
         diagnostics_dict["delay_state"] = final[-1]
         diagnostics_dict["spike_history"] = final[-1]
         diagnostics_dict["delay_steps_max"] = jnp.asarray(max_delay, dtype=jnp.int32)
-        diagnostics_dict["continuation_step_offset"] = step_indices_arr[-1] + jnp.asarray(
-            1, dtype=jnp.int32
+        diagnostics_dict["continuation_step_offset"] = (
+            jnp.asarray(time_step_offset, dtype=jnp.int32)
+            if int(n_steps) == 0
+            else step_indices_arr[-1] + jnp.asarray(1, dtype=jnp.int32)
         )
     return voltages, spikes, sources, diagnostics_dict
 
@@ -5914,7 +6048,10 @@ def _run_edge_izh_hdp_scan(
                 elif cfg.hdp_rule == "hebbian_product":
                     rule_basis = H_pre * H_post
                 else:
-                    rule_basis = H_post - H_pre
+                    raise ValueError(
+                        f"Unknown hdp_rule: {cfg.hdp_rule!r}. Must be one of: "
+                        "signed_linear, signed_quadratic, hebbian_product"
+                    )
 
                 wmag = jnp.abs(w)
                 dw_exc = consts.K_HDP * rule_basis * wmag
@@ -5933,10 +6070,20 @@ def _run_edge_izh_hdp_scan(
                 current_total, spikes, consts.source_scale, dtype=jdtype
             )
 
+            H_rec = (
+                H_next
+                if not cfg.has_record_h_idx
+                else jnp.take(H_next, consts.record_h_idx, axis=0)
+            )
             if cfg.record_weight_trace:
-                outputs = (v_reset, spikes, source_proxy, H_next, w_next, r_bar_next, I_H)
+                w_rec = (
+                    w_next
+                    if not cfg.has_record_w_idx
+                    else jnp.take(w_next, consts.record_w_idx, axis=0)
+                )
+                outputs = (v_reset, spikes, source_proxy, H_rec, w_rec, r_bar_next, I_H)
             else:
-                outputs = (v_reset, spikes, source_proxy, H_next, r_bar_next, I_H)
+                outputs = (v_reset, spikes, source_proxy, H_rec, r_bar_next, I_H)
             if cfg.record_boundary_components:
                 outputs = outputs + (S_L, S_H, minus_B_prime, dh)
             if cfg.record_edge_current:
@@ -6152,6 +6299,15 @@ def _edge_tau_from_receptor_index(receptor_index: jax.Array, dtype: str = "float
 
     jdtype = _dtype_from_policy(dtype)
     table = standard_receptor_tau_table(dtype=dtype)
+    if not _holds_tracer(receptor_index):
+        idx_host = np.asarray(receptor_index)
+        if idx_host.size > 0 and not bool(
+            np.all((idx_host >= 0) & (idx_host < table.shape[0]))
+        ):
+            raise ValueError(
+                f"receptor_index values must be in [0, {table.shape[0] - 1}], "
+                f"got min={np.min(idx_host)!r}, max={np.max(idx_host)!r}"
+            )
     idx = jnp.clip(receptor_index.astype(jnp.int32), 0, table.shape[0] - 1)
     return jnp.take(table, idx).astype(jdtype)
 
@@ -6205,6 +6361,15 @@ def synaptic_current_tensor(spikes_pre: jax.Array, tau_ms: jax.Array, dt_ms: flo
         raise ValueError(
             f"spikes_pre channel dim {spikes_pre.shape[-1]} != tau_ms length {tau_ms.shape[0]}"
         )
+    if not _holds_tracer(dt_ms) and (
+        isinstance(dt_ms, (bool, np.bool_))
+        or not (np.isfinite(float(dt_ms)) and float(dt_ms) >= 0.0)
+    ):
+        raise ValueError(f"dt_ms must be finite and >= 0, got {dt_ms!r}")
+    if not _holds_tracer(tau_ms):
+        tau_host = np.asarray(tau_ms)
+        if tau_host.size > 0 and not bool(np.all(np.isfinite(tau_host) & (tau_host > 0.0))):
+            raise ValueError("tau_ms entries must be finite and > 0")
     jdtype = tau_ms.dtype
     decay = jnp.exp(-jnp.asarray(dt_ms, dtype=jdtype) / tau_ms)
     spikes_pre = spikes_pre.astype(jdtype)
@@ -6223,11 +6388,12 @@ def synaptic_tensor_report(
 ) -> dict[str, Any]:
     """JSON-safe truth-gate report for a :func:`synaptic_current_tensor` call."""
 
+    has_vals = int(tau_ms.size) > 0
     finite = bool(jnp.all(jnp.isfinite(tau_ms)))
     return {
-        "tau_ms_mean": float(jnp.mean(tau_ms)) if finite else None,
-        "tau_ms_min": float(jnp.min(tau_ms)) if finite else None,
-        "tau_ms_max": float(jnp.max(tau_ms)) if finite else None,
+        "tau_ms_mean": float(jnp.mean(tau_ms)) if (finite and has_vals) else None,
+        "tau_ms_min": float(jnp.min(tau_ms)) if (finite and has_vals) else None,
+        "tau_ms_max": float(jnp.max(tau_ms)) if (finite and has_vals) else None,
         "mechanism": list(mechanism) if mechanism is not None else None,
         "finite_tau": finite,
         "source_calibration_status": "metadata_only_uncalibrated",
@@ -6476,6 +6642,21 @@ def simulate_dynamic_ei_coupling(
     Note: source_calibration_status = uncalibrated_izhikevich_native_current.
     No physical amplitude claim is made.
     """
+    if params.n_neurons != 2:
+        raise ValueError(
+            f"simulate_dynamic_ei_coupling expects n_neurons=2, got {params.n_neurons}"
+        )
+    if not _holds_tracer(dt_ms) and (
+        isinstance(dt_ms, (bool, np.bool_))
+        or not (np.isfinite(float(dt_ms)) and float(dt_ms) > 0.0)
+    ):
+        raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms!r}")
+    for name, val in (("tau_syn_e_ms", tau_syn_e_ms), ("tau_syn_i_ms", tau_syn_i_ms)):
+        if not _holds_tracer(val) and (
+            isinstance(val, (bool, np.bool_))
+            or not (np.isfinite(float(val)) and float(val) > 0.0)
+        ):
+            raise ValueError(f"{name} must be finite and > 0, got {val!r}")
     jdtype = _dtype_from_policy(dtype)
     a = params.a.astype(jdtype)
     b = params.b.astype(jdtype)
@@ -6689,16 +6870,18 @@ def simulate_multi_area_izhikevich(
         else:
             n_steps = 1000  # Default fallback
 
-    # Create Izhikevich parameters from neuron metadata
-    cell_types = neurons_df.get("cell_type", ["E"] * n)
-    # Single O(N) pass instead of O(n_cell_types * N) set + per-type recount.
-    denom = max(1, n)
-    cell_type_fractions = {ct: count / denom for ct, count in Counter(cell_types).items()}
-
-    params = izhikevich_eig_params(
-        n=n,
-        cell_type_fractions=cell_type_fractions,
+    # Create Izhikevich parameters from neuron metadata while preserving input order.
+    cell_types = tuple(neurons_df.get("cell_type", ["E"] * n))
+    if len(cell_types) != n:
+        raise ValueError(
+            f"neurons_df['cell_type'] length {len(cell_types)} != neuron count {n}"
+        )
+    layer_labels = tuple(neurons_df.get("layer", ["unknown"] * n))
+    params = izhikevich_params_from_labels(
+        cell_types,
+        layer_labels=layer_labels,
         dtype=dtype,
+        build_dense_connectivity=False,
     )
 
     # Rescale connectivity matrix to be compatible with emitter gains
@@ -6717,7 +6900,7 @@ def simulate_multi_area_izhikevich(
         u0=params.u0,
         source_scale=params.source_scale,
         labels=params.labels,
-        layer_labels=tuple(neurons_df.get("layer", ["unknown"] * n)),
+        layer_labels=layer_labels,
         v_lin=params.v_lin,
         v_const=params.v_const,
     )
@@ -6911,6 +7094,10 @@ class SynapseLayer:
         self.W = jnp.asarray(W, dtype=_dtype_from_policy(dtype))
         if self.W.shape != (self.n, self.n):
             raise ValueError(f"W must have shape {(self.n, self.n)}, got {self.W.shape}")
+        if isinstance(tau_ms, (bool, np.bool_)) or not (
+            np.isfinite(float(tau_ms)) and float(tau_ms) > 0.0
+        ):
+            raise ValueError(f"tau_ms must be finite and > 0, got {tau_ms!r}")
         self.tau_ms = float(tau_ms)
         self.dtype = dtype
 
