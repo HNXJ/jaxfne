@@ -708,3 +708,258 @@ def test_gsdr_mcdp_best_loss_times_thresh_overflow_safe_and_zero_stochastic_scal
     )
     assert bool(jnp.all(jnp.isfinite(upd_z)))
     np.testing.assert_array_equal(np.asarray(upd_z), np.zeros(2, dtype=np.float32))
+
+
+# --- transforms.py scalar-guard matrix, overflow, EMA, loss, reset, defaults ---
+
+
+_TRANSFORM_BAD_FLOAT_SCALARS = [
+    True,
+    False,
+    np.bool_(True),
+    np.array(True),
+    jnp.bool_(True),
+    [1.0, True],
+    np.array([1.0, 2.0]),
+    "12",
+    b"12",
+    bytearray(b"12"),
+    np.array("12", dtype=np.str_),
+    np.array(b"12", dtype=np.bytes_),
+    np.array(1.0, dtype=np.object_),
+    1 + 2j,
+    10**400,
+    float("nan"),
+    float("inf"),
+    None,
+]
+
+_TRANSFORM_BAD_POS_INTS = [
+    True,
+    False,
+    np.bool_(True),
+    np.array(True),
+    jnp.bool_(True),
+    [1.0, True],
+    np.array([1, 2]),
+    1.0,
+    2.5,
+    "2",
+    b"12",
+    bytearray(b"12"),
+    np.array("2", dtype=np.str_),
+    np.array(b"2", dtype=np.bytes_),
+    np.array(2, dtype=np.object_),
+    1 + 2j,
+    float("nan"),
+    float("inf"),
+    0,
+    -1,
+    None,
+]
+
+
+@pytest.mark.parametrize(
+    ("factory", "param"),
+    [
+        (sdr_transform, "stochastic_scale"),
+        (gsdr_transform, "stochastic_scale"),
+        (agsdr_transform, "stochastic_scale"),
+        (agsdr_transform, "global_scale"),
+        (agsdr_transform, "epsilon"),
+        (agsdr_transform, "alpha_min"),
+        (agsdr_transform, "alpha_max"),
+    ],
+)
+@pytest.mark.parametrize("bad", _TRANSFORM_BAD_FLOAT_SCALARS)
+def test_transforms_reject_bad_float_scalar_matrix(factory, param, bad):
+    with pytest.raises(ValueError):
+        factory(**{param: bad})
+
+
+@pytest.mark.parametrize(
+    ("factory", "param"),
+    [
+        (sdr_transform, "checkpoint_n_steps"),
+        (gsdr_transform, "deselection_threshold"),
+        (agsdr_transform, "deselection_threshold"),
+    ],
+)
+@pytest.mark.parametrize("bad", _TRANSFORM_BAD_POS_INTS)
+def test_transforms_reject_bad_pos_int_matrix(factory, param, bad):
+    with pytest.raises(ValueError):
+        factory(**{param: bad})
+
+
+@pytest.mark.parametrize(
+    ("factory", "kwargs"),
+    [
+        (sdr_transform, {"alpha_min": False}),
+        (sdr_transform, {"alpha_min": np.bool_(False)}),
+        (sdr_transform, {"alpha_min": jnp.bool_(False)}),
+        (sdr_transform, {"alpha_min": np.array(False)}),
+        (sdr_transform, {"alpha_max": True}),
+        (sdr_transform, {"alpha_max": np.bool_(True)}),
+        (sdr_transform, {"alpha_max": jnp.bool_(True)}),
+        (sdr_transform, {"alpha_max": np.array(True)}),
+        (sdr_transform, {"alpha_min": np.array([0.0, 0.0])}),
+        (gsdr_transform, {"checkpoint_n_steps": 50.0}),
+        (agsdr_transform, {"checkpoint_n_steps": 50.0}),
+        (gsdr_transform, {"checkpoint_n_steps": np.array([50, 50])}),
+        (agsdr_transform, {"checkpoint_n_steps": np.array([50, 50])}),
+    ],
+)
+def test_transforms_unused_default_guards_reject_bool_and_non_scalar(factory, kwargs):
+    with pytest.raises(ValueError):
+        factory(**kwargs)
+
+
+@pytest.mark.parametrize("factory", [sdr_transform, gsdr_transform, agsdr_transform])
+def test_transforms_reject_bad_loss_scalar_matrix(factory):
+    tx = factory(inner_optimizer=optax.sgd(0.1), stochastic_scale=0.0)
+    p = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    g = jnp.array([0.1, -0.1], dtype=jnp.float32)
+    st = tx.init(p)
+    key = jax.random.PRNGKey(0)
+    bad_losses = [
+        True,
+        np.bool_(True),
+        np.array(True),
+        jnp.bool_(True),
+        [1.0, True],
+        np.array([1.0, 2.0]),
+        "12",
+        b"12",
+        bytearray(b"12"),
+        np.array("12", dtype=np.str_),
+        np.array(b"12", dtype=np.bytes_),
+        np.array(1.0, dtype=np.object_),
+        1 + 2j,
+        10**400,
+    ]
+    for bad in bad_losses:
+        with pytest.raises(ValueError):
+            tx.update(g, st, params=p, key=key, loss=bad)
+
+
+@pytest.mark.parametrize("factory", [sdr_transform, gsdr_transform, agsdr_transform])
+def test_transforms_reject_traced_loss_clearly(factory):
+    tx = factory(inner_optimizer=optax.sgd(0.1), stochastic_scale=0.0)
+    p = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    g = jnp.array([0.1, -0.1], dtype=jnp.float32)
+    st = tx.init(p)
+    key = jax.random.PRNGKey(0)
+
+    def fn(loss_val):
+        return tx.update(g, st, params=p, key=key, loss=loss_val)
+
+    with pytest.raises(TypeError, match="traced|concrete"):
+        jax.jit(fn)(jnp.asarray(1.0, dtype=jnp.float32))
+
+
+@pytest.mark.parametrize("factory", [sdr_transform, gsdr_transform])
+def test_sdr_gsdr_nonfinite_update_does_not_poison_ema(factory):
+    tx = factory(inner_optimizer=optax.sgd(0.1), stochastic_scale=0.1)
+    p = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    g_ok = jnp.array([0.5, -0.5], dtype=jnp.float32)
+    g_nan = jnp.array([float("nan"), 0.1], dtype=jnp.float32)
+    g_inf = jnp.array([float("inf"), 0.1], dtype=jnp.float32)
+    key = jax.random.PRNGKey(2)
+
+    st = tx.init(p)
+    _, st1 = tx.update(g_ok, st, params=p, key=key, loss=2.0)
+    _, st2 = tx.update(g_nan, st1, params=p, key=key, loss=1.5)
+    _, st3 = tx.update(g_inf, st2, params=p, key=key, loss=1.0)
+    for st_bad in (st2, st3):
+        assert math.isfinite(st_bad[0].var_sup_ema)
+        assert math.isfinite(st_bad[0].var_unsup_ema)
+        assert st_bad[0].var_sup_ema == st1[0].var_sup_ema
+        assert st_bad[0].var_unsup_ema == st1[0].var_unsup_ema
+
+
+def test_agsdr_huge_stochastic_scale_does_not_overflow_or_poison_ema():
+    p = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    g = jnp.array([0.1, -0.2], dtype=jnp.float32)
+    key = jax.random.PRNGKey(4)
+    tx = agsdr_transform(inner_optimizer=optax.sgd(0.1), stochastic_scale=1e200)
+    st = tx.init(p)
+    _, st1 = tx.update(g, st, params=p, key=key, loss=1.0)
+    assert math.isfinite(st1[0].var_sup_ema)
+    assert math.isfinite(st1[0].var_unsup_ema)
+    assert math.isfinite(st1[0].alpha_adaptive)
+
+
+@pytest.mark.parametrize("factory", [sdr_transform, gsdr_transform, agsdr_transform])
+def test_transforms_float16_and_float32_scale_overflow_no_nan(factory):
+    key = jax.random.PRNGKey(5)
+    # float16: 1e5 overflows float16 directly, but 1e5 * 0.0 must be 0.0 (no NaN)
+    # and 1e5 * 1e-4 must stay accurate when representable in float16.
+    p16 = jnp.array([1.0, 2.0], dtype=jnp.float16)
+    g16 = jnp.array([0.0, 0.0], dtype=jnp.float16)
+    tx16 = factory(inner_optimizer=optax.sgd(0.1), stochastic_scale=1e5)
+    upd16, st16 = tx16.update(g16, tx16.init(p16), params=p16, key=key, loss=1.0)
+    assert not bool(jnp.any(jnp.isnan(upd16)))
+    assert math.isfinite(st16[0].var_sup_ema)
+    assert math.isfinite(st16[0].var_unsup_ema)
+
+    # float32: 1e50 overflows float32; must not produce NaN.
+    p32 = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    g32 = jnp.array([0.0, 0.0], dtype=jnp.float32)
+    tx32 = factory(inner_optimizer=optax.sgd(0.1), stochastic_scale=1e50)
+    upd32, st32 = tx32.update(g32, tx32.init(p32), params=p32, key=key, loss=1.0)
+    assert not bool(jnp.any(jnp.isnan(upd32)))
+    assert math.isfinite(st32[0].var_sup_ema)
+    assert math.isfinite(st32[0].var_unsup_ema)
+
+
+def test_agsdr_global_scale_overflow_with_zero_total_no_nan():
+    key = jax.random.PRNGKey(6)
+    for dtype, bad_scale in ((jnp.float16, 1e5), (jnp.float32, 1e50)):
+        p = jnp.array([1.0, 2.0], dtype=dtype)
+        g = jnp.array([0.0, 0.0], dtype=dtype)
+        tx = agsdr_transform(
+            inner_optimizer=optax.sgd(0.1), stochastic_scale=0.0, global_scale=bad_scale
+        )
+        upd, st = tx.update(g, tx.init(p), params=p, key=key, loss=1.0)
+        assert bool(jnp.all(upd == 0.0))
+        assert math.isfinite(st[0].var_sup_ema)
+        assert math.isfinite(st[0].var_unsup_ema)
+
+
+def test_transforms_safe_scale_leaf_preserves_float16_representable_product():
+    from jaxfne.optim.transforms import _safe_scale_leaf
+
+    x = jnp.array([0.0, 1e-4], dtype=jnp.float16)
+    out = _safe_scale_leaf(1e5, x)
+    assert out.dtype == jnp.float16
+    assert bool(jnp.all(jnp.isfinite(out)))
+    assert float(out[0]) == 0.0
+    np.testing.assert_allclose(np.asarray(out[1], dtype=np.float32), 10.0, rtol=1e-2)
+
+
+@pytest.mark.parametrize("factory", [sdr_transform, gsdr_transform, agsdr_transform])
+def test_transforms_reset_does_not_double_numeric_python_scalar_leaf(factory):
+    kwargs = {"inner_optimizer": _passthrough_inner(0.1), "stochastic_scale": 0.0}
+    if factory is sdr_transform:
+        kwargs["checkpoint_n_steps"] = 2
+    else:
+        kwargs["deselection_threshold"] = 2
+    tx = factory(**kwargs)
+    ptree = {
+        "w": jnp.array([1.0, 2.0], dtype=jnp.float32),
+        "scalar": 3.0,
+        "tag": "meta",
+    }
+    gtree = {
+        "w": jnp.array([0.1, -0.2], dtype=jnp.float32),
+        "scalar": 0.5,
+        "tag": "meta",
+    }
+    key = jax.random.PRNGKey(0)
+    st = tx.init(ptree)
+    _, st1 = tx.update(gtree, st, params=ptree, key=key, loss=1.0)
+    _, st2 = tx.update(gtree, st1, params=ptree, key=key, loss=2.0)
+    upd3, _ = tx.update(gtree, st2, params=ptree, key=key, loss=3.0)
+    assert upd3["tag"] == "meta"
+    assert upd3["scalar"] == 0.0
+

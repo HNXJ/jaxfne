@@ -24,6 +24,9 @@ is performed here, so no precision is at stake beyond representation.
 
 from __future__ import annotations
 
+import math
+import numbers
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Optional
 
@@ -142,17 +145,87 @@ def resolve(
     )
 
 
+def _is_bool_scalar(value: Any) -> bool:
+    if isinstance(value, bool):
+        return True
+    dtype = getattr(value, "dtype", None)
+    return dtype is not None and getattr(dtype, "kind", None) == "b"
+
+
+def _validate_finite_bound(name: str, value: Any) -> float:
+    if _is_bool_scalar(value) or isinstance(value, (str, bytes, bytearray, complex)):
+        raise ValueError(f"geometry bound {name} must be a finite real scalar, got {value!r}")
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None and getattr(dtype, "kind", None) not in ("i", "u", "f"):
+        raise ValueError(f"geometry bound {name} must be a finite real scalar, got dtype {dtype}")
+    if hasattr(value, "ndim") and value.ndim != 0:
+        raise ValueError(
+            f"geometry bound {name} must be a finite real scalar, got shape {tuple(value.shape)}"
+        )
+    try:
+        fv = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(
+            f"geometry bound {name} must be a finite real scalar, got {value!r}"
+        ) from exc
+    if not math.isfinite(fv):
+        raise ValueError(f"geometry bound {name} must be finite, got {value!r}")
+    return fv
+
+
+def _validate_int(name: str, value: Any, *, min_value: Optional[int] = None) -> int:
+    if _is_bool_scalar(value):
+        raise ValueError(f"{name} must be an int, not bool")
+    if isinstance(value, (float, complex, str, bytes, bytearray)):
+        raise ValueError(f"{name} must be an int, got {value!r}")
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None and getattr(dtype, "kind", None) not in ("i", "u"):
+        raise ValueError(f"{name} must be an int, got dtype {dtype}")
+    if hasattr(value, "ndim") and value.ndim != 0:
+        raise ValueError(f"{name} must be a scalar int, got shape {tuple(value.shape)}")
+    if not isinstance(value, numbers.Integral) and dtype is None:
+        raise ValueError(f"{name} must be an int, got {value!r}")
+    try:
+        iv = int(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be an int, got {value!r}") from exc
+    if iv != value:
+        raise ValueError(f"{name} must be an int, got {value!r}")
+    if min_value is not None and iv < min_value:
+        raise ValueError(f"{name} must be >= {min_value}, got {value!r}")
+    return iv
+
+
+def _make_prng_key(seed: Any) -> Any:
+    seed_int = _validate_int("seed", seed)
+    try:
+        return jax.random.PRNGKey(seed_int)
+    except OverflowError as exc:
+        raise ValueError(f"seed out of range for PRNGKey: {seed!r}") from exc
+
+
 def _axis_range(declared: Mapping[str, Any], axis: str) -> tuple[float, float]:
     """Resolve one axis domain: declared pair, default pair, or refusal."""
     lo_key, hi_key = f"{axis}0", f"{axis}1"
     range_key = f"{axis}_range"
-    if range_key in declared:
-        lo, hi = declared[range_key]
-        return float(lo), float(hi)
+    raw_range = declared.get(range_key)
     lo = declared.get(lo_key)
     hi = declared.get(hi_key)
+    if raw_range is not None and (lo is not None or hi is not None):
+        raise ValueError(
+            f"conflicting {axis} domain specifies both {range_key} and "
+            f"{lo_key}/{hi_key}; declare one form only"
+        )
+    if raw_range is not None:
+        if isinstance(raw_range, (str, bytes, bytearray)) or not isinstance(raw_range, Sequence) or len(raw_range) != 2:
+            raise ValueError(
+                f"{range_key} must be a 2-element sequence of finite bounds, got {raw_range!r}"
+            )
+        lo_f = _validate_finite_bound(f"{range_key}[0]", raw_range[0])
+        hi_f = _validate_finite_bound(f"{range_key}[1]", raw_range[1])
+        return lo_f, hi_f
     if lo is not None and hi is not None:
-        return float(lo), float(hi)
+        return _validate_finite_bound(lo_key, lo), _validate_finite_bound(hi_key, hi)
     if lo is None and hi is None:
         return DEFAULT_DOMAIN_3D["xyz".index(axis)]
     raise ValueError(
@@ -162,10 +235,72 @@ def _axis_range(declared: Mapping[str, Any], axis: str) -> tuple[float, float]:
     )
 
 
+def _validate_f32_domain(axis: str, lo: float, hi: float) -> tuple[float, float]:
+    if not (math.isfinite(lo) and math.isfinite(hi)):
+        raise ValueError(f"non-finite {axis} domain [{lo!r}, {hi!r}]")
+    lo_f32 = float(jnp.asarray(lo, dtype=jnp.float32))
+    hi_f32 = float(jnp.asarray(hi, dtype=jnp.float32))
+    if not (math.isfinite(lo_f32) and math.isfinite(hi_f32)):
+        raise ValueError(f"{axis} domain [{lo!r}, {hi!r}] overflows float32")
+    span_f32 = float(jnp.float32(hi_f32) - jnp.float32(lo_f32))
+    if not math.isfinite(span_f32):
+        raise ValueError(f"{axis} domain span [{lo_f32!r}, {hi_f32!r}] overflows float32")
+    if not hi_f32 > lo_f32:
+        raise ValueError(f"degenerate {axis} domain [{lo}, {hi}]; bounds must order in float32")
+    return lo_f32, hi_f32
+
+
 #: Keys a declared geometry body may carry; any other key is refused.
 _GEOMETRY_KEYS = frozenset(
     {"distribution"} | {f"{ax}{suffix}" for ax in "xyz" for suffix in ("0", "1", "_range")}
 )
+
+
+def _realize_geometry_with_key(
+    declared: Optional[Mapping[str, Any]], n: int, key: Any
+) -> tuple[Any, dict[str, str]]:
+    if declared is None:
+        body: Mapping[str, Any] = {}
+    elif isinstance(declared, Mapping):
+        body = declared
+    else:
+        raise ValueError(f"declared geometry must be a mapping or None, got {type(declared).__name__}")
+    unknown = sorted(str(k) for k in body if k not in _GEOMETRY_KEYS)
+    if unknown:
+        raise ValueError(
+            f"unknown geometry key(s) {unknown}; JDNA honours only "
+            f"{sorted(_GEOMETRY_KEYS)}, and any other key would default its axis silently"
+        )
+    n_int = _validate_int("n", n, min_value=0)
+    distribution, dist_origin = resolve("geometry_distribution", body.get("distribution"))
+    if distribution != "uniform":
+        raise ValueError(
+            f"unsupported geometry distribution {distribution!r}; only "
+            "'uniform' can be honoured exactly"
+        )
+    domain: list[tuple[float, float]] = []
+    origins: dict[str, str] = {"distribution": dist_origin}
+    for axis in "xyz":
+        lo, hi = _axis_range(body, axis)
+        lo_f32, hi_f32 = _validate_f32_domain(axis, lo, hi)
+        domain.append((lo_f32, hi_f32))
+        # An explicit None bound is absent, so the axis is labelled default, as _axis_range treats it.
+        if (body.get(axis + "0") is not None and body.get(axis + "1") is not None) or (
+            body.get(axis + "_range") is not None
+        ):
+            origins[axis] = ORIGIN_DECLARED
+        else:
+            origins[axis] = ORIGIN_DEFAULT
+    keys = jax.random.split(key, 3)
+    cols = [
+        jax.random.uniform(
+            keys[i], shape=(n_int,), minval=domain[i][0], maxval=domain[i][1], dtype=jnp.float32
+        )
+        for i in range(3)
+    ]
+    positions = jnp.stack(cols, axis=1).reshape((n_int, 3))
+    origins["positions"] = ORIGIN_SAMPLED
+    return positions, origins
 
 
 def realize_geometry(
@@ -184,46 +319,9 @@ def realize_geometry(
     of `(x, y, z)` columns and origins per axis/distribution/positions.
     `n == 0` yields an empty `(0, 3)` array deterministically.
     """
-    body: Mapping[str, Any] = declared or {}
-    unknown = sorted(str(k) for k in body if k not in _GEOMETRY_KEYS)
-    if unknown:
-        raise ValueError(
-            f"unknown geometry key(s) {unknown}; JDNA honours only "
-            f"{sorted(_GEOMETRY_KEYS)}, and any other key would default its axis silently"
-        )
-    if n < 0:
-        raise ValueError(f"realize_geometry needs n >= 0; got {n}")
-    distribution, dist_origin = resolve("geometry_distribution", body.get("distribution"))
-    if distribution != "uniform":
-        raise ValueError(
-            f"unsupported geometry distribution {distribution!r}; only "
-            "'uniform' can be honoured exactly"
-        )
-    domain: list[tuple[float, float]] = []
-    origins: dict[str, str] = {"distribution": dist_origin}
-    for axis in "xyz":
-        lo, hi = _axis_range(body, axis)
-        domain.append((lo, hi))
-        # An explicit None bound is absent, so the axis is labelled default, as _axis_range treats it.
-        if (body.get(axis + "0") is not None and body.get(axis + "1") is not None) or (
-            body.get(axis + "_range") is not None
-        ):
-            origins[axis] = ORIGIN_DECLARED
-        else:
-            origins[axis] = ORIGIN_DEFAULT
-        if not hi > lo:
-            raise ValueError(f"degenerate {axis} domain [{lo}, {hi}]; bounds must order")
-    key = jax.random.PRNGKey(int(seed))
-    keys = jax.random.split(key, 3)
-    cols = [
-        jax.random.uniform(
-            keys[i], shape=(n,), minval=domain[i][0], maxval=domain[i][1], dtype=jnp.float32
-        )
-        for i in range(3)
-    ]
-    positions = jnp.stack(cols, axis=1).reshape((n, 3))
-    origins["positions"] = ORIGIN_SAMPLED
-    return positions, origins
+    n_int = _validate_int("n", n, min_value=0)
+    key = _make_prng_key(seed)
+    return _realize_geometry_with_key(declared, n_int, key)
 
 
 def complete_tfne(realization: Any, seed: int) -> dict[str, Any]:
@@ -238,26 +336,33 @@ def complete_tfne(realization: Any, seed: int) -> dict[str, Any]:
     Returns `{"positions", "origins", "seed", "domain"}` with positions and
     origins keyed by leaf path.
     """
+    seed_int = _validate_int("seed", seed)
+    master = _make_prng_key(seed_int)
     paths: list[str] = list(realization.I["neuron_paths"])
     counts: dict[str, int] = {}
     for path in paths:
         counts[path] = counts.get(path, 0) + 1
     leaves = sorted(counts)
-    master = jax.random.PRNGKey(int(seed))
-    subseeds = [
-        int(v) for v in jax.random.randint(master, shape=(len(leaves),), minval=0, maxval=2**31 - 1)
-    ]
+    leaf_keys = jax.random.split(master, len(leaves)) if leaves else ()
     positions: dict[str, Any] = {}
     origins: dict[str, Any] = {}
-    geometry: Mapping[str, Any] = realization.s.get("geometry", {})
+    raw_geometry = realization.s.get("geometry")
+    if raw_geometry is None:
+        geometry: Mapping[str, Any] = {}
+    elif isinstance(raw_geometry, Mapping):
+        geometry = raw_geometry
+    else:
+        raise ValueError(
+            f"realization.s['geometry'] must be a mapping or None, got {type(raw_geometry).__name__}"
+        )
     absent = sorted(str(k) for k in geometry if k not in counts)
     if absent:
         raise ValueError(
             f"declared geometry for leaf {absent} has no realized neurons "
             f"(realized leaves: {leaves}); refusing rather than dropping it silently"
         )
-    for leaf, subseed in zip(leaves, subseeds):
-        pos, org = realize_geometry(geometry.get(leaf), counts[leaf], subseed)
+    for leaf, leaf_key in zip(leaves, leaf_keys):
+        pos, org = _realize_geometry_with_key(geometry.get(leaf), counts[leaf], leaf_key)
         positions[leaf] = pos
         origins[leaf] = org
-    return {"positions": positions, "origins": origins, "seed": int(seed), "domain": "K_D"}
+    return {"positions": positions, "origins": origins, "seed": seed_int, "domain": "K_D"}
