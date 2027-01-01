@@ -398,3 +398,127 @@ def test_notebook_lacks_forbidden_tokens():
     src = _notebook_source()
     present = [token for token in FORBIDDEN_TOKENS if token in src]
     assert not present, f"Notebook contains forbidden tokens: {present}"
+
+
+def test_audit_doc_code_integrity_fails_closed(tmp_path, monkeypatch):
+    from scripts import audit_doc_code_integrity as adci
+
+    missing_allow = tmp_path / "missing_allow.json"
+    monkeypatch.setattr(adci, "ALLOWLIST_PATH", missing_allow)
+    with pytest.raises(RuntimeError, match="cannot load allowlist"):
+        adci.load_allowlist()
+
+    bad_allow = tmp_path / "bad_allow.json"
+    bad_allow.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(adci, "ALLOWLIST_PATH", bad_allow)
+    with pytest.raises(RuntimeError, match="JSON object"):
+        adci.load_allowlist()
+
+    for payload, msg in (
+        ('{"non_python_fences": [], "non_python_fences": []}', "duplicate JSON key"),
+        ('{"non_python_fences": NaN}', "invalid JSON constant"),
+        ('{"non_python_fences": Infinity}', "invalid JSON constant"),
+        ('{"non_python_fences": -Infinity}', "invalid JSON constant"),
+    ):
+        bad_allow.write_text(payload, encoding="utf-8")
+        with pytest.raises(RuntimeError, match=msg):
+            adci.load_allowlist()
+
+    good_allow = tmp_path / "good_allow.json"
+    good_allow.write_text('{"non_python_fences": [], "allowed_missing": [], "generated_skill_refs": []}', encoding="utf-8")
+    monkeypatch.setattr(adci, "ALLOWLIST_PATH", good_allow)
+
+    empty_root = tmp_path / "empty_docs"
+    (empty_root / "docs" / "tutorials").mkdir(parents=True)
+    (empty_root / "docs" / "guides").mkdir(parents=True)
+    with pytest.raises(RuntimeError, match="no markdown files"):
+        adci.check_fences(root=empty_root)
+
+    fake_root = tmp_path / "skill_root"
+    skill = fake_root / "artifacts/control/skills/jaxfne-audit/SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text("Bad `artifacts/../../outside.md` and `docs/abs\x00bad`.\n", encoding="utf-8")
+    monkeypatch.setattr(adci, "ROOT", fake_root)
+    violations = adci.check_skill_refs()
+    assert any(v["kind"] == "unsafe-ref" for v in violations), violations
+
+
+def test_check_docs_orphans_fails_closed(tmp_path, monkeypatch):
+    from scripts import check_docs_orphans as cdo
+
+    mk = tmp_path / "mkdocs.yml"
+    docs = tmp_path / "docs"
+    monkeypatch.setattr(cdo, "MKDOCS_YML", mk)
+    monkeypatch.setattr(cdo, "DOCS_DIR", docs)
+
+    # Missing mkdocs.yml
+    assert cdo.main() == 1
+
+    # Empty / null mkdocs.yml
+    docs.mkdir()
+    (docs / "index.md").write_text("# Home\n", encoding="utf-8")
+    mk.write_text("", encoding="utf-8")
+    assert cdo.main() == 1
+
+    # Non-dict mkdocs.yml
+    mk.write_text("- a\n- b\n", encoding="utf-8")
+    assert cdo.main() == 1
+
+    # Invalid exclude_docs type
+    mk.write_text("nav:\n  - Home: index.md\nexclude_docs: [index.md]\n", encoding="utf-8")
+    assert cdo.main() == 1
+
+    # Missing / empty docs dir
+    mk.write_text("nav:\n  - Home: index.md\n", encoding="utf-8")
+    (docs / "index.md").unlink()
+    assert cdo.main() == 1
+    docs.rmdir()
+    assert cdo.main() == 1
+
+
+def test_audit_public_docs_language_fails_closed_and_boundaries(tmp_path, monkeypatch):
+    from scripts import audit_public_docs_language as apdl
+
+    assert apdl.is_exempt("docs/reference/changelog.md") is True
+    assert apdl.is_exempt("docs/reference/changelog.md.bak") is False
+
+    monkeypatch.setattr(apdl, "ROOT", tmp_path)
+    monkeypatch.setattr(apdl, "GOVERNANCE_NAV_PAGES_FILE", tmp_path / "mkdocs.yml")
+
+    # Missing mkdocs.yml
+    with pytest.raises(RuntimeError, match="cannot load"):
+        apdl._nav_page_paths()
+
+    # Empty / null mkdocs.yml
+    (tmp_path / "mkdocs.yml").write_text("", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="YAML mapping"):
+        apdl._nav_page_paths()
+
+    # Malformed YAML
+    (tmp_path / "mkdocs.yml").write_text("nav: [unclosed\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="cannot load"):
+        apdl._nav_page_paths()
+
+    # Zero matching doc or code files
+    (tmp_path / "mkdocs.yml").write_text("nav:\n  - Home: index.md\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="no documentation files"):
+        apdl.audit_docs()
+    with pytest.raises(RuntimeError, match="no source files"):
+        apdl.audit_obfuscated_identifiers()
+
+    # _nav_page_paths cached outside loop
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "a.md").write_text("hello\n", encoding="utf-8")
+    (docs / "b.md").write_text("world\n", encoding="utf-8")
+    calls = 0
+    orig = apdl._nav_page_paths
+
+    def counted():
+        nonlocal calls
+        calls += 1
+        return orig()
+
+    monkeypatch.setattr(apdl, "_nav_page_paths", counted)
+    apdl.audit_docs()
+    assert calls == 1

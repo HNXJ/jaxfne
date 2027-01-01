@@ -23,8 +23,40 @@ ALLOWLIST_PATH = Path(__file__).resolve().parent / "tree_size_allowlist.json"
 GROWTH_HEADROOM = 1.10
 
 
+def _reject_dups(pairs: list[tuple[str, object]]) -> dict:
+    out: dict = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"duplicate JSON key {k!r} in allowlist")
+        out[k] = v
+    return out
+
+
+def _reject_constant(token: str) -> None:
+    raise ValueError(f"invalid JSON constant {token!r} in allowlist")
+
+
+def _require_nonneg_int(value: object, name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"allowlist {name} must be a non-negative integer, got {value!r}")
+    return value
+
+
 def load_allowlist() -> dict:
-    return json.loads(ALLOWLIST_PATH.read_text(encoding="utf-8"))
+    try:
+        raw = ALLOWLIST_PATH.read_text(encoding="utf-8")
+        data = json.loads(
+            raw,
+            object_pairs_hook=_reject_dups,
+            parse_constant=_reject_constant,
+        )
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise RuntimeError(f"cannot load allowlist {ALLOWLIST_PATH}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise RuntimeError(
+            f"allowlist {ALLOWLIST_PATH} must be a JSON object, got {type(data).__name__}"
+        )
+    return data
 
 
 def tracked_sizes(repo_root: Path = ROOT) -> dict[str, int]:
@@ -46,12 +78,12 @@ def tracked_sizes(repo_root: Path = ROOT) -> dict[str, int]:
         blobs.append(blob)
         paths.append(path)
     if not blobs:
-        return {}
+        raise RuntimeError(f"git ls-files returned no tracked files in {repo_root}")
     batch = subprocess.run(
         ["git", "cat-file", "--batch-check"],
         input="\n".join(blobs) + "\n",
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         cwd=str(repo_root),
         check=True,
     )
@@ -68,7 +100,7 @@ def tracked_sizes(repo_root: Path = ROOT) -> dict[str, int]:
         fields = line.split()
         if len(fields) == 2 and fields[1] == "missing":
             raise RuntimeError(f"git cat-file --batch-check: blob {blob} for {path} missing")
-        if len(fields) != 3 or not fields[2].isdigit():
+        if len(fields) != 3 or fields[1] != "blob" or not fields[2].isdigit():
             raise RuntimeError(
                 f"git cat-file --batch-check: malformed response line {line!r} for {path}"
             )
@@ -86,9 +118,18 @@ def check_tree(
 ) -> tuple[list[str], dict]:
     """Apply rules A/B/C; return (violations, info)."""
     allow = allowlist if allowlist is not None else load_allowlist()
-    cap = int(allow["cap_bytes"])
-    budget = int(allow["budget_bytes"])
-    listed: dict[str, int] = dict(allow.get("files", {}))
+    if not isinstance(allow, dict):
+        raise ValueError(f"allowlist must be a JSON object, got {type(allow).__name__}")
+    cap = _require_nonneg_int(allow.get("cap_bytes"), "cap_bytes")
+    budget = _require_nonneg_int(allow.get("budget_bytes"), "budget_bytes")
+    files_raw = allow.get("files", {})
+    if not isinstance(files_raw, dict):
+        raise ValueError(f"allowlist files must be a JSON object, got {type(files_raw).__name__}")
+    listed: dict[str, int] = {}
+    for k, v in files_raw.items():
+        if not isinstance(k, str):
+            raise ValueError(f"allowlist files key must be a string, got {k!r}")
+        listed[k] = _require_nonneg_int(v, f"files[{k!r}]")
     sizes = tracked_sizes(repo_root)
     total = sum(sizes.values())
     over_cap = sum(1 for s in sizes.values() if s > cap)
@@ -107,8 +148,12 @@ def check_tree(
     if total > budget:
         violations.append(f"over-budget: total={total} budget={budget}")
     budget_files = allow.get("budget_files")
-    if budget_files is not None and len(sizes) > int(budget_files):
-        violations.append(f"over-file-budget: files={len(sizes)} budget_files={budget_files}")
+    if budget_files is not None:
+        budget_files_int = _require_nonneg_int(budget_files, "budget_files")
+        if len(sizes) > budget_files_int:
+            violations.append(
+                f"over-file-budget: files={len(sizes)} budget_files={budget_files_int}"
+            )
     info = {
         "files": len(sizes),
         "total": total,

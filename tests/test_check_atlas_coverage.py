@@ -72,6 +72,101 @@ def test_repository_coverage_valid():
     assert errors == []
 
 
+def test_coverage_rejects_unsafe_evidence_paths_and_directories(tmp_path):
+    ev_dir = tmp_path / "subdir"
+    ev_dir.mkdir()
+    outside = tmp_path.parent / f"{tmp_path.name}_outside.txt"
+    outside.write_text("secret", encoding="utf-8")
+    link = tmp_path / "escape.txt"
+    link.symlink_to(outside)
+    try:
+        rows = []
+        bad_non_planned = [
+            ("AT-01-R1", "nul\x00path"),
+            ("AT-01-R2", str(outside)),
+            ("AT-01-R3", "../escape"),
+            ("AT-01-R4", "."),
+            ("AT-01-R5", ""),
+            ("AT-01-R6", "escape.txt"),
+            ("AT-01-R7", "subdir"),
+        ]
+        for rid, ev in bad_non_planned:
+            r = _row(rid, "0.5.5", candidate=False)
+            r["state"] = "VALIDATED"
+            r["evidence"] = ev
+            rows.append(r)
+        for rid, ev in [
+            ("AT-02-R1", "nul\x00path"),
+            ("AT-02-R2", str(outside)),
+            ("AT-02-R3", "../escape"),
+            ("AT-02-R4", "."),
+            ("AT-02-R5", "escape.txt"),
+            ("AT-02-R6", "subdir"),
+        ]:
+            r = _row(rid, "0.5.5", candidate=False)
+            r["state"] = "PLANNED"
+            r["evidence"] = ev
+            rows.append(r)
+        path = tmp_path / "cov.json"
+        path.write_text(json.dumps(_doc(rows)), encoding="utf-8")
+        errors = cac.check(path, tmp_path)
+        for rid, _ in bad_non_planned:
+            assert any(e.startswith(f"{rid}:") for e in errors), (rid, errors)
+        for rid in ("AT-02-R1", "AT-02-R2", "AT-02-R3", "AT-02-R4", "AT-02-R5", "AT-02-R6"):
+            assert any(e.startswith(f"{rid}:") for e in errors), (rid, errors)
+    finally:
+        outside.unlink(missing_ok=True)
+
+
+def test_coverage_rejects_inverted_and_degenerate_release_ranges(tmp_path):
+    r1 = _row("AT-01-R1", "0.5.5-0.5.1", candidate=False)
+    r2 = _row("AT-01-R2", "0.5.2-0.5.2", candidate=False)
+    r3 = _row("AT-01-R3", "0.5.1-0.5.3", candidate=False)
+    path = tmp_path / "cov.json"
+    path.write_text(json.dumps(_doc([r1, r2, r3])), encoding="utf-8")
+    errors = cac.check(path, tmp_path)
+    assert any(e.startswith("AT-01-R1: bad release") for e in errors), errors
+    assert any(e.startswith("AT-01-R2: bad release") for e in errors), errors
+    assert not any(e.startswith("AT-01-R3:") for e in errors), errors
+
+
+def test_coverage_handles_bad_utf8_non_dict_root_and_unhashable_id(tmp_path):
+    bad_utf8 = tmp_path / "bad_utf8.json"
+    bad_utf8.write_bytes(b"\xff\xfe")
+    assert any("cannot load" in e for e in cac.check(bad_utf8, tmp_path))
+
+    non_dict = tmp_path / "list.json"
+    non_dict.write_text("[]", encoding="utf-8")
+    assert any("object" in e for e in cac.check(non_dict, tmp_path))
+
+    r_bad = _row("AT-01-R1", "0.5.5", candidate=False)
+    r_bad["id"] = ["unhashable"]
+    r_bad["release"] = ["unhashable"]
+    r_bad["state"] = ["unhashable"]
+    bad_id = tmp_path / "bad_id.json"
+    bad_id.write_text(json.dumps(_doc([r_bad])), encoding="utf-8")
+    errors = cac.check(bad_id, tmp_path)
+    assert any("bad id" in e for e in errors), errors
+
+
+def test_coverage_rejects_duplicate_json_keys_and_non_finite_constants(tmp_path):
+    dup = tmp_path / "dup.json"
+    dup.write_text('{"schema": "a", "schema": "b"}', encoding="utf-8")
+    assert any("duplicate JSON key" in e for e in cac.check(dup, tmp_path))
+
+    nan = tmp_path / "nan.json"
+    nan.write_text('{"schema": NaN}', encoding="utf-8")
+    assert any("invalid JSON constant" in e for e in cac.check(nan, tmp_path))
+
+    inf = tmp_path / "inf.json"
+    inf.write_text('{"schema": Infinity}', encoding="utf-8")
+    assert any("invalid JSON constant" in e for e in cac.check(inf, tmp_path))
+
+    ninf = tmp_path / "ninf.json"
+    ninf.write_text('{"schema": -Infinity}', encoding="utf-8")
+    assert any("invalid JSON constant" in e for e in cac.check(ninf, tmp_path))
+
+
 # --- Consolidated from tests/test_atlas_manuscript_progression_055.py ---
 
 
@@ -227,6 +322,66 @@ def test_checker_resolves_relative_cli_overrides_against_cwd():
     )
     assert res.returncode == 0, res.stdout + res.stderr
     assert "claim_ledger_055 VALID" in res.stdout
+
+
+def test_claim_ledger_fails_closed_on_malformed_inputs(tmp_path):
+    ledger = tmp_path / "ledger.md"
+    ledger.write_text(
+        "| AT-01-R1 | c | RESULT | VALIDATED | `none` | yes | model produced |\n"
+        "| AT-01-R2 | c | RESULT | VALIDATED | `n/a` | yes | model produced |\n",
+        encoding="utf-8",
+    )
+    bad_utf8_cov = tmp_path / "bad_utf8.json"
+    bad_utf8_cov.write_bytes(b"\xff\xfe")
+    assert any("cannot load" in e for e in check_claim_ledger_055.check(ledger, bad_utf8_cov))
+
+    non_dict_cov = tmp_path / "list.json"
+    non_dict_cov.write_text("[]", encoding="utf-8")
+    assert any("object" in e for e in check_claim_ledger_055.check(ledger, non_dict_cov))
+
+    bad_utf8_ledger = tmp_path / "bad_ledger.md"
+    bad_utf8_ledger.write_bytes(b"\xff\xfe")
+    valid_cov = tmp_path / "valid.json"
+    valid_cov.write_text(
+        json.dumps(
+            {
+                "requirements": [
+                    "not-a-dict",
+                    {"id": ["unhashable"], "state": "VALIDATED", "evidence": "x"},
+                    {"id": "AT-01-R1", "state": "VALIDATED", "evidence": False},
+                    {"id": "AT-01-R1", "state": "VALIDATED", "evidence": "x"},
+                    {"id": "AT-01-R2", "state": "VALIDATED", "evidence": "x"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert any("cannot load" in e for e in check_claim_ledger_055.check(bad_utf8_ledger, valid_cov))
+
+    errors = check_claim_ledger_055.check(ledger, valid_cov)
+    assert any("AT-01-R1: non-PLANNED row names no evidence path" in e for e in errors), errors
+    assert any("AT-01-R2: non-PLANNED row names no evidence path" in e for e in errors), errors
+    assert any("not an object" in e for e in errors), errors
+    assert any("invalid coverage id" in e for e in errors), errors
+    assert any("duplicate coverage row" in e for e in errors), errors
+    assert any("must be str or null" in e for e in errors), errors
+
+
+def test_claim_ledger_rejects_duplicate_json_keys_and_non_finite_constants(tmp_path):
+    ledger = tmp_path / "ledger.md"
+    ledger.write_text("", encoding="utf-8")
+
+    dup = tmp_path / "dup.json"
+    dup.write_text('{"requirements": [], "requirements": []}', encoding="utf-8")
+    assert any("duplicate JSON key" in e for e in check_claim_ledger_055.check(ledger, dup))
+
+    nan = tmp_path / "nan.json"
+    nan.write_text('{"requirements": NaN}', encoding="utf-8")
+    assert any("invalid JSON constant" in e for e in check_claim_ledger_055.check(ledger, nan))
+
+    inf = tmp_path / "inf.json"
+    inf.write_text('{"requirements": Infinity}', encoding="utf-8")
+    assert any("invalid JSON constant" in e for e in check_claim_ledger_055.check(ledger, inf))
 
 
 # --- Consolidated from tests/test_atlas_g20_055.py ---

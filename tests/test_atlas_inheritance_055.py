@@ -26,3 +26,45 @@ def test_inheritance_valid_on_current_tree():
     assert errors == []
     assert C.diff_against_registry(sets) == []
     assert M.inheritance_check() == []
+
+
+def test_parse_source_flags_duplicate_and_unknown_stages(tmp_path):
+    dup = tmp_path / "dup_atlas.md"
+    dup.write_text(
+        "\\begin{array}{rcl}\n"
+        "S_1 &:& X, Q, \\Phi \\\\\n"
+        "S_1 &:& X, Q, \\Phi \\\\\n"
+        "S_{2-4} &:& + W, B, r, \\text{interaction} \\\\\n"
+        "S_{5-7} &:& + N, \\rho, \\text{collective state} \\\\\n"
+        "S_{8-9} &:& + \\text{area hierarchy, long delays} \\\\\n"
+        "S_{10} &:& + G, D \\\\\n"
+        "\\end{array}\n",
+        encoding="utf-8",
+    )
+    assert C.main(["--source", str(dup)]) == 2
+
+    unk = tmp_path / "unk_atlas.md"
+    unk.write_text(
+        "\\begin{array}{rcl}\n"
+        "S_1 &:& X, Q, \\Phi \\\\\n"
+        "S_{2-4} &:& + W, B, r, \\text{interaction} \\\\\n"
+        "S_{5-7} &:& + N, \\rho, \\text{collective state} \\\\\n"
+        "S_{8-9} &:& + \\text{area hierarchy, long delays} \\\\\n"
+        "S_{10} &:& + G, D \\\\\n"
+        "S_{11} &:& + Z \\\\\n"
+        "\\end{array}\n",
+        encoding="utf-8",
+    )
+    assert C.main(["--source", str(unk)]) == 2
+
+
+def test_parse_source_handles_bad_utf8_and_uses_doc_name(tmp_path):
+    bad = tmp_path / "bad.md"
+    bad.write_bytes(b"\xff\xfe")
+    assert C.main(["--source", str(bad)]) == 2
+
+    custom = tmp_path / "custom_atlas.md"
+    custom.write_text(SOURCE.read_text(encoding="utf-8"), encoding="utf-8")
+    _sets, notes = C.parse_source_sets(custom)
+    assert any("custom_atlas.md:" in n for n in notes), notes
+    assert not any("8_atlas.md:" in n for n in notes), notes

@@ -43,9 +43,11 @@ if not (ROOT / "pyproject.toml").is_file() or not (ROOT / "jaxfne").is_dir():
 
 import jaxfne  # noqa: E402, F401  (repo-root import, asserted below via sys.modules)
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+_jaxfne_file = getattr(sys.modules["jaxfne"], "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, got {_jaxfne_file!r}"
+    )
 
 import artifacts.atlas.at_manifest as M  # noqa: E402
 
@@ -100,7 +102,7 @@ def parse_source_sets(doc_path: Path) -> tuple[dict[str, set[str]], list[str]]:
     """
     try:
         text = doc_path.read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         raise ValueError(f"AT-00-R3: cannot read source doc {doc_path}: {exc!r}")
     candidates = _ARRAY_RE.findall(text)
     block = next(
@@ -117,12 +119,18 @@ def parse_source_sets(doc_path: Path) -> tuple[dict[str, set[str]], list[str]]:
     new_tokens: dict[str, list[str]] = {}
     unmapped: list[str] = []
     notes: list[str] = []
+    unknown_stages: list[str] = []
+    duplicate_stages: list[str] = []
     for row in re.split(r"\\\\", block):
         m = _STAGE_RE.search(row)
         if not m:
             continue
         stage = f"S{m.group(1)}"
-        if stage not in STAGE_ORDER or stage in new_tokens:
+        if stage not in STAGE_ORDER:
+            unknown_stages.append(stage)
+            continue
+        if stage in new_tokens:
+            duplicate_stages.append(stage)
             continue
         frag = row[m.end() :]
         frag = frag.split("&")[-1]
@@ -139,6 +147,16 @@ def parse_source_sets(doc_path: Path) -> tuple[dict[str, set[str]], list[str]]:
             else:
                 unmapped.append(f"{stage}: {tok!r}")
         new_tokens[stage] = toks
+    if unknown_stages:
+        raise ValueError(
+            f"AT-00-R3: stage/object block unparseable in {doc_path}: "
+            f"unknown stage labels: {unknown_stages}."
+        )
+    if duplicate_stages:
+        raise ValueError(
+            f"AT-00-R3: stage/object block unparseable in {doc_path}: "
+            f"duplicate stage headers: {duplicate_stages}."
+        )
     missing = [s for s in STAGE_ORDER if s not in new_tokens]
     if missing:
         raise ValueError(
@@ -160,7 +178,7 @@ def parse_source_sets(doc_path: Path) -> tuple[dict[str, set[str]], list[str]]:
         (i + 1 for i, ln in enumerate(text.splitlines()) if "S_1" in ln and "X,Q" in ln),
         -1,
     )
-    notes.append(f"source anchor 8_atlas.md:{anchor} (S-section array block)")
+    notes.append(f"source anchor {doc_path.name}:{anchor} (S-section array block)")
     return sets, notes
 
 
@@ -205,7 +223,12 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(args.root)
     errors, sets, notes = check(Path(args.source), root)
     if errors:
-        no_struct = any("no machine-readable" in e or "unparseable" in e for e in errors)
+        no_struct = any(
+            "no machine-readable" in e
+            or "unparseable" in e
+            or "cannot read source doc" in e
+            for e in errors
+        )
         print(f"inheritance INVALID ({len(errors)} diffs):")
         for err in errors:
             print(f"  - {err}")

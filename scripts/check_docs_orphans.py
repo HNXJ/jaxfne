@@ -39,24 +39,48 @@ def _collect_nav_paths(nav: object, out: set[str]) -> None:
 
 
 def find_orphans() -> list[str]:
-    config = yaml.safe_load(MKDOCS_YML.read_text())
+    if not MKDOCS_YML.is_file():
+        raise ValueError(f"mkdocs config missing or not a file: {MKDOCS_YML}")
+    try:
+        config = yaml.safe_load(MKDOCS_YML.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+        raise ValueError(f"cannot load {MKDOCS_YML}: {exc}") from exc
+    if not isinstance(config, dict):
+        raise ValueError(f"mkdocs.yml must contain a YAML mapping, got {type(config).__name__}")
+    if not DOCS_DIR.is_dir():
+        raise ValueError(f"docs directory missing or not a directory: {DOCS_DIR}")
+
     nav_paths: set[str] = set()
     _collect_nav_paths(config.get("nav", []), nav_paths)
 
-    exclude_raw = config.get("exclude_docs", "") or ""
-    excluded = {line.strip() for line in exclude_raw.splitlines() if line.strip()}
+    exclude_raw = config.get("exclude_docs", "")
+    if exclude_raw is None:
+        excluded: set[str] = set()
+    elif isinstance(exclude_raw, str):
+        excluded = {line.strip() for line in exclude_raw.splitlines() if line.strip()}
+    else:
+        raise ValueError(
+            f"mkdocs.yml exclude_docs must be a string, got {type(exclude_raw).__name__}"
+        )
 
     all_md = {
         p.relative_to(DOCS_DIR).as_posix()
         for p in DOCS_DIR.rglob("*.md")
+        if p.is_file()
     }
+    if not all_md:
+        raise ValueError(f"no markdown files found under {DOCS_DIR}")
 
     orphans = sorted(all_md - nav_paths - excluded)
     return orphans
 
 
 def main() -> int:
-    orphans = find_orphans()
+    try:
+        orphans = find_orphans()
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
     if orphans:
         print("Orphan doc pages found (exist on disk, not reachable from mkdocs.yml's nav,")
         print("not in exclude_docs):")

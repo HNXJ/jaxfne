@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -90,10 +91,25 @@ def _nav_page_paths() -> set[str]:
     """Return repo-relative posix paths of every mkdocs-nav markdown page."""
     try:
         import yaml
-
+    except ImportError as exc:
+        raise RuntimeError(f"PyYAML is required to read {GOVERNANCE_NAV_PAGES_FILE}: {exc}") from exc
+    try:
         cfg = yaml.safe_load(GOVERNANCE_NAV_PAGES_FILE.read_text(encoding="utf-8"))
-    except Exception:
-        return set()
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+        raise RuntimeError(f"cannot load {GOVERNANCE_NAV_PAGES_FILE}: {exc}") from exc
+    if not isinstance(cfg, dict):
+        raise RuntimeError(
+            f"{GOVERNANCE_NAV_PAGES_FILE} must contain a YAML mapping, got {type(cfg).__name__}"
+        )
+    nav = cfg.get("nav")
+    if nav is None:
+        nav = cfg.get("pages")
+    if nav is None:
+        nav = []
+    if not isinstance(nav, list):
+        raise RuntimeError(
+            f"{GOVERNANCE_NAV_PAGES_FILE} nav/pages must be a list, got {type(nav).__name__}"
+        )
     pages: set[str] = set()
 
     def walk(node):
@@ -106,7 +122,7 @@ def _nav_page_paths() -> set[str]:
         elif isinstance(node, str) and node.endswith(".md"):
             pages.add(f"docs/{node}")
 
-    walk(cfg.get("nav") or cfg.get("pages") or [])
+    walk(nav)
     return pages
 
 # Semantic-escalation patterns (relative-quantity grammar): a relative/proxy
@@ -162,12 +178,18 @@ _SELF_PATH = "scripts/audit_public_docs_language.py"
 
 
 def is_exempt(rel_path: str) -> bool:
-    return any(rel_path.startswith(prefix) for prefix in EXEMPT_PREFIXES)
+    return any(
+        rel_path == prefix or rel_path.startswith(prefix.rstrip("/") + "/")
+        for prefix in EXEMPT_PREFIXES
+    )
 
 
 def audit_docs() -> list[dict]:
     results = []
-    paths = sorted({p for glob in DOC_GLOBS for p in ROOT.glob(glob)})
+    paths = sorted({p for glob in DOC_GLOBS for p in ROOT.glob(glob) if p.is_file()})
+    if not paths:
+        raise RuntimeError(f"no documentation files matched {DOC_GLOBS} under {ROOT}")
+    nav_pages = _nav_page_paths()
     for path in paths:
         rel = path.relative_to(ROOT).as_posix()
         if is_exempt(rel):
@@ -187,7 +209,7 @@ def audit_docs() -> list[dict]:
         for h in _find_measured_in_escalation(text):
             hits.append({"category": "semantic_escalation",
                          "pattern": "measured-in-unit (sentence-aware)", **h})
-        if rel in _nav_page_paths() and rel not in GOVERNANCE_EXEMPT_PAGES:
+        if rel in nav_pages and rel not in GOVERNANCE_EXEMPT_PAGES:
             for pat in GOVERNANCE_PATTERNS:
                 for m in pat.finditer(text):
                     line_no = text.count("\n", 0, m.start()) + 1
@@ -201,7 +223,9 @@ def audit_docs() -> list[dict]:
 
 def audit_obfuscated_identifiers() -> list[dict]:
     results = []
-    paths = sorted({p for glob in CODE_GLOBS for p in ROOT.glob(glob)})
+    paths = sorted({p for glob in CODE_GLOBS for p in ROOT.glob(glob) if p.is_file()})
+    if not paths:
+        raise RuntimeError(f"no source files matched {CODE_GLOBS} under {ROOT}")
     for path in paths:
         rel = path.relative_to(ROOT).as_posix()
         if rel == _SELF_PATH:
@@ -221,8 +245,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="exit nonzero on violations")
     args = parser.parse_args(argv)
 
-    doc_violations = audit_docs()
-    code_violations = audit_obfuscated_identifiers()
+    try:
+        doc_violations = audit_docs()
+        code_violations = audit_obfuscated_identifiers()
+    except RuntimeError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
 
     summary = {
         "schema_version": "jaxfne.public_docs_language_audit.v0.1.0",

@@ -48,7 +48,7 @@ def parse_ledger(
     errors: list[str] = []
     try:
         text = ledger_path.read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         return {}, [f"cannot load {ledger_path}: {exc!r}"]
     for lineno, line in enumerate(text.splitlines(), start=1):
         if not line.startswith("|"):
@@ -68,24 +68,47 @@ def parse_ledger(
             errors.append(f"{rid}: OUT_OF_SCOPE wording must be 'do not promote'")
         if state == "SUPPORTED" and wording != "supported only":
             errors.append(f"{rid}: SUPPORTED wording must be 'supported only'")
-        if state == "PLANNED" and evidence_cell not in EMPTY_EVIDENCE:
+        ev_norm = evidence_cell.strip("`").strip()
+        is_empty_ev = ev_norm.lower() in EMPTY_EVIDENCE
+        if state == "PLANNED" and not is_empty_ev:
             errors.append(f"{rid}: PLANNED row names evidence {evidence_cell!r}")
-        if state != "PLANNED" and evidence_cell in EMPTY_EVIDENCE:
+        if state != "PLANNED" and is_empty_ev:
             errors.append(f"{rid}: non-PLANNED row names no evidence path")
-        evidence = "" if evidence_cell in EMPTY_EVIDENCE else evidence_cell.strip("`")
+        evidence = "" if is_empty_ev else evidence_cell.strip("`")
         if rid in rows:
             errors.append(f"{rid}: duplicate ledger row")
         rows[rid] = (state, evidence, wording)
     return rows, errors
 
 
+def _reject_dups(pairs: list[tuple[str, object]]) -> dict:
+    out: dict = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"duplicate JSON key {k!r}")
+        out[k] = v
+    return out
+
+
+def _reject_constant(token: str) -> None:
+    raise ValueError(f"invalid JSON constant {token!r}")
+
+
 def check(ledger_path: pathlib.Path, coverage_path: pathlib.Path) -> list[str]:
     """Return a list of error strings; empty means the ledger agrees."""
     errors: list[str] = []
     try:
-        doc = json.loads(coverage_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        doc = json.loads(
+            coverage_path.read_text(encoding="utf-8"),
+            object_pairs_hook=_reject_dups,
+            parse_constant=_reject_constant,
+        )
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         return [f"cannot load {coverage_path}: {exc!r}"]
+    if not isinstance(doc, dict):
+        return [
+            f"atlas_coverage.json: JSON root must be an object, got {type(doc).__name__}"
+        ]
     coverage_rows = doc.get("requirements")
     if not isinstance(coverage_rows, list) or not coverage_rows:
         return ["atlas_coverage.json: requirements must be a non-empty list"]
@@ -93,8 +116,19 @@ def check(ledger_path: pathlib.Path, coverage_path: pathlib.Path) -> list[str]:
     ledger_rows, ledger_errors = parse_ledger(ledger_path)
     errors.extend(ledger_errors)
 
-    for row in coverage_rows:
-        rid = row.get("id", "row[?]")
+    seen_ids: set[str] = set()
+    for i, row in enumerate(coverage_rows):
+        if not isinstance(row, dict):
+            errors.append(f"row[{i}]: coverage row is not an object")
+            continue
+        rid = row.get("id")
+        if not isinstance(rid, str) or not rid:
+            errors.append(f"row[{i}]: invalid coverage id {rid!r}")
+            continue
+        if rid in seen_ids:
+            errors.append(f"{rid}: duplicate coverage row")
+            continue
+        seen_ids.add(rid)
         if rid not in ledger_rows:
             errors.append(f"{rid}: coverage row missing from ledger")
             continue
@@ -102,12 +136,19 @@ def check(ledger_path: pathlib.Path, coverage_path: pathlib.Path) -> list[str]:
         want_state = row.get("state")
         if state != want_state:
             errors.append(f"{rid}: state {state!r} != coverage state {want_state!r}")
-        want_evidence = row.get("evidence") or ""
+        want_ev_raw = row.get("evidence")
+        if want_ev_raw is None:
+            want_evidence = ""
+        elif isinstance(want_ev_raw, str):
+            want_evidence = want_ev_raw
+        else:
+            errors.append(f"{rid}: coverage evidence must be str or null, got {want_ev_raw!r}")
+            continue
         if evidence != want_evidence:
             errors.append(f"{rid}: evidence {evidence!r} != coverage evidence {want_evidence!r}")
 
     for rid in ledger_rows:
-        if not any(r.get("id") == rid for r in coverage_rows):
+        if rid not in seen_ids:
             errors.append(f"{rid}: ledger row not present in coverage")
     return errors
 
