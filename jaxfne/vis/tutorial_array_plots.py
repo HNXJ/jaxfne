@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from .core import _validate_positive_real
 from .layout import cumulative_stack_offsets
 
 
@@ -35,13 +36,38 @@ def plot_population_raster(spike_times_list, spike_neuron_ids_list, t, figsize=(
     return _finish_figure(fig, show)
 
 
-def plot_population_rate_array(t, spikes, bin_ms=25.0, dt_ms=0.1, figsize=(10, 3),
+def plot_population_rate_array(t, spikes, bin_ms=25.0, dt_ms=None, figsize=(10, 3),
                                 title="Population Rate", show: bool = True):
     """Time-binned population firing rate from raw spike/time arrays."""
     import matplotlib.pyplot as plt
-    bin_edges = np.arange(0, t.max() + bin_ms, bin_ms)
-    rates = [float(spikes[(t >= lo) & (t < hi)].mean() * (1000.0 / dt_ms))
-             for lo, hi in zip(bin_edges[:-1], bin_edges[1:])]
+    t_arr = np.asarray(t, dtype=float)
+    spk_arr = np.asarray(spikes, dtype=float)
+    if t_arr.size == 0:
+        raise ValueError("t must not be empty")
+    if t_arr.shape[0] != spk_arr.shape[0]:
+        raise ValueError(f"t and spikes length mismatch: {t_arr.shape[0]} vs {spk_arr.shape[0]}")
+    bin_ms_f = _validate_positive_real(bin_ms, "bin_ms")
+    if dt_ms is None:
+        if t_arr.size > 1:
+            dt_ms_f = _validate_positive_real(float(np.median(np.diff(t_arr))), "dt_ms")
+        else:
+            dt_ms_f = 0.1
+    else:
+        dt_ms_f = _validate_positive_real(dt_ms, "dt_ms")
+    t_lo = float(t_arr.min())
+    t_hi = float(t_arr.max())
+    n_bins = max(1, int(np.ceil((t_hi - t_lo) / bin_ms_f)))
+    bin_edges = t_lo + np.arange(n_bins + 1, dtype=float) * bin_ms_f
+    rates = []
+    for i, (lo, hi) in enumerate(zip(bin_edges[:-1], bin_edges[1:])):
+        if i == n_bins - 1:
+            mask = (t_arr >= lo) & (t_arr <= hi)
+        else:
+            mask = (t_arr >= lo) & (t_arr < hi)
+        if np.any(mask):
+            rates.append(float(spk_arr[mask].mean() * (1000.0 / dt_ms_f)))
+        else:
+            rates.append(float("nan"))
     fig, ax = plt.subplots(figsize=figsize)
     ax.plot(0.5 * (bin_edges[:-1] + bin_edges[1:]), rates, lw=1.5)
     ax.set_xlabel("Time (ms)")
@@ -132,20 +158,24 @@ def plot_spectrolaminar_power_array(
     import matplotlib.pyplot as plt
     n_freqs = max(64, int(n_freqs))
     freqs = np.linspace(float(freq_min), float(freq_max), n_freqs)
-    dt_ms = float(t[1] - t[0]) if len(t) > 1 else 0.1
+    dt_ms = _validate_positive_real(float(t[1] - t[0]) if len(t) > 1 else 0.1, "dt_ms")
     fs = 1000.0 / dt_ms
-    sig = np.asarray(signal)
+    sig = np.asarray(signal, dtype=float)
     if sig.ndim == 1:
         sig = sig[:, None]
+    if sig.shape[0] == 0:
+        raise ValueError("signal must not be empty")
     n_contacts = sig.shape[1]
     psd = np.zeros((n_freqs, n_contacts))
     for ci in range(n_contacts):
         x = sig[:, ci]
+        x_dc = x - np.mean(x)
+        n = len(x_dc)
+        idx = np.arange(n)
         for fi, freq in enumerate(freqs):
-            n = len(x)
             k = freq / fs
-            phase = 2.0 * np.pi * k * np.arange(n)
-            psd[fi, ci] = np.abs(np.dot(x, np.exp(-1j * phase))) / max(n, 1)
+            phase = 2.0 * np.pi * k * idx
+            psd[fi, ci] = (np.abs(np.dot(x_dc, np.exp(-1j * phase))) / max(n, 1)) ** 2
     fig, ax = plt.subplots(figsize=figsize)
     im = ax.imshow(
         psd, aspect="auto", origin="lower", cmap="viridis",

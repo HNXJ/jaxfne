@@ -27,6 +27,8 @@ import json
 import numpy as np
 from typing import Dict, List, Tuple, Any
 
+from scripts._eol import write_bytes
+
 try:
     import jaxfne as jtfne
 except ImportError:
@@ -114,7 +116,8 @@ def simulate_column(cfg: "jtfne.Configuration") -> Tuple[Any, Any]:
         model,
         duration_ms=DURATION_MS,
         dt_ms=DT_MS,
-        seed=SEED
+        seed=SEED,
+        record_fields=True,
     )
     return model, signals
 
@@ -272,7 +275,11 @@ def create_readout_panels(signals: Any) -> go.Figure:
     """
     spikes = np.asarray(signals.spikes)
     V_m = np.asarray(signals.V_m)
-    sources = np.asarray(signals.sources) if hasattr(signals, 'sources') else np.zeros_like(spikes)
+    sources = (
+        np.asarray(signals.sources)
+        if signals.sources is not None
+        else np.zeros_like(spikes)
+    )
     t = np.asarray(signals.time_ms)
 
     # 1. Source summary (mean source over time)
@@ -292,10 +299,26 @@ def create_readout_panels(signals: Any) -> go.Figure:
             rates.append(rate)
             bin_times.append(0.5 * (lo + hi))
 
-    # 3. LFP-proxy (if available) -- use voltage as proxy (simplified)
-    lfp_proxy = None
-    if V_m.size > 0:
-        lfp_proxy = V_m.mean(axis=1) if len(V_m.shape) > 1 else V_m
+    # 3. LFP-proxy from recorded field output (fail loudly if absent).
+    field = getattr(signals, "field", None)
+    if field is None:
+        raise ValueError(
+            "signals.field is None; simulate with record_fields=True to plot LFP-proxy"
+        )
+    raw_lfp = getattr(field, "lfp_proxy", None)
+    if raw_lfp is None:
+        raise ValueError("signals.field.lfp_proxy is missing")
+    lfp_arr = np.asarray(raw_lfp)
+    if lfp_arr.size == 0:
+        raise ValueError("signals.field.lfp_proxy is empty")
+    if lfp_arr.ndim == 2:
+        lfp_proxy = lfp_arr[:, lfp_arr.shape[1] // 2]
+    elif lfp_arr.ndim == 1:
+        lfp_proxy = lfp_arr
+    else:
+        raise ValueError(
+            f"Expected 1D or 2D signals.field.lfp_proxy; got shape {lfp_arr.shape}"
+        )
 
     # 4. Mean voltage by layer (sample neurons from each layer)
     n_per_layer = spikes.shape[1] // 4
@@ -420,7 +443,7 @@ def main(output_dir=None):
     # Create and save manifest
     manifest = create_manifest(cfg, signals, neuron_metadata)
     manifest_path = output_dir / "v037_source_column_manifest.json"
-    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    write_bytes(manifest_path, json.dumps(manifest, indent=2).encode("utf-8"))
     print(f"  ✓ Manifest: {manifest_path}")
     print()
 

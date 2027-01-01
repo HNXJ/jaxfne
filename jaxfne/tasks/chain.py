@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ._registry import TaskDescriptor
+from ._registry import TaskDescriptor, _is_int
 
 N_STATES = 5
 N_ACTIONS = 2
@@ -28,8 +28,17 @@ CHAIN5 = TaskDescriptor(
 )
 
 
+def _validate_state_action(s: int, a: int) -> tuple[int, int]:
+    if not _is_int(s) or not (0 <= s < N_STATES):
+        raise ValueError(f"chain5 state must be an int in 0..{N_STATES - 1}, got {s!r}")
+    if not _is_int(a) or a not in (A_LEFT, A_RIGHT):
+        raise ValueError(f"chain5 action must be {A_LEFT} or {A_RIGHT}, got {a!r}")
+    return int(s), int(a)
+
+
 def step_env(s: int, a: int) -> tuple[int, float, bool]:
     """One chain step; returns (s_next, reward, done)."""
+    s, a = _validate_state_action(s, a)
     if s == TERMINAL:
         return TERMINAL, 0.0, True
     if a == A_RIGHT:
@@ -60,7 +69,7 @@ class Chain5:
         return 0
 
     def step(self, state: int, action: int) -> tuple[int, float, bool]:
-        return step_env(int(state), int(action))
+        return step_env(state, action)
 
     def q_star(self) -> np.ndarray:
         return q_star_table(GAMMA)

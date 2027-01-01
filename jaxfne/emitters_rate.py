@@ -47,6 +47,8 @@ from typing import Any
 
 import numpy as np
 
+from ._runtime_config import is_finite_real_scalar
+
 #: Transfer functions the rate route consumes (``NeuronType.emitter_params["transfer"]``).
 RATE_TRANSFER_FUNCTIONS: tuple[str, ...] = (
     "threshold_linear",
@@ -77,15 +79,10 @@ RATE_DEFAULTS: dict[str, Any] = {
 
 def _checked_rate_scalar(name: str, value: Any) -> float:
     """Finite non-negative real for a rate numeric field, refusing the rest by name."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if not is_finite_real_scalar(value):
         raise ValueError(
             f"rate emitter param {name}={value!r} is not realized: it takes "
             "a finite real number (bools refused, never coerced)"
-        )
-    if not math.isfinite(float(value)):
-        raise ValueError(
-            f"rate emitter param {name}={value!r} is not realized: it takes "
-            "a finite real number"
         )
     if float(value) < 0.0:
         raise ValueError(
@@ -268,11 +265,19 @@ def simulate_rate_edge(
     added to ``drive``. ``seed`` drives the noise generator, so one seed
     gives one trajectory. Returns ``{"rates": (n_steps, N) float64}``.
     """
-    if not isinstance(n_steps, (int, np.integer)) or int(n_steps) < 1:
+    if (
+        isinstance(n_steps, (bool, np.bool_))
+        or not isinstance(n_steps, (int, np.integer))
+        or int(n_steps) < 1
+    ):
         raise ValueError(
             f"simulate_rate_edge needs n_steps >= 1; got {n_steps!r}"
         )
     n_steps = int(n_steps)
+    if isinstance(dt_ms, (bool, np.bool_, str)):
+        raise ValueError(
+            f"simulate_rate_edge needs a finite dt_ms > 0; got {dt_ms!r}"
+        )
     dt = float(dt_ms)
     if not math.isfinite(dt) or dt <= 0.0:
         raise ValueError(
@@ -288,8 +293,16 @@ def simulate_rate_edge(
             "simulate_rate_edge rate columns disagree with the population: "
             f"{tau.shape}, {gain.shape}, {sigma.shape}, {r.shape} for N={n}"
         )
+    if not (
+        bool(np.isfinite(tau).all())
+        and bool(np.isfinite(gain).all())
+        and bool(np.isfinite(sigma).all())
+    ):
+        raise ValueError("simulate_rate_edge needs finite tau_ms, gain, and sigma")
     if bool((tau <= 0.0).any()):
         raise ValueError("simulate_rate_edge needs tau_ms > 0 on every unit")
+    if bool((sigma < 0.0).any()):
+        raise ValueError("simulate_rate_edge needs sigma >= 0 on every unit")
     drv = np.asarray(drive, dtype=np.float64).ravel()
     if drv.shape != (n,):
         raise ValueError(
@@ -325,6 +338,8 @@ def simulate_rate_edge(
             raise ValueError("simulate_rate_edge poisson must stay finite")
     if not bool(np.isfinite(drv).all()) or not bool(np.isfinite(r).all()):
         raise ValueError("simulate_rate_edge needs finite drive and r0")
+    if bool((r < 0.0).any()):
+        raise ValueError("simulate_rate_edge needs r0 >= 0 on every unit")
     transfers = tuple(params.transfer)
     if len(transfers) != n or any(t not in RATE_TRANSFER_FUNCTIONS for t in transfers):
         raise ValueError(
@@ -471,12 +486,34 @@ def check_relu_fixed_point_and_stability(
     n = r_arr.shape[0]
     if w_arr.shape != (n, n) or u_arr.shape != (n,):
         raise ValueError(f"shape mismatch: W={w_arr.shape}, u={u_arr.shape}, r={r_arr.shape}")
+    if (
+        isinstance(tau_ms, (bool, np.bool_, str))
+        or isinstance(dt_ms, (bool, np.bool_, str))
+        or isinstance(tol, (bool, np.bool_, str))
+    ):
+        raise ValueError("tau_ms, dt_ms, tol must be finite real numbers > 0")
+    if isinstance(delay_steps, (bool, np.bool_)) or not isinstance(delay_steps, (int, np.integer)):
+        raise ValueError(f"delay_steps must be an integer >= 1; got {delay_steps!r}")
     tau_f = float(tau_ms)
     dt_f = float(dt_ms)
     d_steps = int(delay_steps)
     tol_f = float(tol)
-    if tau_f <= 0.0 or dt_f <= 0.0 or d_steps < 1 or tol_f <= 0.0:
-        raise ValueError("tau_ms, dt_ms, tol must be > 0 and delay_steps >= 1")
+    if (
+        not math.isfinite(tau_f)
+        or not math.isfinite(dt_f)
+        or not math.isfinite(tol_f)
+        or tau_f <= 0.0
+        or dt_f <= 0.0
+        or d_steps < 1
+        or tol_f <= 0.0
+    ):
+        raise ValueError("tau_ms, dt_ms, tol must be finite and > 0 and delay_steps >= 1")
+    if not (
+        bool(np.isfinite(w_arr).all())
+        and bool(np.isfinite(u_arr).all())
+        and bool(np.isfinite(r_arr).all())
+    ):
+        raise ValueError("check_relu_fixed_point_and_stability requires finite W, u, and r_sim")
 
     a = w_arr @ r_arr + u_arr
     kkt_residual = float(np.max(np.abs(r_arr - np.maximum(a, 0.0)))) if n else 0.0

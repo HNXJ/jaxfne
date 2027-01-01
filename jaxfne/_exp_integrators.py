@@ -17,6 +17,8 @@ import jax.numpy as jnp
 def phi1(z: jax.Array) -> jax.Array:
     """Compute ``phi_1(z) = (exp(z) - 1) / z`` smoothly through ``z = 0``."""
     z_arr = jnp.asarray(z)
+    if jnp.issubdtype(z_arr.dtype, jnp.complexfloating):
+        raise TypeError(f"phi1 requires real inputs; got dtype {z_arr.dtype}")
     dtype = z_arr.dtype if jnp.issubdtype(z_arr.dtype, jnp.floating) else (
         jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
     )
@@ -37,6 +39,8 @@ def phi2(z: jax.Array) -> jax.Array:
     - ``float32``: ``tau = 2e-1`` (worst-case ``rel_err = 2.83e-7`` at ``z = -3.16e-1``)
     """
     z_arr = jnp.asarray(z)
+    if jnp.issubdtype(z_arr.dtype, jnp.complexfloating):
+        raise TypeError(f"phi2 requires real inputs; got dtype {z_arr.dtype}")
     dtype = z_arr.dtype if jnp.issubdtype(z_arr.dtype, jnp.floating) else (
         jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
     )
@@ -96,29 +100,44 @@ def expm_2x2_step(
     b_22 = a22 * dt_j - m
     # Discriminant D = b_11^2 + b_12 * b_21 (real: cosh/sinh; neg: cos/sinc; zero: 1/1)
     disc = b_11 * b_11 + b_12 * b_21
-    em = jnp.exp(m)
     abs_d = jnp.abs(disc)
-    is_small = abs_d < jnp.asarray(1e-10, dtype=dtype)
+    small_tol = jnp.asarray(1e-5 if dtype == jnp.float64 else 1e-2, dtype=dtype)
+    is_small = abs_d < small_tol
     is_pos = disc > jnp.asarray(0.0, dtype=dtype)
+    pos_large = is_pos & ~is_small
+    neg_large = (~is_pos) & ~is_small
 
-    safe_pos = jnp.sqrt(jnp.where(is_pos & ~is_small, disc, jnp.ones_like(disc)))
-    safe_neg = jnp.sqrt(jnp.where((~is_pos) & ~is_small, -disc, jnp.ones_like(disc)))
+    # Double-where guards keep unused branches finite in reverse-mode AD.
+    safe_pos = jnp.sqrt(jnp.where(pos_large, disc, jnp.ones_like(disc)))
+    safe_neg = jnp.sqrt(jnp.where(neg_large, -disc, jnp.ones_like(disc)))
+    safe_m_pos = jnp.where(pos_large, m, jnp.zeros_like(m))
+    safe_m_other = jnp.where(pos_large, jnp.zeros_like(m), m)
 
-    c_val = jnp.where(
+    # Shifted exponentials avoid 0 * inf = NaN when m < 0 and sqrt(disc) is large.
+    ep = jnp.exp(safe_m_pos + safe_pos)
+    em_ = jnp.exp(safe_m_pos - safe_pos)
+    em_c_pos = 0.5 * (ep + em_)
+    em_s_pos = 0.5 * ep * (-jnp.expm1(-2.0 * safe_pos)) / safe_pos
+
+    em = jnp.exp(safe_m_other)
+    c_taylor = 1.0 + 0.5 * disc + (disc * disc) / 24.0
+    s_taylor = 1.0 + disc / 6.0 + (disc * disc) / 120.0 + (disc * disc * disc) / 5040.0
+
+    em_c = jnp.where(
         is_small,
-        1.0 + 0.5 * disc,
-        jnp.where(is_pos, jnp.cosh(safe_pos), jnp.cos(safe_neg)),
+        em * c_taylor,
+        jnp.where(is_pos, em_c_pos, em * jnp.cos(safe_neg)),
     )
-    s_val = jnp.where(
+    em_s = jnp.where(
         is_small,
-        1.0 + disc / 6.0,
-        jnp.where(is_pos, jnp.sinh(safe_pos) / safe_pos, jnp.sin(safe_neg) / safe_neg),
+        em * s_taylor,
+        jnp.where(is_pos, em_s_pos, em * (jnp.sin(safe_neg) / safe_neg)),
     )
 
-    e11 = em * (c_val + s_val * b_11)
-    e12 = em * (s_val * b_12)
-    e21 = em * (s_val * b_21)
-    e22 = em * (c_val + s_val * b_22)
+    e11 = em_c + em_s * b_11
+    e12 = em_s * b_12
+    e21 = em_s * b_21
+    e22 = em_c + em_s * b_22
 
     # Homogeneous update: e^{A dt} x
     x1_h = e11 * x1 + e12 * x2
@@ -139,7 +158,8 @@ def expm_2x2_step(
     # Exact Cayley-Hamilton singular fallback (det(A) = 0 => A^2 = tr(A) * A):
     # p = dt * b + dt^2 * phi2(tr(A) * dt) * (A b), exact for all tr(A) * dt below exp overflow.
     tr_a = a11 + a22
-    p2_val = phi2(tr_a * dt_j)
+    safe_tr_a = jnp.where(sing, tr_a, jnp.zeros_like(tr_a))
+    p2_val = phi2(safe_tr_a * dt_j)
     ab1 = a11 * b1 + a12 * b2
     ab2 = a21 * b1 + a22 * b2
     p1_sing = dt_j * b1 + (dt_j * dt_j) * p2_val * ab1

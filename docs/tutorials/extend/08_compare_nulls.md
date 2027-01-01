@@ -12,10 +12,11 @@ spk = np.asarray(signals.get("spikes"))
 np.random.seed(0)
 spk_shuf = np.apply_along_axis(np.random.permutation, 0, spk)
 
-# lesion a layer (knock-out) — e.g. silence L2/3 E cells via with_emitter_parameters or LESION_SPEC
+# lesion a layer (knock-out) — e.g. silence L2/3 E cells via with_emitter_parameters
+# (LESION_SPEC is a local variable in archived tutorial notebooks, not a jaxfne API symbol)
 # see tutorial_utils.simulate_laminar_trials — same API, same model
 
-# multi-area control (3000n) via merge_neuronal_tensors:
+# multi-area control (2000n) via merge_neuronal_tensors:
 t_v1 = jtfne.load_canonical_neuronal_tensor("canonical-v1-column-1000n")
 merged = jtfne.merge_neuronal_tensors([t_v1, t_v1], name="v1_v1_compare")  # area collision → V1_1
 # Wire V1→V1_1 AreaConnections explicitly; then construct merged as in step 04

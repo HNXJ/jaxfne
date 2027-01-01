@@ -33,7 +33,12 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from ._runtime_config import _validate_fixed_in_degree_value, is_real_scalar, refuse_float64_without_x64
+from ._runtime_config import (
+    _validate_fixed_in_degree_value,
+    is_finite_real_scalar,
+    is_real_scalar,
+    refuse_float64_without_x64,
+)
 from .pcl_topology import footprint_pairs, validate_footprint, validate_local_inhibition, validate_rounds, validate_weight_sharing
 
 __all__ = [
@@ -58,19 +63,28 @@ def delay_steps_from_ms(
     TFNE/compiler chain follows the authorized 0b rule, the hand-set EdgeList
     surface keeps its grid-alignment contract.
     """
+    if isinstance(delay_ms, (bool, np.bool_)):
+        raise ValueError(f"delay_ms must be a number in ms; got {delay_ms!r}")
+    if isinstance(dt_ms, (bool, np.bool_)):
+        raise ValueError(f"dt_ms must be a positive number; got {dt_ms!r}")
     try:
         ms = float(delay_ms)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(f"delay_ms must be a number in ms; got {delay_ms!r}")
     try:
         dt = float(dt_ms)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(f"dt_ms must be a positive number; got {dt_ms!r}")
     if not math.isfinite(dt) or dt <= 0.0:
         raise ValueError(f"dt_ms must be finite and positive; got {dt_ms!r}")
     if not math.isfinite(ms) or ms < 0.0:
         raise ValueError(f"delay_ms must be finite and >= 0; got {delay_ms!r}")
-    steps = int(math.floor(ms / dt + 0.5))
+    ratio = ms / dt
+    if not math.isfinite(ratio):
+        raise ValueError(
+            f"delay_ms / dt_ms must be finite; got delay_ms={delay_ms!r}, dt_ms={dt_ms!r}"
+        )
+    steps = int(math.floor(ratio + 0.5))
     if not allow_zero and ms > 0.0 and steps <= 0:
         raise ValueError(
             f"delay_ms={ms} at dt_ms={dt} rounds to 0 steps; a positive delay "
@@ -154,10 +168,7 @@ def _validate_weight_range(
         )
     bounds: list[float] = []
     for end in value:
-        if (
-            not is_real_scalar(end)
-            or not math.isfinite(float(end))
-        ):
+        if not is_finite_real_scalar(end):
             raise ValueError(
                 f"connection {rule_name!r} weight_range must be a 2-sequence (lo, hi) "
                 f"of finite reals; got {value!r}"
@@ -230,7 +241,13 @@ def _validate_multinomial_in_degree(label: str, in_degree: Any) -> "float | None
             f"{label} in_degree with sampling='multinomial' must be a finite "
             f"positive number (the mean in-degree); got {in_degree!r}"
         )
-    value = float(in_degree)
+    try:
+        value = float(in_degree)
+    except OverflowError as exc:
+        raise ValueError(
+            f"{label} in_degree with sampling='multinomial' must be a finite "
+            f"positive number (the mean in-degree); got {in_degree!r}"
+        ) from exc
     if not math.isfinite(value) or value <= 0.0:
         raise ValueError(
             f"{label} in_degree with sampling='multinomial' must be a finite "
@@ -301,6 +318,14 @@ class ConnectionCompileResult:
         if dt_ms is None:
             delay_steps = None
         else:
+            if isinstance(dt_ms, (bool, np.bool_, str)):
+                raise ValueError(f"dt_ms must be a finite positive number; got {dt_ms!r}")
+            try:
+                dt = float(dt_ms)
+            except (TypeError, ValueError):
+                raise ValueError(f"dt_ms must be a finite positive number; got {dt_ms!r}") from None
+            if not math.isfinite(dt) or dt <= 0.0:
+                raise ValueError(f"dt_ms must be finite and positive; got {dt_ms!r}")
             import numpy as _np
 
             ms = (
@@ -339,11 +364,10 @@ class ConnectionCompileResult:
                 if bool(_np.any(plain)):
                     uniq, inverse = _np.unique(ms[plain], return_inverse=True)
                     psteps = _np.asarray(
-                        [delay_steps_from_ms(float(v), float(dt_ms)) for v in uniq],
+                        [delay_steps_from_ms(float(v), dt) for v in uniq],
                         dtype=_np.int32,
                     ).reshape(-1)
                     steps[plain] = psteps[inverse.reshape(-1)]
-                dt = float(dt_ms)
                 spread = ~plain
                 if bool(_np.any(spread)):
                     # Same snap as the per-edge loop: exact-zero draws stay 0,
@@ -1050,6 +1074,19 @@ def _spatial_bucket_key(pos: np.ndarray, cell_size: float) -> tuple[int, int, in
 _LOCALIZED_CANDIDATE_POOL_CAP = 500
 
 
+def _validate_spatial_sigma(value: Any, *, label: str) -> float:
+    """Validate localized-sampling ``spatial_sigma``: finite real number > 0 (not bool)."""
+    if isinstance(value, (bool, np.bool_, str)):
+        raise ValueError(f"{label} spatial_sigma must be a finite number > 0; got {value!r}")
+    try:
+        sigma = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{label} spatial_sigma must be a finite number > 0; got {value!r}") from None
+    if not (math.isfinite(sigma) and sigma > 0.0):
+        raise ValueError(f"{label} spatial_sigma must be finite and > 0; got {value!r}")
+    return sigma
+
+
 def _candidate_pairs_localized(
     pre_ids: list[int],
     post_ids: list[int],
@@ -1107,6 +1144,7 @@ def _candidate_pairs_localized(
     without replacement, weighted by a Gaussian distance kernel, up to
     ``max_in_degree`` (or all available candidates if fewer).
     """
+    spatial_sigma = _validate_spatial_sigma(spatial_sigma, label="localized sampling")
     if not pre_ids or not post_ids or max_in_degree <= 0:
         return []
     radius = None if spatial_radius is None else float(spatial_radius)
@@ -1160,7 +1198,7 @@ def _candidate_pairs_localized(
             continue
         probs = raw_w / mass
 
-        n_take = min(max_in_degree, len(candidates))
+        n_take = min(max_in_degree, int(np.count_nonzero(probs)))
         idx = rng.choice(len(candidates), size=n_take, replace=False, p=probs)
         for i in idx:
             pairs.append((int(candidates[int(i)]), post_id))
@@ -1567,6 +1605,12 @@ def compile_connection_rules(
                     f"connection {rname!r} spatial_radius must be finite and "
                     f"> 0 in mm; got {_radius!r}"
                 )
+        _sigma_raw = rule.get("spatial_sigma")
+        _sigma_val = (
+            _DEFAULT_SPATIAL_SIGMA
+            if _sigma_raw is None
+            else _validate_spatial_sigma(_sigma_raw, label=f"connection {rname!r}")
+        )
         # A declared footprint selects pairs deterministically from posed
         # positions (jaxfne.pcl_topology.footprint_pairs), so the stochastic
         # pair selectors must not also apply: probability, max_in_degree and
@@ -1693,11 +1737,7 @@ def compile_connection_rules(
                 # `.connections()` always writes the key, using None for "unset", so
                 # `.get(key, default)` never fires. Coalesce explicitly -- not with `or`,
                 # which would also swallow a deliberate 0.0.
-                spatial_sigma=float(
-                    _DEFAULT_SPATIAL_SIGMA
-                    if rule.get("spatial_sigma") is None
-                    else rule["spatial_sigma"]
-                ),
+                spatial_sigma=_sigma_val,
                 # Stored only when declared, so .get() covers rules written
                 # before the key existed.
                 spatial_radius=(
@@ -2046,6 +2086,55 @@ def with_rule_local_inhibition(cfg: Any, rule_name: str, spec: Any) -> Any:
 
 
 @partial(jax.jit, static_argnums=(4,))
+def _compile_connection_rules_jax_jit(
+    pre_indices: jax.Array,
+    post_indices: jax.Array,
+    probability: float,
+    key: jax.Array,
+    max_edges: int,
+    weight_val: float = 1.0,
+) -> tuple[jax.Array, jax.Array, jax.Array]:
+    n_pre = pre_indices.shape[0]
+    n_post = post_indices.shape[0]
+    total = n_pre * n_post
+
+    if total == 0 or max_edges == 0:
+        edge_pre = jnp.full((max_edges,), -1, dtype=pre_indices.dtype)
+        edge_post = jnp.full((max_edges,), -1, dtype=post_indices.dtype)
+        edge_weight = jnp.where(
+            jnp.zeros((max_edges,), dtype=bool),
+            jnp.full((max_edges,), weight_val),
+            0.0,
+        )
+        return edge_pre, edge_post, edge_weight
+
+    rand_vals = jax.random.uniform(key, shape=(total,))
+    mask = rand_vals < probability
+
+    # Push unselected edges to score 2.0, selected edges keep random score < 1.0
+    score = jnp.where(mask, rand_vals, 2.0)
+    sorted_idx = jnp.argsort(score)
+    if total < max_edges:
+        selected_idx = jnp.pad(sorted_idx, (0, max_edges - total), constant_values=0)
+        valid_mask = jnp.concatenate(
+            [score[sorted_idx] < 2.0, jnp.zeros((max_edges - total,), dtype=bool)]
+        )
+    else:
+        selected_idx = sorted_idx[:max_edges]
+        valid_mask = score[selected_idx] < 2.0
+
+    # Flat-index arithmetic on only the selected candidates -- never a dense
+    # (n_pre, n_post) pre/post index grid.
+    sel_pre_pos = selected_idx // n_post
+    sel_post_pos = selected_idx % n_post
+
+    edge_pre = jnp.where(valid_mask, pre_indices[sel_pre_pos], -1)
+    edge_post = jnp.where(valid_mask, post_indices[sel_post_pos], -1)
+    edge_weight = jnp.where(valid_mask, jnp.full((max_edges,), weight_val), 0.0)
+
+    return edge_pre, edge_post, edge_weight
+
+
 def compile_connection_rules_jax(
     pre_indices: jax.Array,
     post_indices: jax.Array,
@@ -2066,27 +2155,36 @@ def compile_connection_rules_jax(
     the earlier implementation built via jnp.tile -- those are derived only for
     the selected max_edges candidates via flat-index arithmetic instead.
     """
-    n_pre = pre_indices.shape[0]
-    n_post = post_indices.shape[0]
-    total = n_pre * n_post
+    if (
+        isinstance(max_edges, (bool, np.bool_))
+        or not isinstance(max_edges, (int, np.integer))
+        or int(max_edges) < 0
+    ):
+        raise ValueError(f"max_edges must be a non-negative integer; got {max_edges!r}")
+    max_edges_int = int(max_edges)
 
-    rand_vals = jax.random.uniform(key, shape=(total,))
-    mask = rand_vals < probability
+    if isinstance(probability, (bool, np.bool_, str)):
+        raise ValueError(f"probability must be a finite scalar in [0, 1]; got {probability!r}")
+    if not isinstance(probability, jax.core.Tracer):
+        try:
+            prob_arr = np.asarray(probability)
+        except (TypeError, ValueError):
+            raise ValueError(
+                f"probability must be a finite scalar in [0, 1]; got {probability!r}"
+            ) from None
+        if prob_arr.ndim != 0 or prob_arr.dtype == np.bool_:
+            raise ValueError(
+                f"probability must be a finite scalar in [0, 1]; got {probability!r}"
+            )
+        try:
+            prob_f = float(prob_arr.item())
+        except (TypeError, ValueError):
+            raise ValueError(
+                f"probability must be a finite scalar in [0, 1]; got {probability!r}"
+            ) from None
+        if not (math.isfinite(prob_f) and 0.0 <= prob_f <= 1.0):
+            raise ValueError(f"probability must be finite and in [0, 1]; got {probability!r}")
 
-    # Push unselected edges to score 2.0, selected edges keep random score < 1.0
-    score = jnp.where(mask, rand_vals, 2.0)
-    sorted_idx = jnp.argsort(score)
-    selected_idx = sorted_idx[:max_edges]
-
-    valid_mask = score[selected_idx] < 2.0
-
-    # Flat-index arithmetic on only the selected candidates -- never a dense
-    # (n_pre, n_post) pre/post index grid.
-    sel_pre_pos = selected_idx // n_post
-    sel_post_pos = selected_idx % n_post
-
-    edge_pre = jnp.where(valid_mask, pre_indices[sel_pre_pos], -1)
-    edge_post = jnp.where(valid_mask, post_indices[sel_post_pos], -1)
-    edge_weight = jnp.where(valid_mask, jnp.full((max_edges,), weight_val), 0.0)
-
-    return edge_pre, edge_post, edge_weight
+    return _compile_connection_rules_jax_jit(
+        pre_indices, post_indices, probability, key, max_edges_int, weight_val
+    )

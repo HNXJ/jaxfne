@@ -157,17 +157,8 @@ def _route_base(route):
     return _base_model, (lambda m: m.simulate(sim))
 
 
-# Per-Model-cache routes (each has its own call site of the guard; adex and adex2comp share one):
-# name -> (guard function name, builder). Builders return (make_model, run_model).
-_PER_MODEL_ROUTES = {
-    "homeostatic": ("simulate_homeostatic", lambda: _route_base("simulate_homeostatic")),
-    "hdp": ("simulate_hdp", lambda: _route_base("simulate_hdp")),
-    "lif": ("simulate_lif", _route_lif),
-    "adex": ("simulate_adex", lambda: _route_adex("adex")),
-    "adex2comp": ("simulate_adex2comp", lambda: _route_adex("adex2comp")),
-    "batch": ("simulate_batch", _route_batch),
-}
-
+# All Model routes now live on _SHARED_COMPILED_CACHE. Direct synthetic tests below
+# keep coverage of CompilationRegistry's per-Model compile_cache= alert contract.
 _AGAIN = "was compiled again for another Model"
 
 
@@ -175,45 +166,65 @@ def _again(caught):
     return [w for w in caught if issubclass(w.category, UserWarning) and _AGAIN in str(w.message)]
 
 
-@pytest.mark.parametrize("route", sorted(_PER_MODEL_ROUTES))
-def test_second_model_with_one_config_warns_once_and_never_raises(route):
-    """Each Model compiles for itself, but a rebuild loop pays for it every time: the second Model
-    gets one UserWarning (also in exception mode), not an exception."""
+def test_second_model_with_one_config_warns_once_and_never_raises():
+    """Each per-Model cache compiles for itself, but a rebuild loop pays for it every time: the
+    second cache gets one UserWarning (also in exception mode), not an exception."""
     import warnings
+    import jax
+    from jaxfne.validation import make_recompilation_guard
 
-    name, builder = _PER_MODEL_ROUTES[route]
-    make, run = builder()
     compilation_registry.reset()
     compilation_registry.set_mode("exception")
-    first, second = make(), make()
+    key = ("per_model_stub", "float32")
+    first, second = _CompileCountStub(), _CompileCountStub()
+    fn_a = jax.jit(
+        make_recompilation_guard(
+            lambda x: x + 1,
+            name="per_model_stub",
+            recompilation_guard="exception",
+            B=2,
+            Z=16,
+            C=4,
+            T=10,
+            cache_key=key,
+            compile_cache=first,
+        )
+    )
+    fn_b = jax.jit(
+        make_recompilation_guard(
+            lambda x: x + 1,
+            name="per_model_stub",
+            recompilation_guard="exception",
+            B=2,
+            Z=16,
+            C=4,
+            T=10,
+            cache_key=key,
+            compile_cache=second,
+        )
+    )
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        run(first)
+        fn_a(1.0)
         assert _again(caught) == [], "the first compile of a key is silent"
-        run(second)
+        fn_b(1.0)
     again = _again(caught)
     assert len(again) == 1, [str(w.message) for w in caught]
     text = str(again[0].message)
-    assert f"Function '{name}' {_AGAIN} with the same shapes and settings (2 compiles in this process)" in text
-    # true for a rebuilt Model and for a sweep with one Model per parameter value alike
+    assert f"Function 'per_model_stub' {_AGAIN} with the same shapes and settings (2 compiles in this process)" in text
     assert "One Model reused across runs compiles once" in text
     assert "Models with different parameters each compile for themselves" in text
 
 
-@pytest.mark.parametrize("route", sorted(_PER_MODEL_ROUTES))
-def test_same_cache_traced_twice_at_one_key_raises_at_every_call_site(route):
-    """A key traced twice within one Model's cache raises in exception mode, on every route. (A call site that
-    drops its cache argument is caught by the two-Model test above: it raises there instead of warning.)"""
-    name, builder = _PER_MODEL_ROUTES[route]
-    make, run = builder()
+def test_same_cache_traced_twice_at_one_key_raises():
+    """A key traced twice within one per-Model cache raises in exception mode."""
     compilation_registry.reset()
     compilation_registry.set_mode("exception")
-    model = make()
-    run(model)
-    assert any(k[0] == name for k in model._compiled_cache), f"fixture must run the {name} route"
-    model._compiled_cache.clear()  # the compiled entry is lost: the same key compiles again in this cache
+    sig, key = (2, 16, 4, 10), ("per_model_stub", "float32")
+    cache = _CompileCountStub()
+    compilation_registry.track_trace("per_model_stub", sig, key, cache)
     with pytest.raises(ValueError, match=r"compiled 2 times! Invariant N_compile <= 1 violated"):
-        run(model)
+        compilation_registry.track_trace("per_model_stub", sig, key, cache)
 
 
 def test_rebuild_loop_warns_on_every_rebuild_after_the_first():
@@ -221,11 +232,11 @@ def test_rebuild_loop_warns_on_every_rebuild_after_the_first():
 
     compilation_registry.reset()
     compilation_registry.set_mode("warning")
-    make, run = _route_base("simulate_homeostatic")
+    sig, key = (2, 16, 4, 10), ("per_model_stub", "float32")
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         for _ in range(4):
-            run(make())
+            compilation_registry.track_trace("per_model_stub", sig, key, _CompileCountStub())
     again = _again(caught)
     assert len(again) == 3, [str(w.message) for w in caught]
     assert [str(w.message).split("(")[1].split(" ")[0] for w in again] == ["2", "3", "4"]
@@ -237,14 +248,16 @@ def test_original_and_deepcopy_each_compiling_a_new_key_do_not_raise():
 
     compilation_registry.reset()
     compilation_registry.set_mode("exception")
-    model = _base_model()
-    model.simulate(_guarded(enable_homeostasis=True, homeostasis_params={"k_gain": 1.0, "r_star": 0.01}))
-    twin = copy.deepcopy(model)
-    new_key = _guarded(enable_homeostasis=True, homeostasis_params={"k_gain": 1.0, "r_star": 0.5})
+    sig = (2, 16, 4, 10)
+    key_a, key_b = ("per_model_stub", "a"), ("per_model_stub", "b")
+    cache = _CompileCountStub()
+    compilation_registry.track_trace("per_model_stub", sig, key_a, cache)
+    twin = _CompileCountStub()
+    twin.compile_counts = copy.deepcopy(cache.compile_counts)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        model.simulate(new_key)
-        twin.simulate(new_key)
+        compilation_registry.track_trace("per_model_stub", sig, key_b, cache)
+        compilation_registry.track_trace("per_model_stub", sig, key_b, twin)
     assert len(_again(caught)) == 1, "the copy compiles the key the original compiled: a warning, no raise"
 
 
@@ -253,31 +266,61 @@ def test_registry_keeps_one_entry_per_key_however_many_models_compile_it():
 
     compilation_registry.reset()
     compilation_registry.set_mode("warning")
-    make, run = _route_base("simulate_homeostatic")
+    sig, key = (2, 16, 4, 10), ("per_model_stub", "float32")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         for _ in range(50):
-            run(make())
+            compilation_registry.track_trace("per_model_stub", sig, key, _CompileCountStub())
     assert len(compilation_registry.traced_cache_keys) == 1
     assert list(compilation_registry.traced_cache_keys.values()) == [50]
 
 
-def test_shared_cache_route_compiles_once_across_models_and_alerts_when_the_entry_is_lost():
+@pytest.mark.parametrize(
+    "route",
+    [
+        "simulate_recurrent",
+        "simulate_recurrent_event",
+        "simulate_homeostatic",
+        "simulate_hdp",
+        "simulate_lif",
+        "simulate_adex",
+        "simulate_adex2comp",
+        "simulate_batch",
+    ],
+)
+def test_shared_cache_route_compiles_once_across_models_and_alerts_when_the_entry_is_lost(route):
     """The shared cache belongs to the process: a second Model reuses the entry (no trace, no alert); if
     the entry is gone and a second Model compiles the same key, that is a true sharing failure."""
     from jaxfne import _model_simulate as sim_mod
 
-    sim = _guarded(recurrent_backend="edge_list")
+    if route == "simulate_recurrent":
+        sim = _guarded(recurrent_backend="edge_list")
+        make, run = _base_model, (lambda m: m.simulate(sim))
+    elif route == "simulate_recurrent_event":
+        sim = _guarded(recurrent_backend="edge_list", edge_delivery="event")
+        make, run = _base_model, (lambda m: m.simulate(sim))
+    elif route == "simulate_homeostatic":
+        make, run = _route_base("simulate_homeostatic")
+    elif route == "simulate_hdp":
+        make, run = _route_base("simulate_hdp")
+    elif route == "simulate_lif":
+        make, run = _route_lif()
+    elif route == "simulate_adex":
+        make, run = _route_adex("adex")
+    elif route == "simulate_adex2comp":
+        make, run = _route_adex("adex2comp")
+    else:
+        make, run = _route_batch()
     compilation_registry.reset()
     compilation_registry.set_mode("exception")
-    first, second = _base_model(), _base_model()
-    first.simulate(sim)
-    second.simulate(sim)
-    assert {k[0] for k in second._compiled_cache} == {"simulate_recurrent"}
+    first, second = make(), make()
+    run(first)
+    run(second)
+    assert {k[0] for k in second._compiled_cache} == {route}
     assert len(sim_mod._SHARED_COMPILED_CACHE) == 1, "fixture: one shared entry for both Models"
     sim_mod._SHARED_COMPILED_CACHE.clear()
     with pytest.raises(ValueError, match="compiled 2 times"):
-        _base_model().simulate(sim)
+        run(make())
 
 
 def test_compile_count_follows_the_compile_cache_object():

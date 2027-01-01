@@ -35,6 +35,27 @@ FIGURES_URL = "https://hnxj.github.io/jaxfne/figures/"
 SHA_RE = re.compile(r"\b[0-9a-f]{40}\b")
 
 
+def _reject_non_finite_constant(token: str):
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    obj: dict = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _load_json_strict(path: pathlib.Path) -> object:
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
 def _unbuilt(rel: str, panels: list[dict], registry: dict) -> list[str]:
     """Panel files the docs build does not write for this atlas.
 
@@ -48,16 +69,23 @@ def _unbuilt(rel: str, panels: list[dict], registry: dict) -> list[str]:
 
 def collect() -> tuple[list[dict], list[str]]:
     entries, problems = [], []
-    registry = {e["dir"]: set(e["panels"])
-                for e in json.loads(REGISTRY.read_text(encoding="utf-8"))["atlases"]}
+    try:
+        registry_doc = _load_json_strict(REGISTRY)
+        registry = {e["dir"]: set(e["panels"]) for e in registry_doc["atlases"]}
+    except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
+        problems.append(f"{REGISTRY.name}: unreadable registry ({exc})")
+        return entries, problems
     paths = sorted(STATIC.glob("atlas/**/manifest.json"))
     for manifest_path in paths:
         rel = manifest_path.parent.relative_to(STATIC).as_posix()
         slug = rel
         try:
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        except OSError as exc:
+            manifest = _load_json_strict(manifest_path)
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
             problems.append(f"{slug}: unreadable manifest ({exc})")
+            continue
+        if not isinstance(manifest, dict):
+            problems.append(f"{slug}: unreadable manifest (expected JSON object)")
             continue
         state = str(manifest.get("figure_state", "generated")).lower()
         if state not in LISTED_STATES:
@@ -72,9 +100,12 @@ def collect() -> tuple[list[dict], list[str]]:
     for manifest_path in sorted(STATIC.glob("atlas_three_area/manifest.json")):
         rel = manifest_path.parent.relative_to(STATIC).as_posix()
         try:
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        except OSError as exc:
+            manifest = _load_json_strict(manifest_path)
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
             problems.append(f"{rel}: unreadable manifest ({exc})")
+            continue
+        if not isinstance(manifest, dict):
+            problems.append(f"{rel}: unreadable manifest (expected JSON object)")
             continue
         state = str(manifest.get("figure_state", "generated")).lower()
         if state not in LISTED_STATES:

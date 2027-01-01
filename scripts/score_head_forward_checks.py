@@ -41,9 +41,11 @@ from jaxfne.fields.head import (
 )
 from scripts import _score_common
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+_jaxfne_file = getattr(sys.modules["jaxfne"], "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, not site-packages ({_jaxfne_file!r})"
+    )
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "artifacts" / "etudes" / "core_checks" / "probes" / "head_forward"
@@ -83,6 +85,14 @@ def _dipoles(m=7, radius=0.07, seed=3):
 
 
 def _row(error, tolerance, reference, passed):
+    if not (
+        _score_common._is_finite_real(error)
+        and _score_common._is_finite_real(tolerance)
+        and tolerance > 0.0
+    ):
+        raise ValueError(f"non-finite or invalid score row: error={error!r}, tolerance={tolerance!r}")
+    if not isinstance(passed, bool):
+        raise ValueError(f"pass flag must be bool, got {passed!r}")
     return {"error": float(error), "tolerance": float(tolerance),
             "pass": bool(passed), "reference": reference}
 
@@ -113,9 +123,18 @@ def _primary_b(p, r0, q):
 
 def _scalar_potential(p, r0, q):
     """U(r) from the primary radial field, as in the pinned test."""
-    e = p / np.linalg.norm(p)
-    val, _ = quad(lambda t: e @ _primary_b(p + t * e, r0, q), 0.0, np.inf, epsabs=0.0, epsrel=1e-11,
-                  limit=200)
+    p_norm = float(np.linalg.norm(p))
+    if not (_score_common._is_finite_real(p_norm) and p_norm > 0.0):
+        raise ValueError(f"sensor position must have positive finite norm, got {p_norm!r}")
+    e = p / p_norm
+    val, err = quad(lambda t: e @ _primary_b(p + t * e, r0, q), 0.0, np.inf, epsabs=0.0, epsrel=1e-11,
+                    limit=200)
+    if (
+        not (_score_common._is_finite_real(val) and _score_common._is_finite_real(err))
+        or err < 0.0
+        or err > max(1e-12, 1e-6 * abs(val))
+    ):
+        raise ValueError(f"scalar potential quadrature returned invalid result: val={val!r}, err={err!r}")
     return val / MU0
 
 
@@ -161,10 +180,14 @@ def check_meg_radial_silence():
 
 def _eeg_series(e, r0, q, sigma, n_max=400):
     """Neumann-series reference, as in the pinned test."""
-    big_r = np.linalg.norm(e[0])
+    big_r = float(np.linalg.norm(e[0]))
+    if not (_score_common._is_finite_real(big_r) and big_r > 0.0):
+        raise ValueError(f"electrode radius must be finite and > 0, got {big_r!r}")
 
     def phi(p):
-        b = np.linalg.norm(p)
+        b = float(np.linalg.norm(p))
+        if not (_score_common._is_finite_real(b) and b > 0.0):
+            raise ValueError(f"dipole radius must be finite and > 0, got {b!r}")
         cos_g = (e @ p) / (big_r * b)
         n = np.arange(1, n_max)
         terms = ((2 * n + 1) / n)[None, :] * (b / big_r) ** n[None, :] * eval_legendre(n[None, :],
@@ -230,7 +253,11 @@ def check_eeg_scaling():
     pos, ori = _dipoles(3, 0.06)
     a = np.asarray(eeg_sphere_leadfield(elec, pos, ori, conductivity_s_per_m=0.33), float)
     b = np.asarray(eeg_sphere_leadfield(elec, pos, ori, conductivity_s_per_m=0.66), float)
+    if not (np.all(np.isfinite(a)) and np.all(np.isfinite(b))):
+        raise ValueError("eeg_scaling leadfield contains non-finite values")
     scale = float(np.abs(a).max())
+    if not (_score_common._is_finite_real(scale) and scale > 0.0):
+        raise ValueError(f"eeg_scaling scale must be finite and > 0, got {scale!r}")
     error = float(np.abs(a - 2 * b).max())
     (factor,) = TOLERANCES["eeg_scaling"]
     tolerance = factor * scale
@@ -245,8 +272,15 @@ def check_eeg_reference():
     a = np.asarray(eeg_sphere_leadfield(elec, pos, ori, conductivity_s_per_m=0.33), float)
     raw = np.asarray(eeg_sphere_leadfield(elec, pos, ori, conductivity_s_per_m=0.33,
                                           average_reference=False), float)
-    assert np.abs(raw.mean(0)).max() > 1e-3 * np.abs(raw).max(), "fixture must leave a mean to remove"
+    if not (np.all(np.isfinite(a)) and np.all(np.isfinite(raw))):
+        raise ValueError("eeg_reference leadfield contains non-finite values")
+    raw_scale = float(np.abs(raw).max())
+    if not (_score_common._is_finite_real(raw_scale) and raw_scale > 0.0):
+        raise ValueError(f"eeg_reference raw scale must be finite and > 0, got {raw_scale!r}")
+    assert np.abs(raw.mean(0)).max() > 1e-3 * raw_scale, "fixture must leave a mean to remove"
     scale = float(np.abs(a).max())
+    if not (_score_common._is_finite_real(scale) and scale > 0.0):
+        raise ValueError(f"eeg_reference scale must be finite and > 0, got {scale!r}")
     error = float(np.abs(a.mean(0)).max())
     (factor,) = TOLERANCES["eeg_reference"]
     tolerance = factor * scale
@@ -263,8 +297,14 @@ def _line_lfp_quadrature(q, pos, contacts, length, exy, sigma, rmin):
             if length[i] == 0:
                 k = 0.0
             else:
-                seg = quad(lambda s: 1.0 / np.hypot(rho, pos[i, 2] + np.sign(length[i]) * s - zc), 0, abs(length[i]),
-                           epsabs=1e-14, epsrel=1e-12)[0]
+                seg, seg_err = quad(lambda s: 1.0 / np.hypot(rho, pos[i, 2] + np.sign(length[i]) * s - zc), 0, abs(length[i]),
+                                    epsabs=1e-14, epsrel=1e-12)
+                if (
+                    not (_score_common._is_finite_real(seg) and _score_common._is_finite_real(seg_err))
+                    or seg_err < 0.0
+                    or seg_err > max(1e-10, 1e-8 * abs(seg))
+                ):
+                    raise ValueError(f"line LFP quadrature returned invalid result: seg={seg!r}, err={seg_err!r}")
                 k = soma - seg / abs(length[i])
             out[:, c] += q[:, i] * k / (4 * np.pi * sigma)
     return out
@@ -305,7 +345,11 @@ def check_line_lfp_far_field():
             phis.append(float(np.asarray(line_source_lfp(q, pos, [zc], [length], min_distance=1e-9))[0, 0]))
             centre = 0.5 + length / 4
             wants.append((-length / 2) * np.sign(zc - centre) / (4 * np.pi * (zc - centre) ** 2))
+    if not (np.all(np.isfinite(phis)) and np.all(np.isfinite(wants))):
+        raise ValueError("line_lfp_far_field values contain non-finite entries")
     scale = float(np.abs(wants).max())
+    if not (_score_common._is_finite_real(scale) and scale > 0.0):
+        raise ValueError(f"line_lfp_far_field scale must be finite and > 0, got {scale!r}")
     error = float(np.abs(np.asarray(phis) - np.asarray(wants)).max())
     (rtol,) = TOLERANCES["line_lfp_far_field"]
     tolerance = rtol * scale

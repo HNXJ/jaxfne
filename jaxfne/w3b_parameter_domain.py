@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from enum import Enum
 from itertools import product
+import math
 from typing import Any
 
 import jax.numpy as jnp
@@ -117,10 +118,34 @@ def floquet_margin_nonneutral(
     *,
     epsilon_neutral: float,
 ) -> dict[str, Any]:
-    """m_F = 1 - rho_nonneutral(M) excluding multipliers near unit circle."""
-    eigvals = np.linalg.eigvals(m)
+    """m_F = 1 - rho_nonneutral(M) excluding neutral multipliers near unit circle."""
+    if isinstance(epsilon_neutral, (bool, np.bool_)) or not math.isfinite(float(epsilon_neutral)) or float(epsilon_neutral) < 0.0:
+        raise ValueError(f"epsilon_neutral must be finite and >= 0, got {epsilon_neutral!r}")
+    eps = float(epsilon_neutral)
+    m_arr = np.asarray(m, dtype=np.float64)
+    if m_arr.size == 0 or not np.all(np.isfinite(m_arr)):
+        return {
+            "rho_nonneutral": float("nan"),
+            "m_F": float("nan"),
+            "all_multipliers_neutral": False,
+        }
+    eigvals = np.linalg.eigvals(m_arr)
+    if not np.all(np.isfinite(eigvals)):
+        return {
+            "rho_nonneutral": float("nan"),
+            "m_F": float("nan"),
+            "all_multipliers_neutral": False,
+        }
     mods = np.abs(eigvals)
-    nonneutral = mods[np.abs(mods - 1.0) > epsilon_neutral]
+    # Exclude at most one verified neutral multiplier near 1+0j (never flip -1,
+    # Neimark-Sacker exp(+-i*theta), unstable modes > 1 + 1e-9, or multiple modes).
+    dist_to_one = np.abs(eigvals - 1.0)
+    neutral_candidates = np.where((dist_to_one <= eps) & (mods <= 1.0 + 1e-9))[0]
+    if neutral_candidates.size > 0:
+        drop_idx = int(neutral_candidates[int(np.argmin(dist_to_one[neutral_candidates]))])
+        nonneutral = np.delete(mods, drop_idx)
+    else:
+        nonneutral = mods
     if nonneutral.size == 0:
         return {
             "rho_nonneutral": 1.0,
@@ -141,14 +166,16 @@ def validate_period_for_floquet(
     period_info: dict[str, Any],
     *,
     gates: W3bFrozenGates,
+    c: float | None = None,
 ) -> dict[str, Any]:
     if not period_info.get("found"):
         return {"valid": False, "reason": "no_period_detected"}
     period = int(period_info["period"])
     if period < gates.min_period_steps:
         return {"valid": False, "reason": "period_one_rejected", "period": period}
+    v_reset = float(W3NominalParameters.c if c is None else c)
     tail = trace[-period:]
-    spike_proxy = (tail[:, 0] <= -64.5) | (tail[:, 1] <= -64.5)
+    spike_proxy = (tail[:, 0] <= v_reset + 0.5) | (tail[:, 1] <= v_reset + 0.5)
     if not bool(np.any(spike_proxy)):
         return {"valid": False, "reason": "no_spike_in_period", "period": period}
     return {"valid": True, "period": period}
@@ -171,6 +198,10 @@ def classify_regime(
     floquet_available: bool,
     gates: W3bFrozenGates,
 ) -> Regime:
+    if not (math.isfinite(mean_syn) and math.isfinite(l_hdp) and math.isfinite(r_tau)):
+        return Regime.UNCLASSIFIED
+    if m_f is not None and not math.isfinite(m_f):
+        return Regime.UNCLASSIFIED
     if mean_syn <= gates.active_syn_threshold:
         return Regime.DORMANT
     if r_tau <= gates.r_tau_min:
@@ -209,7 +240,7 @@ def analyze_w3b_point(
         max_period=sim_cfg.period_search_max,
         tol=sim_cfg.period_match_tol,
     )
-    period_val = validate_period_for_floquet(tail, period_info, gates=gates)
+    period_val = validate_period_for_floquet(tail, period_info, gates=gates, c=p.c)
 
     mean_syn = float(max(np.mean(tail[:, 4]), np.mean(tail[:, 5])))
     from jaxfne.w3a_stability_analysis import derive_b_hw_symbolic_path, loop_gain_hdp
@@ -224,7 +255,7 @@ def analyze_w3b_point(
     floquet_block: dict[str, Any] = {"available": False}
     if period_val.get("valid"):
         period = int(period_val["period"])
-        z_ref = jnp.asarray(tail[-period])
+        z_ref = jnp.asarray(tail[-1 - period])
         m = monodromy_matrix(z_ref, p, period)
         floquet_block = {
             "available": True,

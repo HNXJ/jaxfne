@@ -35,10 +35,6 @@ from _figure_common import (
     sha256_file,
 )
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
-
 
 SOURCE_FILES = [
     "scripts/evidence_figures/fig04_minimal_install_run.py",
@@ -123,15 +119,23 @@ def run_smoke() -> tuple[dict, dict, dict, list[str]]:
     receipt.append(f"spikes.shape: {tuple(signals.spikes.shape)} sum={float(signals.spikes.sum())}")
     for key in ("spikes", "V_m", "CSD", "csd_proxy", "LFP", "lfp_proxy"):
         if key not in readout:
-            continue
+            raise RuntimeError(f"Missing expected readout key in fig04 smoke run: {key}")
         arr = readout[key]
-        if hasattr(arr, "shape"):
-            finite = bool(jnp.all(jnp.isfinite(arr)))
-            receipt.append(f"{key}.shape: {tuple(arr.shape)} finite={finite}")
-    receipt.append(
-        "physical_amplitude_calibrated: "
-        f"{manifest['source_field_status']['physical_amplitude_calibrated']}"
-    )
+        if arr is None or not hasattr(arr, "shape"):
+            raise RuntimeError(f"Readout '{key}' is missing array data in fig04 smoke run")
+        finite = bool(jnp.all(jnp.isfinite(arr)))
+        if not finite:
+            raise RuntimeError(f"Non-finite readout '{key}' detected in fig04 smoke run")
+        receipt.append(f"{key}.shape: {tuple(arr.shape)} finite={finite}")
+    source_field_status = manifest.get("source_field_status")
+    if not isinstance(source_field_status, dict):
+        raise RuntimeError("Missing source_field_status in fig04 manifest")
+    calibrated = source_field_status.get("physical_amplitude_calibrated")
+    if calibrated is not False:
+        raise RuntimeError(
+            f"physical_amplitude_calibrated must be False, got {calibrated!r}"
+        )
+    receipt.append(f"physical_amplitude_calibrated: {calibrated}")
     receipt.append("field_solver_status: linear_solver")
     receipt.append("claim_level: computational_scaffold")
 

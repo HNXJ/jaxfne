@@ -25,10 +25,38 @@ BODY_MIN_PT = 7.0
 FONT_FLOOR_PT = 6.5
 
 
+def _reject_non_finite_constant(val: str) -> None:
+    raise ValueError(f"non-finite JSON constant rejected: {val}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"duplicate JSON key rejected: {key!r}")
+        out[key] = val
+    return out
+
+
+def _load_json_strict(path: Path):
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
 def load_frozen_paths() -> dict[str, str]:
     """Mechanically derive the immutable file set and its shas."""
-    raw = json.loads(FROZEN_MANIFEST.read_text())
-    files = raw.get("files", {}) if isinstance(raw, dict) else {f["path"]: f["sha256"] for f in raw}
+    raw = _load_json_strict(FROZEN_MANIFEST)
+    if isinstance(raw, dict):
+        files = raw.get("files", {})
+        if not isinstance(files, dict):
+            raise ValueError("frozen manifest 'files' must be an object")
+    elif isinstance(raw, list):
+        files = {f["path"]: f["sha256"] for f in raw}
+    else:
+        raise ValueError(f"unexpected frozen manifest structure: {type(raw).__name__}")
     return {k: v for k, v in files.items()}
 
 
@@ -37,10 +65,16 @@ FROZEN = load_frozen_paths()
 
 def guarded_path(rel: str) -> Path:
     """Fail-closed writer: only allows new polish-layer outputs."""
-    rel = rel.lstrip("/")
-    if rel in FROZEN:
+    if "\x00" in rel:
+        raise PermissionError(f"refusing path with NUL byte: {rel!r}")
+    rel_path = Path(rel)
+    if rel_path.is_absolute():
+        raise PermissionError(f"refusing absolute write path: {rel!r}")
+    repo_resolved = _REPO.resolve()
+    abs_path = (repo_resolved / rel_path).resolve()
+    frozen_resolved = {(repo_resolved / k.lstrip("/")).resolve() for k in FROZEN}
+    if abs_path in frozen_resolved:
         raise PermissionError(f"refusing to write frozen path: {rel}")
-    abs_path = (_REPO / rel).resolve()
     final_ok = abs_path.is_relative_to(FINAL_DIR.resolve())
     polish_ok = abs_path.is_relative_to(POLISH_DIR.resolve())
     if not (final_ok or polish_ok):
@@ -114,15 +148,13 @@ def clip_check(fig: Figure) -> dict:
     while ``get_window_extent`` yields display pixels; divide the latter by
     ``fig.dpi`` to compare in the same (inch) space.
     """
-    try:
-        fig.canvas.draw()
-        renderer = fig.canvas.get_renderer()
-        tb = fig.get_tightbbox(renderer)
-        x_off, y_off = float(tb.x0), float(tb.y0)
-        w_in, h_in = float(tb.width), float(tb.height)
-    except Exception:
-        x_off, y_off = 0.0, 0.0
-        w_in, h_in = (float(v) for v in fig.get_size_inches())
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    tb = fig.get_tightbbox(renderer)
+    if tb is None:
+        raise RuntimeError("clip_check could not compute tight bbox")
+    x_off, y_off = float(tb.x0), float(tb.y0)
+    w_in, h_in = float(tb.width), float(tb.height)
     flagged = []
     outside = []
     protruding = set()
@@ -130,11 +162,8 @@ def clip_check(fig: Figure) -> dict:
     for t in all_text_artists(fig):
         if not getattr(t, "get_visible", lambda: True)():
             continue  # hidden artists (e.g. axis('off') residual ticks) don't render
-        try:
-            bb = t.get_window_extent(renderer=None)
-            if bb.width <= 0 or bb.height <= 0:
-                continue
-        except Exception:
+        bb = t.get_window_extent(renderer=renderer)
+        if bb.width <= 0 or bb.height <= 0:
             continue
         px = 1.0 / fig.dpi  # display px -> inches
         sx = bb.x0 * px - x_off

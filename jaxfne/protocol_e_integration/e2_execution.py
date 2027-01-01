@@ -11,7 +11,7 @@ import jax.numpy as jnp
 import numpy as np
 
 import jaxfne as jtfne
-from jaxfne.emitters import _edge_delay_steps_host
+from jaxfne.emitters import _edge_delay_steps_host, resolve_edge_weight, resolve_receptor_index
 from jaxfne.io import _git_head, json_safe
 from jaxfne.protocol_e_integration.e1_execution import (
     build_edge_provenance_table,
@@ -138,10 +138,18 @@ def hierarchy_fingerprint(model: jtfne.Model) -> dict[str, str]:
     identity = build_identity_map(model.neuron_table())
     provenance = _provenance_topology_rows(build_edge_provenance_table(model))
     edges = model.params["edge_list"]
+    emitter = model.params.get("emitter")
     pre = np.asarray(edges.pre, dtype=np.int64)
     post = np.asarray(edges.post, dtype=np.int64)
-    weight = np.asarray(edges.weight, dtype=np.float64)
-    receptor = np.asarray(edges.receptor_index, dtype=np.int64)
+    weight = np.asarray(
+        resolve_edge_weight(
+            edges,
+            edges.weight.dtype,
+            presynaptic_sign=getattr(emitter, "sign", None) if emitter is not None else None,
+        ),
+        dtype=np.float64,
+    )
+    receptor = np.asarray(resolve_receptor_index(edges), dtype=np.int64)
     edge_topology = [
         {
             "pre": int(p),

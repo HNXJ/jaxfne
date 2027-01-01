@@ -176,6 +176,11 @@ def subset_drive_kwargs(model: Any, sim: Any, fraction: float) -> dict[str, Any]
             "one seeded fraction of the drive's targets, which has no grouped meaning"
         )
     targets = np.asarray(base["ext_targets"])
+    if targets.size == 0:
+        raise ValueError(
+            "subset_drive_kwargs requires at least one drive target; "
+            "base['ext_targets'] is empty"
+        )
     seed = sim.poisson_drive["seed"]
     rng = np.random.default_rng(int(seed))
     k = max(1, int(math.floor(frac * targets.size + 0.5)))

@@ -5,6 +5,8 @@ from __future__ import annotations
 import importlib.util
 import pathlib
 
+import pytest
+
 REPO = pathlib.Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location(
     "generate_errors_index", REPO / "scripts" / "generate_errors_index.py"
@@ -62,3 +64,22 @@ def test_write_is_idempotent(tmp_path, monkeypatch):
     first = page.read_bytes()
     assert gei.main(["--write"]) == 0
     assert page.read_bytes() == first == gei.PAGE.read_bytes()
+
+
+@pytest.mark.parametrize(
+    "bad_text",
+    [
+        gei.END + "\nbody\n" + gei.START,
+        gei.START + "\n" + gei.START + "\nbody\n" + gei.END,
+        gei.START + "\nbody\n" + gei.END + "\n" + gei.END,
+        gei.START + "\nbody without end\n",
+        "\nbody without start\n" + gei.END,
+    ],
+)
+def test_split_and_check_reject_malformed_markers(tmp_path, monkeypatch, bad_text):
+    with pytest.raises(ValueError):
+        gei._split(bad_text)
+    page = tmp_path / "errors.md"
+    page.write_text(bad_text, encoding="utf-8")
+    monkeypatch.setattr(gei, "PAGE", page)
+    assert gei.main(["--check"]) == 1

@@ -49,6 +49,7 @@ from .emitters_adex import (
     _event_delivery_core,
     make_adex_params,
 )
+from .validation import _holds_tracer
 
 _ADEX2COMP_MATCHED_KEYS = ("alpha_soma", "g_c_nS")
 _ADEX2COMP_EXPLICIT_KEYS = ("Cs_pF", "Cd_pF", "gLs_nS", "gLd_nS", "gc_nS")
@@ -157,6 +158,23 @@ def _checked_positive_float(name: str, value: Any) -> float:
     return out
 
 
+def _check_finite_non_bool(val: Any, label: str) -> None:
+    """Reject bool dtype and non-finite entries when ``val`` holds no tracer."""
+    if _holds_tracer(val):
+        return
+    if isinstance(val, bool):
+        raise ValueError(f"{label} must hold finite numeric values, not bool")
+    raw = np.asarray(val)
+    if raw.dtype == np.bool_:
+        raise ValueError(f"{label} must hold finite numeric values, not bool")
+    try:
+        arr_f = np.asarray(raw, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{label} must hold finite numeric values; got {val!r}") from exc
+    if not np.all(np.isfinite(arr_f)):
+        raise ValueError(f"{label} must hold finite values (got NaN/inf)")
+
+
 def make_adex2comp_matched_params(
     base: AdExParams,
     *,
@@ -177,7 +195,7 @@ def make_adex2comp_matched_params(
     dtype = jnp.asarray(base.C_pF).dtype
     alpha = _checked_real_array(alpha_soma, "alpha_soma", n, gt=0.0, le=1.0)
     gc = _checked_real_array(g_c_nS, "g_c_nS", n, ge=0.0)
-    if isinstance(alpha, jax.core.Tracer) or isinstance(gc, jax.core.Tracer):
+    if _holds_tracer(alpha, gc, base):
         alpha_j = jnp.asarray(alpha, dtype)
         gc_j = jnp.asarray(gc, dtype)
         c_tot_j = jnp.asarray(base.C_pF, dtype)
@@ -414,7 +432,44 @@ def adex2comp_step(
     p2 = _resolve_params(params, alpha_soma, g_c_nS)
 
     V_s, V_d, w, ref = state
-    dtype = V_s.dtype
+    dt_args: list[Any] = [
+        V_s,
+        V_d,
+        w,
+        g_nS,
+        rev_mV,
+        I_ext_s_pA,
+        I_ext_d_pA,
+        dt_ms,
+        p2.Cs_pF,
+        p2.Cd_pF,
+        p2.gLs_nS,
+        p2.gLd_nS,
+        p2.ELs_mV,
+        p2.ELd_mV,
+        p2.gL_exp_nS,
+        p2.gc_nS,
+        p2.VT_mV,
+        p2.Delta_mV,
+        p2.Vreset_mV,
+        p2.tauw_ms,
+        p2.a_nS,
+        p2.b_pA,
+        p2.Tref_ms,
+        p2.Vpeak_mV,
+    ]
+    if g_ext_nS is not None:
+        dt_args.append(g_ext_nS)
+    if rev_ext_mV is not None:
+        dt_args.append(rev_ext_mV)
+    if I_bias_s_pA is not None:
+        dt_args.append(I_bias_s_pA)
+    dtype = jnp.result_type(*dt_args)
+    if not jnp.issubdtype(dtype, jnp.floating):
+        dtype = jnp.result_type(dtype, jnp.float32)
+    V_s = jnp.asarray(V_s, dtype)
+    V_d = jnp.asarray(V_d, dtype)
+    w = jnp.asarray(w, dtype)
     h = jnp.asarray(dt_ms, dtype)
 
     C_s = p2.Cs_pF.astype(dtype)
@@ -481,8 +536,8 @@ def adex2comp_step(
     V_iso = (b_s + b_d) / sum_a
     delta_sd = a11_t * safe_a22 * (V_d - V_s) + h * (a11_t * r_d - safe_a22 * r_s)
 
-    Vs_stiff = V_iso - (safe_a22 * delta_sd) / (sum_a * det)
-    Vd_stiff = V_iso + (a11_t * delta_sd) / (sum_a * det)
+    Vs_stiff = V_iso - (safe_a22 / sum_a) * (delta_sd / det)
+    Vd_stiff = V_iso + (a11_t / sum_a) * (delta_sd / det)
     Vs_weak = b_s / a11_t + hgc * (a11_t * b_d - safe_a22 * b_s) / (a11_t * det)
     Vd_weak = b_d / safe_a22 + hgc * (safe_a22 * b_s - a11_t * b_d) / (safe_a22 * det)
     Vs_coupled = jnp.where(hgc < jnp.asarray(1e-3, dtype) * a11_t, Vs_weak, Vs_stiff)
@@ -514,12 +569,12 @@ def adex2comp_step(
     I_ax_act = jnp.where(
         is_1comp,
         jnp.asarray(0.0, dtype),
-        gc_eff * delta_sd / det,
+        gc_eff * (delta_sd / det),
     )
     I_ax_ref = jnp.where(
         is_1comp,
         jnp.asarray(0.0, dtype),
-        gc_eff * (safe_a22 * (V_d - Vreset) + h * r_d) / (safe_a22 + hgc),
+        gc_eff * ((safe_a22 * (V_d - Vreset) + h * r_d) / (safe_a22 + hgc)),
     )
     I_ax_solved = jnp.where(active, I_ax_act, I_ax_ref)
     I_ax_raw = jnp.where(spk, gc_eff * (Vd_new - Vs_new), I_ax_solved)
@@ -904,7 +959,12 @@ def simulate_adex2comp(
 
     pre_j = jnp.asarray(edges["pre"], jnp.int32)
     seg_j = jnp.asarray(edges["post"] * R_eff + edge_rec_eff, jnp.int32)
-    absw_j = jnp.asarray(np.abs(edges["weight"]), dtype)
+    if isinstance(edges["weight"], jax.core.Tracer):
+        absw_in: Any = jnp.abs(jnp.asarray(edges["weight"], dtype))
+        absw_j = absw_in
+    else:
+        absw_in = np.abs(edges["weight"])
+        absw_j = jnp.asarray(absw_in, dtype)
     lag_j = jnp.asarray(delay_eff, jnp.int32)
     event_arrays: _EventDeliveryArrays | None = None
     event_spec: _EventDeliverySpec | None = None
@@ -920,7 +980,7 @@ def simulate_adex2comp(
             src_of_edge.reshape(-1),
             int(src_key.size),
             edges["post"] * R_eff + edge_rec_eff,
-            np.abs(edges["weight"]),
+            absw_in,
             None,
             N * R_eff,
             dtype,
@@ -963,6 +1023,7 @@ def simulate_adex2comp(
     def _prep_iext(val, label):
         if val is None:
             return jnp.zeros((N,), dtype), None
+        _check_finite_non_bool(val, label)
         arr = jnp.asarray(val, dtype)
         if arr.shape == (N,):
             return arr, None
@@ -973,14 +1034,18 @@ def simulate_adex2comp(
     Is_const, Is_all = _prep_iext(I_ext_s_pA, "I_ext_s_pA")
     Id_const, Id_all = _prep_iext(I_ext_d_pA, "I_ext_d_pA")
 
-    if V0_mV is None:
-        V0_s = jnp.asarray(p2.ELs_mV, dtype)
-        V0_d = jnp.asarray(p2.ELd_mV, dtype) if V0_d_mV is None else jnp.asarray(V0_d_mV, dtype)
-    else:
+    if V0_mV is not None:
+        _check_finite_non_bool(V0_mV, "V0_mV")
         V0_s = jnp.asarray(V0_mV, dtype)
         if V0_s.shape != (N,):
             raise ValueError(f"V0_mV must be None or shape ({N},); got {V0_s.shape}")
-        V0_d = V0_s if V0_d_mV is None else jnp.asarray(V0_d_mV, dtype)
+    else:
+        V0_s = jnp.asarray(p2.ELs_mV, dtype)
+    if V0_d_mV is not None:
+        _check_finite_non_bool(V0_d_mV, "V0_d_mV")
+        V0_d = jnp.asarray(V0_d_mV, dtype)
+    else:
+        V0_d = jnp.asarray(p2.ELd_mV, dtype) if V0_mV is None else V0_s
     if V0_d.shape != (N,):
         raise ValueError(f"V0_d_mV must be None or shape ({N},); got {V0_d.shape}")
 
@@ -1243,12 +1308,26 @@ def simulate_adex2comp_hdp_registered(
     check_rule_family_support(descriptor, family=FAMILY_ADEX2COMP, rule_name=hdp_rule)
     use_b = "drive_bias" in descriptor.theta_targets
     if plasticity_mask is not None:
-        _mask_raw = np.asarray(plasticity_mask)
-        if _mask_raw.ndim != 1 or _mask_raw.shape[0] != E:
-            raise ValueError(f"plasticity_mask must have shape ({E},), got {_mask_raw.shape}")
-        if not bool(np.all(np.isfinite(_mask_raw))):
-            raise ValueError("plasticity_mask must be finite (got NaN/inf)")
-        plastic_edge = jnp.asarray(_mask_raw > 0.5)
+        if _holds_tracer(plasticity_mask):
+            _mask_j = jnp.asarray(plasticity_mask)
+            if _mask_j.ndim != 1 or _mask_j.shape[0] != E:
+                raise ValueError(f"plasticity_mask must have shape ({E},), got {_mask_j.shape}")
+            plastic_edge = _mask_j > 0.5
+        else:
+            _mask_raw = np.asarray(plasticity_mask)
+            if _mask_raw.ndim != 1 or _mask_raw.shape[0] != E:
+                raise ValueError(f"plasticity_mask must have shape ({E},), got {_mask_raw.shape}")
+            if not (
+                np.issubdtype(_mask_raw.dtype, np.floating)
+                or np.issubdtype(_mask_raw.dtype, np.integer)
+                or _mask_raw.dtype == np.bool_
+            ):
+                raise ValueError(
+                    f"plasticity_mask must be real numeric or bool; got dtype {_mask_raw.dtype}"
+                )
+            if _mask_raw.dtype != np.bool_ and not bool(np.all(np.isfinite(_mask_raw))):
+                raise ValueError("plasticity_mask must be finite (got NaN/inf)")
+            plastic_edge = jnp.asarray(_mask_raw > 0.5)
     else:
         plastic_edge = None
 
@@ -1298,6 +1377,7 @@ def simulate_adex2comp_hdp_registered(
     def _prep_iext(val, label):
         if val is None:
             return jnp.zeros((N,), dtype), None
+        _check_finite_non_bool(val, label)
         arr = jnp.asarray(val, dtype)
         if arr.shape == (N,):
             return arr, None
@@ -1308,14 +1388,18 @@ def simulate_adex2comp_hdp_registered(
     Is_const, Is_all = _prep_iext(I_ext_s_pA, "I_ext_s_pA")
     Id_const, Id_all = _prep_iext(I_ext_d_pA, "I_ext_d_pA")
 
-    if V0_mV is None:
-        V0_s = jnp.asarray(p2.ELs_mV, dtype)
-        V0_d = jnp.asarray(p2.ELd_mV, dtype) if V0_d_mV is None else jnp.asarray(V0_d_mV, dtype)
-    else:
+    if V0_mV is not None:
+        _check_finite_non_bool(V0_mV, "V0_mV")
         V0_s = jnp.asarray(V0_mV, dtype)
         if V0_s.shape != (N,):
             raise ValueError(f"V0_mV must be None or shape ({N},); got {V0_s.shape}")
-        V0_d = V0_s if V0_d_mV is None else jnp.asarray(V0_d_mV, dtype)
+    else:
+        V0_s = jnp.asarray(p2.ELs_mV, dtype)
+    if V0_d_mV is not None:
+        _check_finite_non_bool(V0_d_mV, "V0_d_mV")
+        V0_d = jnp.asarray(V0_d_mV, dtype)
+    else:
+        V0_d = jnp.asarray(p2.ELd_mV, dtype) if V0_mV is None else V0_s
     if V0_d.shape != (N,):
         raise ValueError(f"V0_d_mV must be None or shape ({N},); got {V0_d.shape}")
 
@@ -1358,7 +1442,6 @@ def simulate_adex2comp_hdp_registered(
         rule_params.get(k) is not None for k in ("src", "dst", "weight", "v_rest")
     ):
         from .hdp_rules_ephaptic import _check_id_range, _check_n, _check_weight
-        from .validation import _holds_tracer
 
         _check_weight(rule_params["weight"])
         _n_ep = _check_n(rule_params.get("n"))

@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -95,14 +96,31 @@ def _markers(case: ET.Element) -> list[str]:
 
 def load(path: Path) -> dict[str, dict]:
     root = ET.parse(path).getroot()
+    for suite in root.iter("testsuite"):
+        for attr in ("errors", "failures"):
+            raw = suite.get(attr)
+            if raw is None:
+                continue
+            try:
+                count = int(raw)
+            except ValueError as exc:
+                raise ValueError(f"{path}: invalid testsuite {attr}={raw!r}") from exc
+            if count != 0:
+                raise ValueError(f"{path}: testsuite reports {attr}={count}")
     out: dict[str, dict] = {}
     for case in root.iter("testcase"):
         classname = case.get("classname") or ""
         name = case.get("name") or ""
         node = f"{classname}::{name}" if classname and name else (classname or name)
+        if not node:
+            raise ValueError(f"{path}: testcase has empty node ID")
+        if node in out:
+            raise ValueError(f"{path}: duplicate testcase node {node!r}")
         outcome, reason = _outcome(case)
         out[node] = {"outcome": outcome, "reason": reason,
                      "skip_type": _skip_type(case), "markers": _markers(case)}
+    if not out:
+        raise ValueError(f"{path}: no testcase elements found")
     return out
 
 
@@ -123,12 +141,13 @@ def _marker_class(a: dict, b: dict) -> str | None:
 
 def classify(node: str, a: dict, b: dict, ci_python: str | None = None) -> str:
     reason = f"{a.get('reason', '')} {b.get('reason', '')}".lower()
-    if any(m in reason for m in PLATFORM_MARKERS):
-        return "INTENTIONAL_PLATFORM_DIFFERENCE"
-    if ci_python == "3.11" and any(m in reason for m in JNWB_311_SKIP_MARKERS):
-        return "INTENTIONAL_VERSION_DIFFERENCE"
     if any(m in reason for m in ENV_MARKERS):
         return "ENVIRONMENT_DEFECT"
+    if {a["outcome"], b["outcome"]} == {"passed", "skipped"}:
+        if any(m in reason for m in PLATFORM_MARKERS):
+            return "INTENTIONAL_PLATFORM_DIFFERENCE"
+        if ci_python == "3.11" and any(m in reason for m in JNWB_311_SKIP_MARKERS):
+            return "INTENTIONAL_VERSION_DIFFERENCE"
     return _marker_class(a, b) or "UNKNOWN"
 
 
@@ -136,9 +155,7 @@ def compare(rc: dict, ci: dict, ci_python: str | None = None) -> dict:
     rc_ids, ci_ids = set(rc), set(ci)
     diffs = []
     for node in sorted((rc_ids ^ ci_ids) | {
-        n for n in rc_ids & ci_ids
-        if (rc[n]["outcome"], ci[n]["outcome"]) != (rc[n]["outcome"], rc[n]["outcome"])
-        or rc[n]["outcome"] != ci[n]["outcome"]
+        n for n in rc_ids & ci_ids if rc[n]["outcome"] != ci[n]["outcome"]
     }):
         if node not in rc:
             diffs.append({"node_id": node, "rc": None, "ci": ci[node],
@@ -152,15 +169,17 @@ def compare(rc: dict, ci: dict, ci_python: str | None = None) -> dict:
                           "kind": "outcome"})
     unjustified = [d for d in diffs
                    if d["classification"] not in PASSING_DIFFERENCES]
-    failures = [n for n, r in {**rc, **ci}.items()
-                if r["outcome"] in ("failure", "error")]
+    failures = sorted({
+        n for d in (rc, ci) for n, r in d.items()
+        if r["outcome"] in ("failure", "error")
+    })
     return {
         "rc_count": len(rc), "ci_count": len(ci),
         "rc_only": sorted(set(rc) - set(ci)),
         "ci_only": sorted(set(ci) - set(rc)),
         "outcome_differences": diffs,
         "unjustified_differences": unjustified,
-        "failures_or_errors": sorted(set(failures)),
+        "failures_or_errors": failures,
         "pass": not (set(rc) ^ set(ci)) and not unjustified and not failures,
     }
 
@@ -181,9 +200,22 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--rc", required=True, nargs="+",
                     help="RC-side JUnit XML file(s); several are merged")
     ap.add_argument("--ci", required=True, help="CI-side JUnit XML")
+    ap.add_argument("--ci-python", default=None,
+                    help="CI Python major.minor (e.g. 3.11) for version-specific skips")
     ap.add_argument("--json", action="store_true", help="emit full report as JSON")
     args = ap.parse_args(argv)
-    report = compare(load_many([Path(p) for p in args.rc]), load(Path(args.ci)))
+    try:
+        report = compare(
+            load_many([Path(p) for p in args.rc]),
+            load(Path(args.ci)),
+            ci_python=args.ci_python,
+        )
+    except ValueError as exc:
+        if args.json:
+            print(json.dumps({"pass": False, "error": str(exc)}, indent=2))
+        else:
+            print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
     if args.json:
         print(json.dumps(report, indent=2))
     else:

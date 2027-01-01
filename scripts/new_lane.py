@@ -13,7 +13,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import re
+import shutil
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -254,10 +257,17 @@ def main(argv=None) -> int:
         print(f"{'write' if args.write else 'create'} {PAPERS_REL.as_posix()}/{args.lane}/{name}")
     if not args.write:
         return 0
-    for name, text in files.items():
-        dest = folder / name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(text, encoding="utf-8", newline="\n")
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    stage_dir = Path(tempfile.mkdtemp(prefix=f".{args.lane}.", dir=folder.parent))
+    try:
+        for name, text in files.items():
+            dest = stage_dir / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(text, encoding="utf-8", newline="\n")
+        os.rename(stage_dir, folder)
+    except BaseException:
+        shutil.rmtree(stage_dir, ignore_errors=True)
+        raise
     return 0
 
 

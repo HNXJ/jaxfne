@@ -8,7 +8,7 @@ import numpy as np
 def r90_1d(weights: np.ndarray, z: np.ndarray, center: float) -> float:
     w = np.abs(np.asarray(weights, dtype=np.float64))
     total = float(w.sum())
-    if total <= 0.0:
+    if not (np.isfinite(total) and total > 0.0):
         return float("nan")
     dist = np.abs(np.asarray(z, dtype=np.float64) - float(center))
     order = np.argsort(dist)

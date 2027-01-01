@@ -79,8 +79,8 @@ def _step_m(ctx):
     mult = jnp.where(p["g"] > 0, 1.0 + p["g"] * (m - 1.0), 1.0)
     w, w2, cols = _pcl(ctx, p["eta"] * jnp.maximum(mult, 0.0))
     aux_next = jnp.stack(cols + [rf, rs], axis=-1)
-    return HDPRuleUpdate(dH=jnp.zeros_like(ctx.H), d_aux=(aux_next - ctx.aux) / dt,
-                         d_theta={"edge_weight": (w2 - w) / dt})
+    return HDPRuleUpdate(dH=jnp.zeros_like(ctx.H), j_aux=aux_next - ctx.aux,
+                         j_theta={"edge_weight": w2 - w})
 
 
 def register():

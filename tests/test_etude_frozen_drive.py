@@ -411,6 +411,61 @@ def test_unknown_pair_and_bad_distance_are_refused():
         b.connection_probability("e2", "e2", np.nan)
 
 
+def test_billeh_pair_requires_str_keys():
+    class _FakeStr:
+        def __str__(self):
+            return "e2"
+
+    for bad in (_FakeStr(), b"e2", bytearray(b"e2"), 123, None, True):
+        with pytest.raises(ValueError, match="str"):
+            b.peak_probability(bad, "e2")
+        with pytest.raises(ValueError, match="str"):
+            b.connection_probability("e2", bad, 0.0)
+
+
+def test_billeh_distance_rejects_non_numeric_and_handles_huge_finite_without_warning():
+    import warnings
+    import jax.numpy as jnp
+
+    bad_r = [
+        True,
+        False,
+        np.bool_(True),
+        jnp.bool_(True),
+        np.array(True),
+        10**400,
+        1 + 2j,
+        "12.0",
+        b"12",
+        bytearray(b"12"),
+        np.array("12.0"),
+        np.array(b"12"),
+        np.array(12.0, dtype=object),
+    ]
+    for r in bad_r:
+        with pytest.raises(ValueError, match="r_um"):
+            b.connection_probability("e2", "e2", r)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        out = b.connection_probability("e2", "e2", np.array([1e200, 1e308]))
+    assert not caught, f"unexpected RuntimeWarning: {[str(w.message) for w in caught]}"
+    np.testing.assert_array_equal(out, np.array([0.0, 0.0]))
+
+
+def test_billeh_distance_refuses_mixed_bool_leaves_in_sequences():
+    import jax.numpy as jnp
+
+    for bad in (
+        [1.0, True],
+        (1.0, np.bool_(False)),
+        [1.0, jnp.bool_(True)],
+        [[1.0, True], [2.0, 3.0]],
+    ):
+        with pytest.raises(ValueError, match="r_um"):
+            b.connection_probability("e2", "e2", bad)
+
+
 # --- Consolidated from tests/test_w7_dense_nxn_inventory.py ---
 
 
@@ -494,7 +549,7 @@ def test_g04_valid_receipt_and_planted_missing_field_rejections(tmp_path: Path):
     p.write_text(json.dumps(doc), encoding="utf-8")
     sums = update_sha256sums(tmp_path)
     assert "r.json" in sums.read_text(encoding="utf-8")
-    res = subprocess.run([sys.executable, "scripts/gdss_telemetry.py", "--check", str(p)], capture_output=True, text=True)
+    res = subprocess.run([sys.executable, "scripts/gdss_telemetry.py", "--check", str(p)], capture_output=True, text=True, timeout=120)
     assert res.returncode == 0
 
 
@@ -502,6 +557,54 @@ def test_g04_summarize_samples_delta():
     stats = summarize_samples([10.0, 10.0, 10.0], [4.0, 4.0, 4.0])
     assert stats["delta_pct"] == -60.0
     assert stats["uncertainty"]["std"] == 0.0
+
+
+def test_g04_strict_validation_and_empty_and_symlink(tmp_path: Path):
+    doc = _valid_receipt()
+
+    for bad_num in (True, False, float("nan"), float("inf"), float("-inf"), "1.0", None):
+        for key in ("before_val", "after_val", "delta_pct"):
+            assert validate_receipt(dict(doc, **{key: bad_num})), f"{key}={bad_num!r} should fail"
+
+    for bad_std in (-0.1, float("nan"), float("inf"), True, "0"):
+        assert validate_receipt(dict(doc, uncertainty={"std": bad_std, "ci95": 0.0}))
+
+    for bad_ci in (-0.1, float("nan"), True, [2.0, 1.0], [float("nan"), 1.0], [True, 1.0], [1.0], "0"):
+        assert validate_receipt(dict(doc, uncertainty={"std": 0.0, "ci95": bad_ci}))
+
+    assert validate_receipt(dict(doc, uncertainty={"std": 0.0, "ci95": [0.1, 0.5]})) == []
+
+    for bad_env in (None, False, "", "   ", 123):
+        env = dict(doc["environment"], host=bad_env)
+        assert validate_receipt(dict(doc, environment=env)), f"env host={bad_env!r} should fail"
+
+    for raw in (
+        '{"item_id": NaN}',
+        '{"item_id": Infinity}',
+        '{"item_id": "C03", "item_id": "C03"}',
+        '[]',
+    ):
+        p = tmp_path / "bad.json"
+        p.write_text(raw, encoding="utf-8")
+        res = subprocess.run(
+            [sys.executable, "scripts/gdss_telemetry.py", "--check", str(p)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=120,
+        )
+        assert res.returncode != 0, f"CLI accepted bad JSON: {raw}"
+
+    with pytest.raises(ValueError):
+        summarize_samples([], [])
+
+    d = tmp_path / "sums"
+    d.mkdir()
+    real = tmp_path / "real.json"
+    real.write_text("{}", encoding="utf-8")
+    (d / "link.json").symlink_to(real)
+    with pytest.raises(ValueError, match="symlink"):
+        update_sha256sums(d)
 
 
 # --- Consolidated from tests/test_experiment_a_b2_probes.py ---

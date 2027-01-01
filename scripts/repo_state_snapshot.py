@@ -23,13 +23,17 @@ OPTIONAL_DEPENDENCIES = ("jaxley", "jax_fem", "optax", "pynwb", "matplotlib", "p
 
 
 def _run_git(*args: str) -> str | None:
-    result = subprocess.run(
-        ["git", *args],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            ["git", *args],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
     if result.returncode != 0:
         return None
     return result.stdout.strip()
@@ -82,15 +86,22 @@ def _package_state() -> tuple[dict[str, Any], list[str]]:
 
 def build_snapshot() -> dict[str, Any]:
     package, errors = _package_state()
-    status_lines = _run_git("status", "--porcelain=v1") or ""
+    status_output = _run_git("status", "--porcelain=v1")
+    if status_output is None:
+        errors.append("git_status: unavailable")
+        working_tree_clean: bool | None = None
+        working_tree_status: list[str] = []
+    else:
+        working_tree_clean = not bool(status_output)
+        working_tree_status = status_output.splitlines()
     snapshot: dict[str, Any] = {
         "schema_version": "jaxfne.repository_state.v1",
         "repository_root": str(ROOT),
         "git": {
             "branch": _current_branch(),
             "head_sha": _run_git("rev-parse", "HEAD"),
-            "working_tree_clean": not bool(status_lines),
-            "working_tree_status": status_lines.splitlines(),
+            "working_tree_clean": working_tree_clean,
+            "working_tree_status": working_tree_status,
             "remote_heads": {
                 "main": _remote_head("main"),
                 "dev": _remote_head("dev"),
@@ -137,6 +148,7 @@ def main(argv: list[str] | None = None) -> int:
         return int(
             not snapshot["git"]["branch"]
             or not snapshot["git"]["head_sha"]
+            or snapshot["git"]["working_tree_clean"] is None
             or bool(snapshot["errors"])
         )
     return 0

@@ -20,7 +20,7 @@ This document specifies the mathematical contract for the elliptic field regime 
 
 ⚠️ **Critical invariant:**
 - **Physical amplitude claims are disallowed**, even if admissibility gates pass on synthetic data.
-- `amplitude_status` is **always false** in reports.
+- `physical_amplitude_calibrated` is **always false** in reports.
 - Elliptic field solver implementation must be separately approved. Until then, `solved_poisson` regime remains `implemented=False`.
 
 ## Mathematical Problem
@@ -199,8 +199,8 @@ report = build_poisson_admissibility_report(
 
 # Example report structure (v0.2.15)
 assert report["admissibility_status"] == "admissible"
-# v0.2.15 specification-only: amplitude_status is ALWAYS false
-assert report["amplitude_status"] is False
+# v0.2.15 specification-only: physical_amplitude_calibrated is ALWAYS false
+assert report["physical_amplitude_calibrated"] is False
 assert "specification-only" in report.get("v0215_note", "").lower()
 ```
 
@@ -249,8 +249,8 @@ assert "specification-only" in report.get("v0215_note", "").lower()
     "csd_sign_convention": "positive_equals_extracellular_source",
     "solver_provenance": "VERIFIED"
   },
-  "amplitude_status": false,
-  "note": "Specification of admissibility conditions. amplitude_status is always false; proxy amplitudes stay relative under physical_amplitude_calibrated=false."
+  "physical_amplitude_calibrated": false,
+  "note": "Specification of admissibility conditions. physical_amplitude_calibrated is always false; proxy amplitudes stay relative."
 }
 ```
 

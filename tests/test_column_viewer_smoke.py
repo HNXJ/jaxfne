@@ -72,7 +72,7 @@ print(\"SUCCESS overhead false\")
 sys.exit(0)
 """
     result = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", check=False
+        [sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", check=False, timeout=120
     )
     assert result.returncode == 0, (
         f"import overhead check failed: stdout={result.stdout} stderr={result.stderr}"
@@ -98,7 +98,7 @@ print(\"SUCCESS vis lazy\")
 sys.exit(0)
 """
     result2 = subprocess.run(
-        [sys.executable, "-c", code2], capture_output=True, text=True, encoding="utf-8", check=False
+        [sys.executable, "-c", code2], capture_output=True, text=True, encoding="utf-8", check=False, timeout=120
     )
     assert result2.returncode == 0, (
         f"vis lazy check failed: stdout={result2.stdout} stderr={result2.stderr}"

@@ -16,10 +16,14 @@ Fails (exit 1) on any violation.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import math
+import os
 import pathlib
 import re
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DRAFT = ROOT / "artifacts/programme/paper/publication/results_reconstruction/drafts/results_draft.md"
@@ -27,8 +31,96 @@ TRACE = ROOT / "artifacts/programme/paper/publication/results_reconstruction/tra
 OUT = ROOT / "artifacts/publication/results_reconstruction/results_audit_receipt.json"
 
 
+def _reject_non_finite_constant(token: str):
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    obj: dict = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        obj[key] = value
+    return obj
+
+
 def load(p: pathlib.Path):
-    return json.loads(p.read_text())
+    return json.loads(
+        p.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
+def _accept_nan_only(token: str) -> float:
+    if token == "NaN":
+        return float("nan")
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _find_non_finite_paths(obj: object, prefix: str = "") -> list[str]:
+    found: list[str] = []
+    if isinstance(obj, float) and not math.isfinite(obj):
+        found.append(prefix or "<root>")
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            sub = f"{prefix}.{k}" if prefix else str(k)
+            found.extend(_find_non_finite_paths(v, sub))
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            found.extend(_find_non_finite_paths(v, f"{prefix}[{i}]"))
+    return found
+
+
+def load_frozen_a1a_receipt(p: pathlib.Path):
+    """Load the frozen A-1a receipt, permitting only the recorded sync_oscillation phase_velocity NaN."""
+    data = json.loads(
+        p.read_text(encoding="utf-8"),
+        parse_constant=_accept_nan_only,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+    allowed: set[str] = set()
+    if isinstance(data, dict) and isinstance(data.get("cases"), list):
+        for i, case in enumerate(data["cases"]):
+            if (
+                isinstance(case, dict)
+                and case.get("kind") == "negative"
+                and case.get("case_id") == "sync_oscillation"
+                and case.get("observed_reason_finding") == "synchronous_oscillation_k_near_zero"
+            ):
+                allowed.add(f"cases[{i}].estimator.phase_velocity")
+    unexpected = [path for path in _find_non_finite_paths(data) if path not in allowed]
+    if unexpected:
+        raise ValueError(f"unexpected non-finite JSON value(s) in {p.name}: {unexpected}")
+    return data
+
+
+def _atomic_write_text(path: pathlib.Path, text: str) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write symlink: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
+
+
+def write_receipt(path: pathlib.Path, receipt: dict) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write symlink: {path}")
+    if path.exists():
+        existing = load(path)
+        if isinstance(existing, dict) and existing.get("write_once") is True:
+            raise FileExistsError(f"refusing to overwrite write_once receipt: {path}")
+    payload = json.dumps(receipt, indent=2, sort_keys=True, allow_nan=False)
+    _atomic_write_text(path, payload)
 
 
 def rel(p: pathlib.Path) -> str:
@@ -74,37 +166,37 @@ def q_table() -> dict[str, dict]:
         # --- A-1a (estimator synthetic control)
         "Q02": {
             "expect": "48 positive cases, all detected",
-            "load": lambda: load(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json"),
+            "load": lambda: load_frozen_a1a_receipt(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json"),
             "cmp": lambda r, _e: r["n_positive_cases"] == 48 and r["summary"]["all_positives_pass"] is True,
         },
         "Q03": {
             "expect": "zero frequency error",
-            "load": lambda: load(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json"),
+            "load": lambda: load_frozen_a1a_receipt(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json"),
             "cmp": lambda r, _e: _max_err(r, "frequency") == 0.0,
         },
         "Q04": {
             "expect": "wave-number error <= 0.00831 relative",
-            "load": lambda: load(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json"),
+            "load": lambda: load_frozen_a1a_receipt(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json"),
             "cmp": lambda r, _e: _max_err(r, "k_norm") <= 0.00831 + 1e-9,
         },
         "Q05": {
             "expect": "zero direction error",
-            "load": lambda: load(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json"),
+            "load": lambda: load_frozen_a1a_receipt(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json"),
             "cmp": lambda r, _e: _max_err(r, "direction") == 0.0,
         },
         "Q06": {
             "expect": "velocity error <= 0.00824 relative",
-            "load": lambda: load(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json"),
+            "load": lambda: load_frozen_a1a_receipt(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json"),
             "cmp": lambda r, _e: _max_err(r, "velocity") <= 0.00824 + 1e-9,
         },
         "Q07": {
             "expect": "5/5 negatives rejected",
-            "load": lambda: load(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json"),
+            "load": lambda: load_frozen_a1a_receipt(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json"),
             "cmp": lambda r, _e: r["n_negative_cases"] == 5 and r["summary"]["all_negatives_pass"] is True,
         },
         "Q08": {
             "expect": "freq [8.5,12.5] Hz; velocity [53.407, 39.27] mm/s",
-            "load": lambda: load(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json"),
+            "load": lambda: load_frozen_a1a_receipt(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json"),
             "cmp": lambda r, _e: (
                 r["summary"]["frequency_range_recovered"] == [8.5, 12.5]
                 and abs(r["summary"]["velocity_range_recovered_mm_per_s"][0] - 53.407) < 1e-3
@@ -542,8 +634,11 @@ receipt = {
     "failures": failures,
 }
 if args.write:
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(receipt, indent=2, sort_keys=True))
+    try:
+        write_receipt(OUT, receipt)
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(1)
 print(f"{len(checks)} checks, {len(failures)} failures -> {receipt['status']}")
 for f in failures:
     print("  FAIL:", f)

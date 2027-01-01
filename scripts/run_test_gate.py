@@ -32,6 +32,7 @@ import datetime
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import re
 import shutil
@@ -56,8 +57,40 @@ PYTEST_ENV = {
 PYTEST_ENV.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
 # CPU is the CI and exact-equality contract: test_hdp_dispatch fails on GPU, passes on CPU.
 PYTEST_ENV.setdefault("JAX_PLATFORMS", "cpu")
+def _parse_gate_step_timeout(raw: str) -> float:
+    value = float(raw)
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(
+            f"JAXFNE_GATE_STEP_TIMEOUT_S must be finite and > 0, got {raw!r}"
+        )
+    return value
+
+
+def _reject_json_constant(token: str) -> None:
+    raise ValueError(f"non-standard JSON constant {token!r}")
+
+
+def _unique_object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj: dict[str, object] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _json_loads_strict(text: str) -> object:
+    return json.loads(
+        text,
+        parse_constant=_reject_json_constant,
+        object_pairs_hook=_unique_object_pairs,
+    )
+
+
 # Wall-clock cap per gate step; a step past it fails with 124, the coreutils timeout code.
-GATE_STEP_TIMEOUT_S = float(os.environ.get("JAXFNE_GATE_STEP_TIMEOUT_S", "3600"))
+GATE_STEP_TIMEOUT_S = _parse_gate_step_timeout(
+    os.environ.get("JAXFNE_GATE_STEP_TIMEOUT_S", "3600")
+)
 TIMEOUT_RC = 124
 
 # Curated dev gate — owned here, not in docs/reference/project/ci_policy.md prose.
@@ -565,9 +598,13 @@ def wheel_smoke_code(expected_version: str) -> str:
     accept only these values), so they pin the declaration, not new physics.
     """
     return (
+        "from pathlib import Path\n"
         "import json, jaxfne as jtfne\n"
-        "assert 'site-packages' in jtfne.__file__,"
-        " f'Not in site-packages: {jtfne.__file__}'\n"
+        "assert jtfne.__file__ is not None, 'jaxfne.__file__ is None'\n"
+        "_pkg_file = Path(jtfne.__file__).resolve()\n"
+        "assert ('site-packages' in _pkg_file.parts or 'dist-packages' in _pkg_file.parts)"
+        f" and not _pkg_file.is_relative_to(Path({str(ROOT.resolve())!r}) / 'jaxfne'),"
+        " f'Not in site-packages: {_pkg_file}'\n"
         f"assert jtfne.__version__ == {expected_version!r},"
         f" f'version={{jtfne.__version__}}, expected {expected_version}'\n"
         "cfg = (jtfne.configuration()\n"
@@ -853,7 +890,13 @@ def gate_pytest_lanes(lanes: list[str] | None = None) -> None:
     line; one that passes or collects nothing is a stale entry and fails the family.
     """
     known = discover_pytest_lanes()
+    if not known:
+        now = _utcnow()
+        record_execution("pytest_lanes", ["git", "ls-files", "--", PAPER_LANES_DIR], now, now, 1)
+        raise RuntimeError(f"no paper lanes discovered under {PAPER_LANES_DIR}")
     selected = known if lanes is None else list(lanes)
+    if not selected:
+        raise ValueError("no paper lanes selected")
     unknown = sorted(set(selected) - set(known))
     if unknown:
         raise ValueError(f"unknown paper lane(s) {unknown}; known lanes: {known}")
@@ -863,13 +906,13 @@ def gate_pytest_lanes(lanes: list[str] | None = None) -> None:
         started = _utcnow()
         rc = _run_lane(lane)
         completed = _utcnow()
-        known = LANE_PYTEST_KNOWN_FAILING.get(lane)
-        if known is not None and rc in (0, 5):
+        known_reason = LANE_PYTEST_KNOWN_FAILING.get(lane)
+        if known_reason is not None and rc in (0, 5):
             failures.append(f"{lane}: listed in LANE_PYTEST_KNOWN_FAILING but passes (stale entry)")
             print(f"FAIL lane {lane}: stale LANE_PYTEST_KNOWN_FAILING entry", flush=True)
             record_execution("pytest_lanes", argv, started, completed, 1)
-        elif known is not None:
-            print(f"SKIP known-failing lane {lane} (rc={rc}): {known}", flush=True)
+        elif known_reason is not None and rc == 1:
+            print(f"SKIP known-failing lane {lane} (rc={rc}): {known_reason}", flush=True)
             record_execution("pytest_lanes", argv, started, completed, 0)
         elif rc == 0:
             print(f"PASS lane {lane} (rc=0)", flush=True)
@@ -967,7 +1010,7 @@ def _stamp_mismatch(key: str) -> str | None:
     if not path.is_file():
         return "no broad stamp"
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = _json_loads_strict(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         return f"unreadable broad stamp ({e})"
     if not isinstance(data, dict) or data.get("schema") != BROAD_STAMP_SCHEMA:
@@ -986,7 +1029,7 @@ def _write_broad_stamp(key: str) -> Path:
         "written_utc": _utcnow(),
         "head": _git_out("rev-parse", "HEAD"),
     }
-    path.write_text(json.dumps(stamp, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(stamp, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return path
 
 
@@ -1122,7 +1165,14 @@ RELEASE_CI_RUN_FIELDS = "databaseId,headSha,headBranch,event,status,conclusion,c
 
 
 def _gh(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["gh", *args], cwd=ROOT, capture_output=True, text=True, check=False)
+    return subprocess.run(
+        ["gh", *args],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
 
 
 def _gh_json(*args: str) -> tuple[object | None, str]:
@@ -1134,7 +1184,7 @@ def _gh_json(*args: str) -> tuple[object | None, str]:
     if res.returncode != 0:
         return None, f"gh failed ({res.stderr.strip()})"
     try:
-        return json.loads(res.stdout), ""
+        return _json_loads_strict(res.stdout), ""
     except ValueError as e:
         return None, f"gh printed no JSON ({e})"
 
@@ -1179,7 +1229,7 @@ def _slow_node_ids() -> frozenset[str]:
     try:
         res = subprocess.run(
             [sys.executable, "-m", "pytest", "tests", "--collect-only", "-q", "-m", "slow", "-p", "no:cacheprovider"],
-            cwd=ROOT, capture_output=True, text=True, check=False,
+            cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=False,
             env={**PYTEST_ENV, "JAX_PLATFORMS": "cpu"}, timeout=GATE_STEP_TIMEOUT_S,
         )
     except subprocess.TimeoutExpired as e:
@@ -1252,9 +1302,22 @@ def _release_ci_junit_problem(paths: list[Path]) -> str | None:
     parsed: list[tuple[Path, list]] = []
     for path in paths:
         try:
-            cases = list(ET.parse(path).getroot().iter("testcase"))
+            root = ET.parse(path).getroot()
         except (ET.ParseError, OSError) as e:
             return f"JUnit {path.name} cannot be read ({e})"
+        suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+        for suite in suites:
+            for attr in ("errors", "failures"):
+                raw = suite.get(attr)
+                if raw is None:
+                    continue
+                try:
+                    count = int(raw)
+                except ValueError:
+                    return f"JUnit {path.name} has non-integer testsuite {attr}={raw!r}"
+                if count != 0:
+                    return f"JUnit {path.name} testsuite reports {attr}={count}"
+        cases = list(root.iter("testcase"))
         if not cases:
             return f"JUnit {path.name} holds no test cases"
         red = sum(1 for c in cases if c.find("failure") is not None or c.find("error") is not None)
@@ -1397,13 +1460,21 @@ def gate_rc() -> None:
             [sys.executable, "-m", "build", "--outdir", tmp_dist, str(ROOT)], family="package_build"
         )
 
+        dist_dir = Path(tmp_dist)
+        whls = sorted(dist_dir.glob("*.whl"))
+        sdists = sorted(dist_dir.glob("*.tar.gz"))
+        if len(whls) != 1:
+            raise RuntimeError(
+                f"Expected exactly 1 wheel in {tmp_dist}, found {len(whls)}: {[p.name for p in whls]}"
+            )
+        if len(sdists) != 1:
+            raise RuntimeError(
+                f"Expected exactly 1 sdist (.tar.gz) in {tmp_dist}, found {len(sdists)}: {[p.name for p in sdists]}"
+            )
         print("+ Running twine check on candidate artifacts...", flush=True)
-        whl_sdist = [str(p) for p in Path(tmp_dist).glob("*") if p.suffix in (".whl", ".gz")]
+        whl_sdist = [str(whls[0]), str(sdists[0])]
         _run([sys.executable, "-m", "twine", "check", *whl_sdist], family="twine_check")
 
-        whls = list(Path(tmp_dist).glob("*.whl"))
-        if not whls:
-            raise RuntimeError(f"No wheel built in {tmp_dist}")
         candidate_whl = whls[0]
 
         with tempfile.TemporaryDirectory(prefix="jaxfne_rc_venv_") as tmp_venv:
@@ -1427,12 +1498,27 @@ def gate_rc() -> None:
 
             run_isolated_wheel_smoke(venv_py, _local_package_version(), cwd=tmp_venv)
 
-    attestation_out = write_rc_attestation(reuse=reuse)
+    attestation = build_rc_attestation(reuse=reuse)
+    attestation_out = write_rc_attestation(reuse=reuse, attestation=attestation)
+    if attestation["status"] != "PASS":
+        raise RuntimeError(
+            f"RC GATE FAIL: attestation status={attestation['status']!r}, "
+            f"working_tree_clean={attestation['working_tree_clean']!r}, "
+            f"pre_release_subsumes_ci={attestation['pre_release_subsumes_ci']!r} "
+            f"(written to {attestation_out})"
+        )
     print(f"\nRC GATE PASS: attestation written to {attestation_out}", flush=True)
 
 
 def _git_out(*args: str) -> str:
-    res = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True)
+    res = subprocess.run(
+        ["git", *args],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
     return res.stdout.strip()
 
 
@@ -1450,12 +1536,13 @@ def build_rc_attestation(reuse: dict | None = None) -> dict:
     observed = observed_pass_families()
     subsumes = RELEASE_CI_GATE_FAMILIES.issubset(observed)
     all_passed = all(rec["status"] == "PASS" for rec in families)
+    working_tree_clean = not bool(_git_out("status", "--porcelain"))
     return {
         "schema": ATTESTATION_SCHEMA,
         "gate": "rc",
         "commit_sha": _git_out("rev-parse", "HEAD"),
         "tree_sha": _git_out("rev-parse", "HEAD^{tree}"),
-        "working_tree_clean": not bool(_git_out("status", "--porcelain")),
+        "working_tree_clean": working_tree_clean,
         "timestamp_utc": _utcnow(),
         "required_families": sorted(RELEASE_CI_GATE_FAMILIES),
         "declared_families": sorted(GATE_CHECK_FAMILIES["rc"]),
@@ -1464,7 +1551,7 @@ def build_rc_attestation(reuse: dict | None = None) -> dict:
         # DERIVED from the ledger, never asserted as a literal.
         "pre_release_subsumes_ci": bool(subsumes),
         "release_ci_reuse": _reuse_summary(reuse),
-        "status": "PASS" if (subsumes and all_passed) else "FAIL",
+        "status": "PASS" if (subsumes and all_passed and working_tree_clean) else "FAIL",
     }
 
 
@@ -1474,10 +1561,16 @@ def attestation_path() -> Path:
     return Path(override) if override else DEFAULT_ATTESTATION_PATH
 
 
-def write_rc_attestation(out_path: Path | None = None, *, reuse: dict | None = None) -> Path:
+def write_rc_attestation(
+    out_path: Path | None = None,
+    *,
+    reuse: dict | None = None,
+    attestation: dict | None = None,
+) -> Path:
     out = out_path or attestation_path()
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(build_rc_attestation(reuse), indent=2) + "\n", encoding="utf-8")
+    payload = attestation if attestation is not None else build_rc_attestation(reuse)
+    out.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return out
 
 
@@ -1520,12 +1613,24 @@ def _changed_files_for_impact(base: str | None = None) -> list[str]:
         cmds.append(["git", "ls-files", "--others", "--exclude-standard"])
     paths: set[str] = set()
     for cmd in cmds:
-        proc = subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True)
-        if proc.returncode == 0:
-            for line in proc.stdout.splitlines():
-                line = line.strip()
-                if line:
-                    paths.add(line)
+        proc = subprocess.run(
+            cmd,
+            cwd=ROOT,
+            text=True,
+            encoding="utf-8",
+            capture_output=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            detail = (proc.stderr or proc.stdout).strip()
+            raise RuntimeError(
+                f"impact gate git command failed (rc={proc.returncode}): {' '.join(cmd)}"
+                + (f": {detail}" if detail else "")
+            )
+        for line in proc.stdout.splitlines():
+            line = line.strip()
+            if line:
+                paths.add(line)
     return sorted(paths)
 
 
@@ -1728,6 +1833,7 @@ def main(argv: list[str] | None = None) -> int:
             _git_head = subprocess.check_output(
                 ["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
                 text=True,
+                encoding="utf-8",
                 stderr=subprocess.DEVNULL,
             ).strip()
         except Exception:

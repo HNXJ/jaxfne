@@ -163,6 +163,8 @@ def describe(model: Any, *, inhibitory_receptors: Iterable[int] = (1,),
         raise ValueError("neuron_table() is empty; nothing to describe")
 
     ids = np.asarray([int(r["neuron_id"]) for r in rows])
+    if np.any(ids < 0):
+        raise ValueError("neuron_id values must be non-negative")
     area = np.asarray([str(r.get("area", "model")) for r in rows], dtype=object)
     layer = np.asarray([str(r.get("layer", "-")) for r in rows], dtype=object)
     cls = np.asarray([str(r.get("cell_type", "-")) for r in rows], dtype=object)
@@ -207,14 +209,19 @@ def describe(model: Any, *, inhibitory_receptors: Iterable[int] = (1,),
     n_edge: collections.Counter = collections.Counter()
     w_sum: collections.Counter = collections.Counter()
     n_local = 0
+    n_long_range = 0
     for p, q, w, r in zip(pre, post, weight, receptor, strict=True):
-        gp, gq = group[p], group[q]
+        pi, qi = int(p), int(q)
+        if not (0 <= pi < n_total and 0 <= qi < n_total):
+            continue
+        gp, gq = group[pi], group[qi]
         if gp is None or gq is None:
             continue
         ap, aq = gp[0], gq[0]
         if ap == aq:
             n_local += 1
             continue
+        n_long_range += 1
         key = (gp, gq, int(r))
         n_edge[key] += 1
         w_sum[key] += float(w)
@@ -250,7 +257,7 @@ def describe(model: Any, *, inhibitory_receptors: Iterable[int] = (1,),
             "n_neurons": int(len(rows)),
             "n_edges_total": int(pre.size),
             "n_edges_local": int(n_local),
-            "n_edges_long_range": int(pre.size) - int(n_local)}
+            "n_edges_long_range": int(n_long_range)}
 
 
 def infer_stages(areas: Sequence[str], projections: Sequence[Mapping]) -> dict[str, int]:
@@ -272,7 +279,9 @@ def infer_stages(areas: Sequence[str], projections: Sequence[Mapping]) -> dict[s
         if weight[(a, b)] > weight.get((b, a), 0):
             succ.setdefault(a, set()).add(b)
     depth = {a: 0 for a in areas}
-    for _ in range(len(areas) + 1):
+    if not areas:
+        return depth
+    for _ in range(len(areas)):
         changed = False
         for a in areas:
             for b in succ.get(a, ()):
@@ -281,6 +290,10 @@ def infer_stages(areas: Sequence[str], projections: Sequence[Mapping]) -> dict[s
                     changed = True
         if not changed:
             break
+    else:
+        # Still relaxing after len(areas) passes means the dominant-direction
+        # graph contains a cycle; collapse to one stage rather than inventing order.
+        return {a: 0 for a in areas}
     return depth
 
 
@@ -336,6 +349,8 @@ def network_hspice(model: Any, *, x: str | None = None, y: str | None = None,
             by_depth[d["stage_of"].get(a, 0)].append(a)
         stages = [sorted(by_depth[k], key=_natural_key) for k in sorted(by_depth)]
     stages = [list(c) for c in stages if c]
+    if not stages:
+        raise ValueError("stages must contain at least one non-empty stage")
 
     plt, mpatches = _mpl()
     all_classes = sorted({c for a in d["populations"].values() for L in a.values() for c in L},
@@ -401,8 +416,19 @@ def network_hspice(model: Any, *, x: str | None = None, y: str | None = None,
             if (p["target"], p["source"]) in drawn:
                 continue
             drawn.add(key)
+            has_reverse = any(
+                q["channel"] == "lateral"
+                and q["source"] == p["target"]
+                and q["target"] == p["source"]
+                for q in d["projections"]
+            )
+            arrow_style = (
+                "<|-|>"
+                if has_reverse
+                else ("-[" if p["sign"] == "inhibitory" else "-|>")
+            )
             ax.annotate("", xy=(cx_of[da], yd), xytext=(cx_of[sa], ys), zorder=6,
-                        arrowprops=dict(arrowstyle="<|-|>", color=colour, linewidth=2.0,
+                        arrowprops=dict(arrowstyle=arrow_style, color=colour, linewidth=2.0,
                                         shrinkA=3, shrinkB=3))
             ax.text(cx_of[sa] + 0.004, (ys + yd) / 2, label, ha="left", va="center",
                     fontsize=6.5, color=colour, zorder=7,
@@ -486,6 +512,8 @@ def network_hspice_plotly(model: Any, *, x: str | None = None, y: str | None = N
             by_depth[d["stage_of"].get(a, 0)].append(a)
         stages = [sorted(by_depth[k], key=_natural_key) for k in sorted(by_depth)]
     stages = [list(c) for c in stages if c]
+    if not stages:
+        raise ValueError("stages must contain at least one non-empty stage")
 
     all_classes = sorted({c for a in d["populations"].values() for L in a.values() for c in L},
                          key=_class_key(class_order))
@@ -559,14 +587,13 @@ def network_hspice_plotly(model: Any, *, x: str | None = None, y: str | None = N
         e["signs"].add(p["sign"])
     for (sa, da), e in sorted(links.items()):
         wmean = e["w"] / e["n"]
-        if e["signs"] == {"inhibitory"}:
-            colour, ch, head = th.channel_color("inhibitory"), "INH", 1
-        else:
-            ch = ("feedforward" if "feedforward" in e["channels"]
-                  else "feedback" if "feedback" in e["channels"] else "lateral")
-            colour = th.channel_color(ch)
-            head = 3 if ch == "lateral" else 2
-        ch_abbrev = {"feedforward": "FF", "feedback": "FB", "lateral": "LAT"}.get(ch, ch)
+        is_inhibitory = e["signs"] == {"inhibitory"}
+        ch = ("feedforward" if "feedforward" in e["channels"]
+              else "feedback" if "feedback" in e["channels"] else "lateral")
+        colour = th.channel_color("inhibitory" if is_inhibitory else ch)
+        ch_abbrev = "INH" if is_inhibitory else {"feedforward": "FF", "feedback": "FB", "lateral": "LAT"}.get(ch, ch)
+        has_reverse = ch == "lateral" and (da, sa) in links
+        head = 1 if is_inhibitory else (3 if has_reverse else 2)
         label = f"{ch_abbrev} n={e['n']} w={wmean:.3f}"
         x0, y0, x1, y1 = boxes[sa]
         xa, ya, xb, yb = boxes[da]
@@ -767,6 +794,9 @@ def network_raster(model: Any, signals: Any, *, window_ms: tuple[float, float] |
     (t0, t1); the default is the whole recording. Call it twice with the same arguments to
     get a before/after pair that can be read side by side.
     """
+    from .core import _validate_positive_real
+
+    dt_ms = _validate_positive_real(dt_ms, "dt_ms")
     th = resolve_theme(theme)
     plt, mpatches = _mpl()
     spikes = _spikes_of(signals)
@@ -778,7 +808,7 @@ def network_raster(model: Any, signals: Any, *, window_ms: tuple[float, float] |
         raise ValueError(f"window {t0}-{t1} ms outside the recorded {total_ms} ms "
                          f"at dt {dt_ms} ms")
     block = np.asarray(spikes[a:b][:, order])
-    ti, ui = np.nonzero(block)
+    ti, ui = np.nonzero(np.isfinite(block) & (block != 0))
     n_spikes = int(ti.size)
     thinned = n_spikes > max_points
     if thinned:

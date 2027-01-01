@@ -132,6 +132,8 @@ def run_stdp_stream(
             active) ``std_x_final`` plus ``std_x_mean`` in each chunk summary.
     """
     dt_ms = solver_config.dt
+    if not np.isfinite(dt_ms) or dt_ms <= 0.0:
+        raise ValueError(f"dt_ms={dt_ms} must be finite and > 0.0.")
     if dt_ms > SYN_TAU_MS:
         raise ValueError(
             f"dt_ms={dt_ms} exceeds SYN_TAU_MS={SYN_TAU_MS} (minor batch): "
@@ -139,11 +141,25 @@ def run_stdp_stream(
         )
     for name in ("tau_plus", "tau_minus"):
         tau = float(getattr(plasticity_config, name))
+        if not np.isfinite(tau) or tau <= 0.0:
+            raise ValueError(f"{name}={tau} must be finite and > 0.0.")
         if dt_ms > tau:
             raise ValueError(
                 f"dt_ms={dt_ms} exceeds {name}={tau}: the STDP trace decay factor "
                 "(1 - dt/tau) would go negative."
             )
+    if (
+        not isinstance(downsample_factor, (int, np.integer))
+        or isinstance(downsample_factor, bool)
+        or downsample_factor < 1
+    ):
+        raise ValueError(
+            f"downsample_factor={downsample_factor!r} must be a positive integer."
+        )
+    downsample_factor_i = int(downsample_factor)
+    chunk_size_ms_f = float(chunk_size_ms)
+    if not np.isfinite(chunk_size_ms_f) or chunk_size_ms_f <= 0.0:
+        raise ValueError(f"chunk_size_ms={chunk_size_ms} must be finite and > 0.0.")
     std_u_dep_f = float(std_u_dep)
     if not np.isfinite(std_u_dep_f) or std_u_dep_f < 0.0 or std_u_dep_f >= 1.0:
         raise ValueError(
@@ -170,9 +186,21 @@ def run_stdp_stream(
         x = None
 
     total_steps = stim_drive.shape[0]
+    if total_steps < 1:
+        raise ValueError(
+            f"stim_drive must have at least 1 time step, got shape {stim_drive.shape}."
+        )
+    if noise.shape != stim_drive.shape:
+        raise ValueError(
+            f"noise shape {noise.shape} must match stim_drive shape {stim_drive.shape}."
+        )
     from ._signals import _grid_step_index
 
-    chunk_steps = _grid_step_index(chunk_size_ms, dt_ms)
+    chunk_steps = _grid_step_index(chunk_size_ms_f, dt_ms)
+    if chunk_steps < 1:
+        raise ValueError(
+            f"chunk_size_ms={chunk_size_ms} maps to {chunk_steps} steps at dt_ms={dt_ms}; must be >= 1."
+        )
     n_chunks = int(np.ceil(total_steps / chunk_steps))
     
     v, u, s = v_init, u_init, s_init
@@ -219,8 +247,8 @@ def run_stdp_stream(
         inputs_in = (
             stim_chunk,
             noise_chunk,
-            jnp.full((n_steps_curr,), plasticity_config.A_plus),
-            jnp.full((n_steps_curr,), plasticity_config.A_minus)
+            jnp.full((n_steps_curr,), plasticity_config.A_plus, dtype=v_init.dtype),
+            jnp.full((n_steps_curr,), plasticity_config.A_minus, dtype=v_init.dtype),
         )
 
         if std_active:
@@ -235,19 +263,30 @@ def run_stdp_stream(
         # Compute chunk summaries (strictly finite checks)
         chunk_spk_rate = float(jnp.mean(spk_traj) * 1000.0 / dt_ms)
         chunk_w_mean = float(jnp.mean(W))
+        all_finite = (
+            jnp.all(jnp.isfinite(W))
+            & jnp.all(jnp.isfinite(v))
+            & jnp.all(jnp.isfinite(u))
+            & jnp.all(jnp.isfinite(s))
+            & jnp.all(jnp.isfinite(trace_pre))
+            & jnp.all(jnp.isfinite(trace_post))
+        )
+        if std_active:
+            all_finite = all_finite & jnp.all(jnp.isfinite(x))
         summary = {
             "chunk_index": chunk_idx,
             "mean_firing_rate_hz": chunk_spk_rate,
             "mean_weight": chunk_w_mean,
-            "finite_status": bool(jnp.all(jnp.isfinite(W)))
+            "finite_status": bool(all_finite),
         }
         if std_active:
             summary["std_x_mean"] = float(jnp.mean(x))
         chunk_summaries.append(summary)
         
-        # Collect downsampled trajectories to save memory
-        vm_collected.append(np.array(vm_traj[::downsample_factor]))
-        spk_collected.append(np.array(spk_traj[::downsample_factor]))
+        # Collect downsampled trajectories aligned to the global step index
+        offset = (-start_step) % downsample_factor_i
+        vm_collected.append(np.array(vm_traj[offset::downsample_factor_i]))
+        spk_collected.append(np.array(spk_traj[offset::downsample_factor_i]))
         
     final_state = STDPState(W=W, trace_pre=trace_pre, trace_post=trace_post)
     

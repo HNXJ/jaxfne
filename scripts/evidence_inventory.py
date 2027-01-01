@@ -8,10 +8,13 @@ SHA256 hashes for files that exist.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
+import os
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -78,6 +81,23 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _atomic_write_text(path: Path, text: str) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write symlink: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
+
+
 def git_head_sha() -> str | None:
     try:
         result = subprocess.run(
@@ -85,10 +105,12 @@ def git_head_sha() -> str | None:
             cwd=REPO_ROOT,
             capture_output=True,
             text=True,
+            encoding="utf-8",
             check=True,
+            timeout=60,
         )
         return result.stdout.strip()
-    except (subprocess.CalledProcessError, FileNotFoundError):
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError):
         return None
 
 
@@ -232,9 +254,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     inventory = build_inventory()
     out_dir = args.out_dir
-    out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / "inventory.json"
-    out_path.write_text(json.dumps(inventory, indent=2, sort_keys=False) + "\n", encoding="utf-8")
+    payload = json.dumps(inventory, indent=2, sort_keys=False, allow_nan=False) + "\n"
+    _atomic_write_text(out_path, payload)
     print_summary(inventory)
     try:
         shown = out_path.relative_to(REPO_ROOT)

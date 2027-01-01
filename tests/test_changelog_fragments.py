@@ -249,3 +249,75 @@ def test_the_committed_fragments_render():
         assert path.parent == ROOT / "artifacts" / "changelog.d"
     if fragments:
         render_section("999.0.0", "2099-01-01", fragments)
+
+
+def test_missing_fragment_directory_raises(tmp_path):
+    missing = tmp_path / "does_not_exist"
+    with pytest.raises(FragmentError, match="does not exist"):
+        read_fragments(missing)
+
+
+def test_symlink_fragment_is_refused(tmp_path):
+    target = tmp_path / "real.txt"
+    target.write_bytes(b"- linked\n")
+    frag_dir = tmp_path / "changelog.d"
+    frag_dir.mkdir()
+    (frag_dir / "a.added.md").symlink_to(target)
+    with pytest.raises(FragmentError, match="symlink"):
+        read_fragments(frag_dir)
+
+
+@pytest.mark.parametrize("version, date, message", [
+    ("0.1.1\n", "2026-09-02", "not a version"),
+    ("0.1.1", "2026-09-02\n", "not a date"),
+    ("0.1.1", "2026-02-30", "calendar date"),
+])
+def test_render_section_rejects_bad_version_or_date(version, date, message):
+    with pytest.raises(FragmentError, match=message):
+        render_section(version, date, [("added", "- x\n", Path("x"))])
+
+
+def test_fenced_headings_are_ignored_and_duplicate_unreleased_is_refused():
+    changelog = (
+        b"# Changelog\n\n"
+        b"```markdown\n"
+        b"## [Unreleased]\n"
+        b"## v0.1.1 (2026-09-01)\n"
+        b"```\n\n"
+        b"## [Unreleased]\n\n"
+        b"~~~md\n"
+        b"## [Unreleased]\n"
+        b"## [0.1.1]\n"
+        b"~~~\n\n"
+    )
+    # The fenced blocks are inside gap; put them above [Unreleased] for the positive path.
+    clean = (
+        b"# Changelog\n\n"
+        b"```markdown\n"
+        b"## [Unreleased]\n"
+        b"## v0.1.1 (2026-09-01)\n"
+        b"```\n\n"
+        b"~~~md\n"
+        b"## [0.1.1]\n"
+        b"~~~\n\n"
+        b"## [Unreleased]\n\n"
+        + OLDER
+    )
+    assembled = assemble(clean, "0.1.1", "2026-09-02", [("added", "- x\n", Path("x"))])
+    assert b"## v0.1.1 (2026-09-02)" in assembled
+
+    dup = changelog.replace(b"~~~md\n## [Unreleased]\n## [0.1.1]\n~~~\n\n", b"## [Unreleased]\n\n")
+    with pytest.raises(FragmentError, match="duplicate"):
+        assemble(dup, "0.1.1", "2026-09-02", [("added", "- x\n", Path("x"))])
+
+
+@pytest.mark.parametrize("heading", [
+    b"## v0.1.0 (2026-09-01)\n",
+    b"## 0.1.0 (2026-09-01)\n",
+    b"## [0.1.0] - 2026-09-01\n",
+    b"## [v0.1.0] - 2026-09-01\n",
+])
+def test_version_heading_variants_are_refused_as_duplicates(heading):
+    changelog = _changelog(older=heading + b"\n### Added\n\n- old\n")
+    with pytest.raises(FragmentError, match="already has a section"):
+        assemble(changelog, "0.1.0", "2026-09-02", [("added", "- x\n", Path("x"))])

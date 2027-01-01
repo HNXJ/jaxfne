@@ -9,8 +9,11 @@ spikes, voltages and sources, are bit-identical to the dense schedule for any bl
 
 from __future__ import annotations
 
+import numbers
+
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 # Steps per drawn block. Fewer than two blocks of steps keep the dense array (a small array, and
 # the exact program of the dense route).
@@ -21,6 +24,25 @@ NOISE_BLOCK_STEPS = 50
 NOISE_DENSE_MAX_VALUES = 4_000_000
 
 
+def _validate_strict_nonneg_int(value, name: str) -> int:
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Integral):
+        raise ValueError(f"{name} must be a non-bool integer; got {value!r}")
+    out = int(value)
+    if out < 0:
+        raise ValueError(f"{name} must be >= 0; got {out}")
+    return out
+
+
+def _validate_window(start, length, n_steps: int) -> tuple[int, int]:
+    s = _validate_strict_nonneg_int(start, "window start")
+    n = _validate_strict_nonneg_int(length, "window length")
+    if s + n > n_steps:
+        raise ValueError(
+            f"window (start={s}, length={n}) is out of bounds for n_steps={n_steps}"
+        )
+    return s, n
+
+
 def noise_block_plan(n_steps: int) -> "tuple[int, int, int] | None":
     """``(block, n_blocks, remainder)`` for ``n_steps``, or None when the dense array is kept.
 
@@ -28,7 +50,7 @@ def noise_block_plan(n_steps: int) -> "tuple[int, int, int] | None":
     stacked outputs of the blocks reshape to ``(n_steps, ...)`` without a copy; otherwise the
     last, shorter block runs as a separate scan of ``remainder`` steps.
     """
-    n = int(n_steps)
+    n = _validate_strict_nonneg_int(n_steps, "n_steps")
     target = int(NOISE_BLOCK_STEPS)
     if target < 1 or n < 2 * target:
         return None
@@ -43,7 +65,9 @@ def noise_block_plan(n_steps: int) -> "tuple[int, int, int] | None":
 
 def draws_in_blocks(n_steps: int, n_neurons: int) -> bool:
     """Whether a run draws its noise in blocks inside the scan (else: one dense array before it)."""
-    return int(n_steps) * int(n_neurons) > NOISE_DENSE_MAX_VALUES and noise_block_plan(n_steps) is not None
+    n_s = _validate_strict_nonneg_int(n_steps, "n_steps")
+    n_n = _validate_strict_nonneg_int(n_neurons, "n_neurons")
+    return n_s * n_n > NOISE_DENSE_MAX_VALUES and noise_block_plan(n_s) is not None
 
 
 class NoiseChain:
@@ -56,7 +80,11 @@ class NoiseChain:
 
     def __init__(self, keys, counts, dtype, out_dtype=None):
         self.keys = tuple(keys)
-        self.counts = tuple(int(c) for c in counts)
+        self.counts = tuple(_validate_strict_nonneg_int(c, "member count") for c in counts)
+        if len(self.keys) != len(self.counts):
+            raise ValueError(
+                f"keys has {len(self.keys)} members but counts has {len(self.counts)}"
+            )
         self.dtype = dtype
         self.out_dtype = dtype if out_dtype is None else out_dtype
 
@@ -77,11 +105,16 @@ class NoiseChain:
 
     def window(self, start: int, length: int) -> "NoiseChain":
         """Rows ``[start, start + length)`` of the chain."""
-        s, n = int(start), int(length)
+        s, n = _validate_window(start, length, self.n_steps)
         return NoiseChain([k[s : s + n] for k in self.keys], self.counts, self.dtype, self.out_dtype)
 
     def rows(self, keys_block) -> jax.Array:
         """Draw the rows of the steps whose per-member noise keys are ``keys_block``."""
+        keys_block = tuple(keys_block)
+        if len(keys_block) != len(self.counts):
+            raise ValueError(
+                f"keys_block has {len(keys_block)} members but NoiseChain expects {len(self.counts)}"
+            )
         parts = [
             jax.vmap(lambda nk, c=c: jax.random.normal(nk, shape=(c,), dtype=self.dtype))(kb)
             for kb, c in zip(keys_block, self.counts)
@@ -118,14 +151,18 @@ def _member_noise_keys(key: jax.Array, n_steps: int, window: "tuple[int, int] | 
     """
     from ._pipeline import _advance_prng_key  # lazy: _pipeline owns the chain
 
-    n = int(n_steps)
+    n = _validate_strict_nonneg_int(n_steps, "n_steps")
     if window is not None:
-        n = -(-n // CHAIN_BUCKET_STEPS) * CHAIN_BUCKET_STEPS
-    _, step_keys = _advance_prng_key(key, n)
+        if not isinstance(window, (tuple, list)) or len(window) != 2:
+            raise ValueError(f"window must be a (start, length) pair; got {window!r}")
+        start, length = _validate_window(window[0], window[1], n)
+        n_gen = -(-n // CHAIN_BUCKET_STEPS) * CHAIN_BUCKET_STEPS
+    else:
+        n_gen = n
+    _, step_keys = _advance_prng_key(key, n_gen)
     keys = jax.vmap(_noise_key_of_step)(step_keys)
     if window is None:
         return keys
-    start, length = int(window[0]), int(window[1])
     return keys[start : start + length]
 
 
@@ -136,20 +173,22 @@ def chain_noise(
 
     ``window = (start, length)`` keeps only the rows of those steps (``start + length <= n_steps``).
     """
+    n_s = _validate_strict_nonneg_int(n_steps, "n_steps")
+    n_n = _validate_strict_nonneg_int(n_neurons, "n_neurons")
     if not member_counts:
-        return NoiseChain([_member_noise_keys(key, int(n_steps), window)], [int(n_neurons)], dtype)
+        return NoiseChain([_member_noise_keys(key, n_s, window)], [n_n], dtype)
     from ._construct_connectivity import ensemble_member_seed
 
-    counts = [int(c) for c in member_counts]
-    if sum(counts) != int(n_neurons):
+    counts = [_validate_strict_nonneg_int(c, "member count") for c in member_counts]
+    if sum(counts) != n_n:
         raise ValueError(
             "ensemble model_sizes sum to "
-            f"{sum(counts)} but the emitter carries {int(n_neurons)} neurons"
+            f"{sum(counts)} but the emitter carries {n_n} neurons"
         )
     n = len(counts)
     keys = [
         _member_noise_keys(
-            jax.random.PRNGKey(ensemble_member_seed(int(base_seed), m, n)), int(n_steps), window
+            jax.random.PRNGKey(ensemble_member_seed(int(base_seed), m, n)), n_s, window
         )
         for m in range(n)
     ]
@@ -195,7 +234,13 @@ def scan_with_noise(step, init, xs: tuple, length: "int | None" = None, *, unrol
     others = xs[:p] + xs[p + 1 :]
     # The plain scan refuses inputs of different lengths; the block reshape below would cut a longer
     # one without a word.
-    lengths = {int(a.shape[0]) for a in jax.tree_util.tree_leaves(others)}
+    lengths: set[int] = set()
+    for a in jax.tree_util.tree_leaves(others):
+        if getattr(a, "ndim", 0) < 1:
+            raise ValueError(
+                f"scan_with_noise inputs must have ndim >= 1; got shape {getattr(a, 'shape', None)}"
+            )
+        lengths.add(int(a.shape[0]))
     if length is not None:
         lengths.add(int(length))
     if lengths - {n}:

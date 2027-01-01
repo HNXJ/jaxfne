@@ -38,7 +38,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import argparse
+import contextlib
 import json
+import os
+import tempfile
 import threading
 import time
 from dataclasses import fields, is_dataclass, replace
@@ -103,6 +106,8 @@ def perturb(array: Any) -> Any:
         return None
     if np.issubdtype(a.dtype, np.floating):
         return jnp.full(a.shape, jnp.nan, dtype=array.dtype)
+    if np.issubdtype(a.dtype, np.bool_):
+        return jnp.logical_not(jnp.asarray(array, dtype=jnp.bool_))
     distinct = np.unique(a)
     if distinct.size < 2:
         # Rolling a constant array is a no-op. Offset it instead -- these constant
@@ -393,7 +398,9 @@ def main(argv=None) -> int:
     m_persistent = total_bytes(model)
     m_recording = total_bytes(signals)
     m_peak_delta = rss.peak - rss.baseline
-    m_temporary = m_peak_delta - m_persistent - m_recording
+    m_temporary_raw = m_peak_delta - m_persistent - m_recording
+    m_temporary_underflow = m_temporary_raw < 0
+    m_temporary = max(0, m_temporary_raw)
 
     records = []
     for path, array in walk_arrays(model):
@@ -432,6 +439,8 @@ def main(argv=None) -> int:
             "M_recording": m_recording,
             "M_peak_rss_delta": m_peak_delta,
             "M_temporary_derived": m_temporary,
+            "M_temporary_raw_derived": m_temporary_raw,
+            "M_temporary_rss_underflow": m_temporary_underflow,
             "note": ("M_temporary is derived from RSS and includes interpreter and "
                      "allocator overhead; treat it as an upper bound, not an exact figure."),
         },
@@ -454,6 +463,9 @@ def main(argv=None) -> int:
           f"M_recording {m_recording / 1e6:9.3f} MB")
     print(f"  M_peak(RSS)  {m_peak_delta / 1e6:9.3f} MB   "
           f"M_temporary {m_temporary / 1e6:9.3f} MB (derived)")
+    if m_temporary_underflow:
+        print(f"  note: RSS delta fell below M_persistent + M_recording "
+              f"(raw residual {m_temporary_raw / 1e6:.3f} MB; allocator reuse or off-host memory)")
     probed = [c for c in PROBED_CONSUMERS if c in baselines]
     print(f"\n  probed consumers: {', '.join(probed) or 'none'}")
     print(f"  not applicable:   {', '.join(NOT_APPLICABLE_CONSUMERS)} "
@@ -481,8 +493,24 @@ def main(argv=None) -> int:
             print(f"  {r['name']}  {r['shape']}  {r['bytes'] / 1e6:.3f} MB")
 
     if args.json:
-        with open(args.json, "w", encoding="utf-8") as fh:
-            json.dump(report, fh, indent=2)
+        out_path = Path(args.json)
+        if out_path.is_symlink():
+            raise OSError(f"refusing to write symlink: {out_path}")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(report, indent=2, allow_nan=False) + "\n"
+        fd, tmp_name = tempfile.mkstemp(
+            prefix=f".{out_path.name}.", suffix=".tmp", dir=out_path.parent
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(payload)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp_name, out_path)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp_name)
+            raise
         print(f"\nreport: {args.json}")
     return 0
 

@@ -17,11 +17,13 @@ PDE-solve claims are allowed.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any, Mapping, Optional
 
 import jax
 
 _TBI_V040 = ">TBI-not-ready: v0.4 physical field solver"
+_PLACEHOLDER_STATUS = "physical_solver_not_implemented_v040"
 
 
 def _tbi_v040() -> None:
@@ -48,8 +50,33 @@ class PhysicalFieldSolverSpec:
     boundary: str = "unset"
     gauge: str = "unset"
     geometry: Mapping[str, Any] = field(default_factory=dict)
-    field_solver_status: str = "physical_solver_not_implemented_v040"
+    field_solver_status: str = _PLACEHOLDER_STATUS
     physical_amplitude_calibrated: bool = False
+
+    def __post_init__(self) -> None:
+        if self.field_solver_status != _PLACEHOLDER_STATUS:
+            raise ValueError(
+                f"PhysicalFieldSolverSpec field_solver_status must be {_PLACEHOLDER_STATUS!r}; "
+                f"got {self.field_solver_status!r}"
+            )
+        if type(self.physical_amplitude_calibrated) is not bool or self.physical_amplitude_calibrated:
+            raise ValueError(
+                "PhysicalFieldSolverSpec physical_amplitude_calibrated must be False; "
+                f"got {self.physical_amplitude_calibrated!r}"
+            )
+        if self.conductivity is not None:
+            if not isinstance(self.conductivity, Mapping):
+                raise ValueError(
+                    "PhysicalFieldSolverSpec conductivity must be a mapping or None; "
+                    f"got {type(self.conductivity).__name__}"
+                )
+            object.__setattr__(self, "conductivity", MappingProxyType(dict(self.conductivity)))
+        if not isinstance(self.geometry, Mapping):
+            raise ValueError(
+                "PhysicalFieldSolverSpec geometry must be a mapping; "
+                f"got {type(self.geometry).__name__}"
+            )
+        object.__setattr__(self, "geometry", MappingProxyType(dict(self.geometry)))
 
     def validate(self) -> dict[str, Any]:
         """Fail loudly: physical-solver validation is not implemented as of v0.5.x."""

@@ -31,6 +31,27 @@ if str(ROOT) not in sys.path:
 from scripts.plot_frozen_etude_panels import finalize  # noqa: E402
 
 
+def _reject_non_finite_constant(token: str) -> None:
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj: dict[str, object] = {}
+    for k, v in pairs:
+        if k in obj:
+            raise ValueError(f"duplicate JSON key: {k!r}")
+        obj[k] = v
+    return obj
+
+
+def _load_json_strict(path: pathlib.Path) -> object:
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
 def _sha(arr) -> str:
     import numpy as np
 
@@ -135,10 +156,8 @@ def mode_multiscale(out_dir: pathlib.Path, figures: dict | None = None) -> list[
         build_config,
     )
 
-    bundle_metrics = json.loads(
-        (ROOT / "artifacts/etudes/bundles/multiscale_observation/metrics_post_p048.json").read_text(
-            encoding="utf-8"
-        )
+    bundle_metrics = _load_json_strict(
+        ROOT / "artifacts/etudes/bundles/multiscale_observation/metrics_post_p048.json"
     )
     committed = bundle_metrics["cause_hashes"]
     cfg = build_config()
@@ -361,10 +380,8 @@ def mode_heterogeneous(out_dir: pathlib.Path, figures: dict | None = None) -> li
         u_shape,
     )
 
-    bundle_het = json.loads(
-        (ROOT / "artifacts/etudes/bundles/heterogeneous_emitters/metrics_post_p048.json").read_text(
-            encoding="utf-8"
-        )
+    bundle_het = _load_json_strict(
+        ROOT / "artifacts/etudes/bundles/heterogeneous_emitters/metrics_post_p048.json"
     )
     committed = bundle_het
     n_steps = int(round(DURATION_MS / DT_MS))
@@ -555,20 +572,14 @@ def mode_hdp_mcc3(
     # optimum and condition-B fields moved with P-048 and again with the 9ade2f8f seed
     # fix; the retune=True CLI path is checked against the post-seedfix digest, with
     # the frozen-theta section of the post-P-048 digest for the retune=False figure path.
-    committed = json.loads(
-        (ROOT / "artifacts/runs/mcc3_10s_checkpoint/mcc3_10s_metrics_digest.json").read_text(
-            encoding="utf-8"
-        )
+    committed = _load_json_strict(
+        ROOT / "artifacts/runs/mcc3_10s_checkpoint/mcc3_10s_metrics_digest.json"
     )
-    post_p048 = json.loads(
-        (ROOT / "artifacts/runs/mcc3_10s_checkpoint/mcc3_10s_post_p048_digest.json").read_text(
-            encoding="utf-8"
-        )
+    post_p048 = _load_json_strict(
+        ROOT / "artifacts/runs/mcc3_10s_checkpoint/mcc3_10s_post_p048_digest.json"
     )
-    post_seedfix = json.loads(
-        (ROOT / "artifacts/runs/mcc3_10s_checkpoint/mcc3_10s_post_seedfix_digest.json").read_text(
-            encoding="utf-8"
-        )
+    post_seedfix = _load_json_strict(
+        ROOT / "artifacts/runs/mcc3_10s_checkpoint/mcc3_10s_post_seedfix_digest.json"
     )
     specs = M3.mcc3_specs()
     objective = J.rate_targets(

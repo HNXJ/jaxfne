@@ -298,11 +298,22 @@ def _lex(text: str) -> list[tuple[str, str]]:
         if c.isdigit() or (c == "." and i + 1 < n and text[i + 1].isdigit()):
             j = i
             dot = False
+            has_exp = False
             while j < n and (text[j].isdigit() or (text[j] == "." and not dot)):
                 if text[j] == ".":
                     dot = True
                 j += 1
-            toks.append(("FLOAT" if dot else "INT", text[i:j]))
+            if j < n and text[j] in "eE":
+                has_exp = True
+                j += 1
+                if j < n and text[j] in "+-":
+                    j += 1
+                exp_start = j
+                while j < n and text[j].isdigit():
+                    j += 1
+                if j == exp_start:
+                    raise TFNEError(f"malformed numeric literal {text[i:j]!r} at offset {i}")
+            toks.append(("FLOAT" if (dot or has_exp) else "INT", text[i:j]))
             i = j
             continue
         if (
@@ -315,11 +326,22 @@ def _lex(text: str) -> list[tuple[str, str]]:
         ):
             j = i + 1
             dot = False
+            has_exp = False
             while j < n and (text[j].isdigit() or (text[j] == "." and not dot)):
                 if text[j] == ".":
                     dot = True
                 j += 1
-            toks.append(("FLOAT" if dot else "INT", text[i:j]))
+            if j < n and text[j] in "eE":
+                has_exp = True
+                j += 1
+                if j < n and text[j] in "+-":
+                    j += 1
+                exp_start = j
+                while j < n and text[j].isdigit():
+                    j += 1
+                if j == exp_start:
+                    raise TFNEError(f"malformed numeric literal {text[i:j]!r} at offset {i}")
+            toks.append(("FLOAT" if (dot or has_exp) else "INT", text[i:j]))
             i = j
             continue
         matched = False
@@ -1229,9 +1251,18 @@ def _emit_expr(node: Any) -> str:
         op = "O" if isinstance(node, Ordered) else "X"
         if node.rule is not None:
             op += f"[{node.rule}]"
-        return f"{_emit_expr(node.left)} {op} {_emit_expr(node.right)}"
+        right_s = _emit_expr(node.right)
+        if isinstance(node.right, (Ordered, Cross)):
+            right_s = f"({right_s})"
+        return f"{_emit_expr(node.left)} {op} {right_s}"
     if isinstance(node, (Project, Exclude)):
-        return f"{_emit_expr(node.left)} {node.direction} {_emit_expr(node.right)}"
+        left_s = _emit_expr(node.left)
+        if isinstance(node.left, (Ordered, Cross)):
+            left_s = f"({left_s})"
+        right_s = _emit_expr(node.right)
+        if isinstance(node.right, (Ordered, Cross)):
+            right_s = f"({right_s})"
+        return f"{left_s} {node.direction} {right_s}"
     if isinstance(node, Replicate):
         base = f"{_emit_expr(node.atom)}^{node.n}"
         if node.rel is None:
@@ -1378,6 +1409,17 @@ class ExplicitModel:
     rule_params: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
 
+def _coerce_count(value: Any, where: str, label: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TFNEInvalidProportion(f"{where}: {label} must be an integer; got {value!r}")
+    if isinstance(value, float):
+        if not bool(np.isfinite(value)) or not value.is_integer():
+            raise TFNEInvalidProportion(
+                f"{where}: {label} must be a finite integer; got {value!r}"
+            )
+    return int(value)
+
+
 def _allocate_counts(
     cell_types: Sequence[str],
     proportions: Optional[Mapping[str, float]],
@@ -1386,32 +1428,45 @@ def _allocate_counts(
 ) -> tuple[dict[str, int], dict[str, float]]:
     """Deterministic largest-remainder allocation with declaration-order tiebreak."""
     ctypes = list(cell_types)
+    if len(ctypes) != len(set(ctypes)):
+        dupes = sorted({c for c in ctypes if ctypes.count(c) > 1})
+        raise TFNEInvalidProportion(f"{where}: duplicate C members {dupes}")
     if proportions is not None:
         for c, p in proportions.items():
             if c not in ctypes:
                 raise TFNEInvalidProportion(f"{where}: proportion member {c!r} not in C")
-            if not (0.0 <= float(p) <= 1.0):
+            if isinstance(p, bool) or not isinstance(p, (int, float)):
+                raise TFNEInvalidProportion(f"{where}: proportion {c}={p!r} must be numeric")
+            pf = float(p)
+            if not bool(np.isfinite(pf)) or not (0.0 <= pf <= 1.0):
                 raise TFNEInvalidProportion(f"{where}: proportion {c}={p} outside [0,1]")
+        missing_p = [c for c in ctypes if c not in proportions]
+        if missing_p:
+            raise TFNEMissingPolicy(f"{where}: P missing members {missing_p}")
         if abs(sum(float(p) for p in proportions.values()) - 1.0) > 1e-6:
             raise TFNEInvalidProportion(
                 f"{where}: proportions sum to {sum(float(p) for p in proportions.values())}, not 1"
             )
     if isinstance(total, Mapping):
-        counts = {c: int(total[c]) for c in total}
-        for c in counts:
+        counts = {c: _coerce_count(total[c], where, f"N[{c!r}]") for c in total}
+        for c, cnt in counts.items():
             if c not in ctypes:
                 raise TFNEInvalidProportion(f"{where}: count member {c!r} not in C")
+            if cnt < 0:
+                raise TFNEInvalidProportion(f"{where}: N[{c!r}] must be >= 0; got {cnt}")
         missing = [c for c in ctypes if c not in counts]
         if missing:
             raise TFNEMissingPolicy(f"{where}: N map missing members {missing}")
         n_total = sum(counts.values())
+        if n_total < 1:
+            raise TFNEInvalidProportion(f"{where}: N total must be >= 1; got {n_total}")
         if proportions is not None:
             for c in ctypes:
-                if abs(counts[c] - proportions[c] * n_total) >= 1.0:
+                if abs(counts[c] - float(proportions[c]) * n_total) >= 1.0:
                     raise TFNEInvalidProportion(f"{where}: N map inconsistent with P for {c!r}")
-        derived = {c: counts[c] / n_total for c in ctypes} if n_total else {c: 0.0 for c in ctypes}
+        derived = {c: counts[c] / n_total for c in ctypes}
         return counts, derived
-    n_total = 1 if total is None else int(total)
+    n_total = 1 if total is None else _coerce_count(total, where, "N")
     if n_total < 1:
         raise TFNEInvalidProportion(f"{where}: N must be >= 1")
     if proportions is None:
@@ -1446,9 +1501,19 @@ def _validate_geometry_body(where: str, geometry: Mapping[str, Any]) -> None:
         lo_key, hi_key, range_key = f"{axis}0", f"{axis}1", f"{axis}_range"
         if range_key in geometry:
             pair = geometry[range_key]
+            if (
+                not isinstance(pair, (list, tuple))
+                or len(pair) != 2
+                or isinstance(pair[0], bool)
+                or isinstance(pair[1], bool)
+            ):
+                raise TFNEInvalidProportion(
+                    f"E_GEOMETRY_OUT_OF_RANGE: {where}: G {range_key} must be "
+                    f"a [lo; hi] pair of numbers in [0,1]; got {pair!r}"
+                )
             try:
                 lo, hi = float(pair[0]), float(pair[1])
-            except (TypeError, ValueError, IndexError):
+            except (TypeError, ValueError):
                 raise TFNEInvalidProportion(
                     f"E_GEOMETRY_OUT_OF_RANGE: {where}: G {range_key} must be "
                     f"a [lo; hi] pair of numbers in [0,1]; got {pair!r}"
@@ -1465,6 +1530,11 @@ def _validate_geometry_body(where: str, geometry: Mapping[str, Any]) -> None:
                     f"domain declares only one bound ({lo_key}={lo!r}, "
                     f"{hi_key}={hi!r}); a half-domain cannot be honoured "
                     f"exactly, so it is refused rather than half-defaulted"
+                )
+            if isinstance(lo, bool) or isinstance(hi, bool):
+                raise TFNEInvalidProportion(
+                    f"E_GEOMETRY_OUT_OF_RANGE: {where}: G {axis} bounds "
+                    f"must be numbers in [0,1]; got ({lo!r}, {hi!r})"
                 )
             try:
                 bounds = (float(lo), float(hi))
@@ -1803,6 +1873,7 @@ class _Resolver:
         # nothing instead of aborting the composite. All other errors
         # propagate (resolve() either returns whole or raises).
         self._brace_atomic = 0
+        self._expanding: list[str] = []
 
     def _apply_declared_frontiers(self, target: str, inner: _Expansion) -> _Expansion:
         """Substitute declared `in`/`out` for `target` (`tfne/2` S9).
@@ -1863,17 +1934,23 @@ class _Resolver:
         if raw_p is not None:
             if not (isinstance(raw_p, Mapping) and "map" in raw_p):
                 raise TFNEInvalidProportion(f"{where}: P must be a {{type: p, ...}} map")
-            proportions = {k: float(v) for k, v in raw_p["map"].items()}
+            proportions = {}
+            for k, v in raw_p["map"].items():
+                if isinstance(v, bool) or not isinstance(v, (int, float)):
+                    raise TFNEInvalidProportion(
+                        f"{where}: P[{k!r}] must be numeric; got {v!r}"
+                    )
+                proportions[k] = float(v)
         raw_n = props.get("N")
         total: Any = None
         if raw_n is not None:
             if isinstance(raw_n, Mapping) and "map" in raw_n:
-                total = {k: int(v) for k, v in raw_n["map"].items()}
-            elif isinstance(raw_n, (int, float)):
-                total = int(raw_n)
+                total = {k: _coerce_count(v, where, f"N[{k!r}]") for k, v in raw_n["map"].items()}
+            elif isinstance(raw_n, (int, float)) and not isinstance(raw_n, bool):
+                total = _coerce_count(raw_n, where, "N")
             else:
                 raise TFNEInvalidProportion(f"{where}: N must be an integer or map")
-            counts, derived = _allocate_counts(ctypes, proportions, total, where)
+        counts, derived = _allocate_counts(ctypes, proportions, total, where)
         raw_g = props.get("G")
         geometry: dict[str, Any] = {}
         if raw_g is not None:
@@ -2046,27 +2123,28 @@ class _Resolver:
             # yields the instance with no adjacencies. Each pair expands
             # through the ordinary rule path, so body rules apply per pair
             # with the instances as operands.
-            rep = self._expand_replicate(node.target, scope)
-            paths = list(rep.members)
-            for pre, post in zip(paths, paths[1:]):
+            name = node.target.atom.segments[0]
+            exps = [
+                self._replicate_instance(name, i, scope) for i in range(1, node.target.n + 1)
+            ]
+            for left_exp, right_exp in zip(exps, exps[1:]):
                 self._record_rule(
-                    Ordered(left=Ref(segments=(pre,)), right=Ref(segments=(post,)), rule=node.rule),
-                    _leaf_expansion(pre),
-                    _leaf_expansion(post),
+                    Ordered(
+                        left=Ref(segments=(left_exp.members[0],)),
+                        right=Ref(segments=(right_exp.members[0],)),
+                        rule=node.rule,
+                    ),
+                    left_exp,
+                    right_exp,
                 )
-            return _Expansion(members=tuple(paths), fin=(paths[0],), fout=(paths[-1],))
+            members = tuple(m for e in exps for m in e.members)
+            return _Expansion(members=members, fin=exps[0].fin, fout=exps[-1].fout)
         raise TFNEError(f"cannot expand {node!r}")
 
-    def _expand_ref(self, segments: Sequence[str], scope: str) -> _Expansion:
-        if len(segments) != 1:
-            raise TFNEError(
-                "dotted path {0!r} is addressable in projections only, not as "
-                "a structural member".format(".".join(segments))
-            )
-        name = segments[0]
-        if name in ("O", "X"):
-            raise TFNEError(f"{name!r} is a reserved operator")
-        target = f"{scope}.{name}" if scope else name
+    def _expand_named_def(self, name: str, target: str, scope: str) -> _Expansion:
+        if name in self._expanding:
+            cycle = " -> ".join(self._expanding + [name])
+            raise TFNEError(f"cyclic object definition involving {name!r}: {cycle}")
         if name in self.program.defs:
             objdef = self.program.defs[name]
             if objdef.kind == "props":
@@ -2093,7 +2171,11 @@ class _Resolver:
             # transparent expression definition: expand under own namespace
             composite = NodeRecord(path=target, name=name, kind="composite", parent=scope or None)
             self._add_node(composite)
-            inner = self.expand(objdef.body, target)
+            self._expanding.append(name)
+            try:
+                inner = self.expand(objdef.body, target)
+            finally:
+                self._expanding.pop()
             if not inner.members:
                 raise TFNEError(f"definition {name!r} expands to nothing")
             # A named definition is a structural boundary like a brace: it
@@ -2110,66 +2192,57 @@ class _Resolver:
         self._add_node(rec)
         return _leaf_expansion(target)
 
-    def _replicate_instance(self, name: str, i: int, scope: str) -> str:
+    def _expand_ref(self, segments: Sequence[str], scope: str) -> _Expansion:
+        if len(segments) != 1:
+            raise TFNEError(
+                "dotted path {0!r} is addressable in projections only, not as "
+                "a structural member".format(".".join(segments))
+            )
+        name = segments[0]
+        if name in ("O", "X"):
+            raise TFNEError(f"{name!r} is a reserved operator")
+        target = f"{scope}.{name}" if scope else name
+        return self._expand_named_def(name, target, scope)
+
+    def _replicate_instance(self, name: str, i: int, scope: str) -> _Expansion:
         """Create one indexed instance ``<scope>.<name>.<i>`` (1-based)."""
         stem = f"{scope}.{name}" if scope else name
         inst = f"{stem}.{i}"
-        if name in self.program.defs:
-            objdef = self.program.defs[name]
-            if objdef.kind == "props":
-                rec = self._object_props(objdef.body, where=name)
-                rec.path = inst
-                rec.name = name
-                rec.parent = scope or None
-                self._add_node(rec)
-            elif objdef.kind == "special":
-                base = objdef.body["base"]
-                basedef = self.program.defs[base]
-                rec = self._object_props(basedef.body, where=name)
-                rec.path = inst
-                rec.name = name
-                rec.parent = scope or None
-                rec.special = f"{base}[{objdef.body['key']}]"
-                self._add_node(rec)
-            else:
-                comp = NodeRecord(path=inst, name=name, kind="composite", parent=scope or None)
-                self._add_node(comp)
-                self.expand(objdef.body, inst)
-        else:
-            _check_object_name(name)
-            rec = self._object_props({}, where=name, implicit=True)
-            rec.path = inst
-            rec.name = name
-            rec.parent = scope or None
-            self._add_node(rec)
-        return inst
+        return self._expand_named_def(name, inst, scope)
 
     def _expand_replicate(self, node: Replicate, scope: str) -> _Expansion:
         name = node.atom.segments[0]
-        paths: list[str] = []
         # S6: A^n = {A.1 ... A.n}. Instance indices are 1-based; the path
         # A.1 names the first instance, not the second.
-        for i in range(1, node.n + 1):
-            paths.append(self._replicate_instance(name, i, scope))
-        # S6: instances carry no connectivity and no order, so the whole set
-        # is both frontiers. Replication behaviour is otherwise unchanged.
-        return _flat_expansion(paths)
+        exps = [self._replicate_instance(name, i, scope) for i in range(1, node.n + 1)]
+        # S6: instances carry no connectivity and no order, so all instance
+        # frontiers are exposed.
+        return _Expansion(
+            members=tuple(m for e in exps for m in e.members),
+            fin=tuple(p for e in exps for p in e.fin),
+            fout=tuple(p for e in exps for p in e.fout),
+        )
 
     def _expand_replicate_joined(self, node: Replicate, scope: str) -> _Expansion:
         """S6.1: `A^{nX}` / `A^{nO}` join instances under that operator.
 
-        Each instance is one member with itself as frontier (as in
+        Each instance preserves its own frontier (as in
         `_expand_replicate`); the join then follows bare-operator frontier
-        semantics. X exposes every instance on both frontiers; O chains them,
-        exposing the first as `fin` and the last as `fout`, so a rule applied
-        to the composite reaches exactly the chain ends.
+        semantics. X exposes every instance's frontier on both sides; O chains
+        them, exposing the first's `fin` and the last's `fout`, so a rule
+        applied to the composite reaches exactly the chain ends.
         """
         name = node.atom.segments[0]
-        paths = [self._replicate_instance(name, i, scope) for i in range(1, node.n + 1)]
+        exps = [self._replicate_instance(name, i, scope) for i in range(1, node.n + 1)]
+        members = tuple(m for e in exps for m in e.members)
         if node.rel == "X":
-            return _Expansion(members=tuple(paths), fin=tuple(paths), fout=tuple(paths))
+            return _Expansion(
+                members=members,
+                fin=tuple(p for e in exps for p in e.fin),
+                fout=tuple(p for e in exps for p in e.fout),
+            )
         assert node.rel == "O"
-        return _Expansion(members=tuple(paths), fin=(paths[0],), fout=(paths[-1],))
+        return _Expansion(members=members, fin=exps[0].fin, fout=exps[-1].fout)
 
     def _endpoint_members(self, node: Any, scope: str, role: str) -> list[str]:
         members = self.expand_endpoint(node, scope)
@@ -2593,6 +2666,10 @@ def _validate_tfne_delay_ms(rule: Any, delay: Any) -> "float | None":
     """
     if delay is None:
         return None
+    if isinstance(delay, bool):
+        raise TFNEError(
+            f"E_DELAY_OUT_OF_RANGE: rule {rule!r} delay must be a number in ms; got {delay!r}"
+        )
     try:
         ms = float(delay)
     except (TypeError, ValueError):
@@ -2629,8 +2706,14 @@ def _rule_connection_params(
     mechanism = params.get("mechanism", DIRECT_MECHANISM)
     if isinstance(mechanism, Mapping):
         raise TFNEError("mechanism must be a name")
-    probability = float(params.get("probability", 1.0))
-    if not 0.0 <= probability <= 1.0:
+    raw_prob = params.get("probability", 1.0)
+    if isinstance(raw_prob, bool) or isinstance(raw_prob, Mapping):
+        raise TFNEError("probability must be a finite scalar")
+    try:
+        probability = float(raw_prob)
+    except (TypeError, ValueError):
+        raise TFNEError(f"probability must be a finite scalar; got {raw_prob!r}")
+    if not bool(np.isfinite(probability)) or not 0.0 <= probability <= 1.0:
         raise TFNEError(f"probability {probability} outside [0,1]")
     weight = params.get("weight", 1.0)
     if isinstance(weight, Mapping) or isinstance(weight, bool):
@@ -3082,6 +3165,10 @@ def to_neuronal_tensor(explicit: ExplicitModel):
         return StaticParams(dT_ms=resolved.tau_ms, reversal_potentials_mV=reversal)
 
     leaves = [p for p in explicit.order if explicit.nodes[p].kind == "object"]
+    for leaf in leaves:
+        if explicit.nodes[leaf].geometry:
+            _validate_geometry_body(leaf, explicit.nodes[leaf].geometry)
+    geo_domains = _tfne_geometry_domains(explicit)
 
     def top(path: str) -> str:
         return _tfne_area_of(path)
@@ -3119,25 +3206,32 @@ def to_neuronal_tensor(explicit: ExplicitModel):
                         ctype, fraction=(count / total if total else 0.0), value_tag="relative"
                     )
                 )
-            geo = Geometry3D(value_tag="relative")
-            first_geo = None
-            for leaf in lmembers:
-                if explicit.nodes[leaf].geometry:
-                    first_geo = explicit.nodes[leaf].geometry
-                    break
-            if first_geo:
-                kwargs: dict[str, Any] = {"value_tag": "relative"}
-                try:
-                    if "distribution" in first_geo:
-                        kwargs["distribution"] = str(first_geo["distribution"])
-                    for ax in ("x", "y", "z"):
-                        lo = first_geo.get(f"{ax}0", first_geo.get(f"{ax}_range"))
-                        hi = first_geo.get(f"{ax}1")
-                        if lo is not None and hi is not None:
-                            kwargs[f"{ax}_range"] = (float(lo), float(hi))
-                    geo = Geometry3D(**kwargs)
-                except (TypeError, ValueError):
-                    geo = Geometry3D(value_tag="relative")
+            distributions = {
+                str(explicit.nodes[leaf].geometry["distribution"])
+                for leaf in lmembers
+                if explicit.nodes[leaf].geometry and "distribution" in explicit.nodes[leaf].geometry
+            }
+            if len(distributions) > 1:
+                raise TFNEError(
+                    f"E_GEOMETRY_AMBIGUOUS: leaves in layer "
+                    f"{area_name!r}/{layer_name!r} declare different distributions "
+                    f"({sorted(distributions)}); one sampled block cannot honour "
+                    f"both exactly"
+                )
+            block_geo = geo_domains.get(area_name, {}).get(layer_name, {})
+            kwargs: dict[str, Any] = {"value_tag": "relative"}
+            if distributions:
+                kwargs["distribution"] = next(iter(distributions))
+            for ax in ("x", "y", "z"):
+                if ax in block_geo:
+                    lo, hi = block_geo[ax]
+                    kwargs[f"{ax}_range"] = (float(lo), float(hi))
+            try:
+                geo = Geometry3D(**kwargs)
+            except (TypeError, ValueError) as exc:
+                raise TFNEError(
+                    f"E_GEOMETRY_INVALID: {area_name!r}/{layer_name!r}: {exc}"
+                ) from exc
             built_layers.append(
                 Layer(
                     name=layer_name, neuron_types=tuple(types), geometry=geo, n_neurons=int(total)
@@ -3157,12 +3251,12 @@ def to_neuronal_tensor(explicit: ExplicitModel):
             if rel.delay is not None:
                 rel_delay = float(rel.delay)
             for pre_scope, post_scope in _scope_pairs(rel):
-                for pre_leaf in _leaves_under(explicit, pre_scope, leaves):
-                    for post_leaf in _leaves_under(explicit, post_scope, leaves):
+                for pre_leaf, pre_types in _scope_leaf_types(explicit, pre_scope, leaves):
+                    for post_leaf, post_types in _scope_leaf_types(explicit, post_scope, leaves):
                         if area_of(pre_leaf) != area_name or area_of(post_leaf) != area_name:
                             continue
-                        for pre_t in explicit.nodes[pre_leaf].cell_types:
-                            for post_t in explicit.nodes[post_leaf].cell_types:
+                        for pre_t in pre_types:
+                            for post_t in post_types:
                                 inter.append(
                                     InterConnection(
                                         source_layer=layer_of(pre_leaf),
@@ -3189,12 +3283,12 @@ def to_neuronal_tensor(explicit: ExplicitModel):
         if rel.delay is not None:
             area_delay = float(rel.delay)
         for pre_scope, post_scope in _scope_pairs(rel):
-            for pre_leaf in _leaves_under(explicit, pre_scope, leaves):
-                for post_leaf in _leaves_under(explicit, post_scope, leaves):
+            for pre_leaf, pre_types in _scope_leaf_types(explicit, pre_scope, leaves):
+                for post_leaf, post_types in _scope_leaf_types(explicit, post_scope, leaves):
                     if area_of(pre_leaf) == area_of(post_leaf):
                         continue
-                    for pre_t in explicit.nodes[pre_leaf].cell_types:
-                        for post_t in explicit.nodes[post_leaf].cell_types:
+                    for pre_t in pre_types:
+                        for post_t in post_types:
                             area_conns.append(
                                 AreaConnection(
                                     source_area=area_of(pre_leaf),
@@ -3466,42 +3560,31 @@ def to_configuration(
         dtype=dtype,
     )
 
-    # Synaptic kinetics are not a TFNE-declared parameter: the realized
-    # mechanism table carries `tau_ms: None` and `declared_not_simulated`.
-    # Inherit whatever the structural bridge declared for each mechanism kind
-    # (it derives tau from the connection's own `static.dT_ms`, P-023-required)
-    # rather than inventing a value here. In particular it must NOT come from
-    # `dt_ms`: tying synaptic decay to the integration timestep would make a
-    # refined timestep silently change the synapse model, so the model would
-    # not converge under dt-refinement.
-    #
-    # P-023: every realized mechanism is present in the bridge table by
-    # construction; the specs below and the tensor above both iterate the
-    # same `explicit.relations` with the same mechanism-name function
-    # (`_relation_mechanism` here, `params["mechanism"]` in `realize`), and
-    # exclusions can only remove specs (the tensor ignores exclusions, so it
-    # is a superset), never add one. `_connection_static` raises before any
-    # None-tau entry reaches the bridge. A direct index therefore fails
-    # loudly (KeyError) on explicit/realization skew instead of defaulting.
-    bridge_tau: dict[str, float] = {}
-    for m in cfg.metadata.get("circuit", {}).get("mechanisms", []):
-        kind = m.get("kind")
-        tau = m.get("params", {}).get("tau_ms")
-        if kind is not None and tau is not None:
-            bridge_tau.setdefault(str(kind), float(tau))
-
+    # Resolve each connection spec's kinetics directly from its originating
+    # relation via `_resolve_relation_mechanism` (matching `_to_adex_configuration`)
+    # and key `declared` by `(mech, tau_ms)` so distinct `tau_ms` values sharing
+    # a custom mechanism name remain separate entries. Never derive `tau_ms`
+    # from `dt_ms`, which would change synapse dynamics under timestep refinement.
+    rel_by_key = {rel.key: rel for rel in explicit.relations}
     mechanisms: list[dict[str, Any]] = []
-    declared: dict[str, str] = {}
+    declared: dict[tuple[str, float], str] = {}
     rules: list[dict[str, Any]] = []
     delay_declared_ms: dict[str, float] = {}
     delay_realized_steps: dict[str, int] = {}
     for spec in realization.I["connection_specs"]:
         mech = str(spec["mechanism"])
-        name = declared.get(mech)
+        base_key = str(spec["name"]).split("|", 1)[0]
+        rel = rel_by_key.get(base_key)
+        if rel is not None:
+            resolved = _resolve_relation_mechanism(explicit, rel)
+        else:
+            resolved = resolve_mechanism(mech, {})
+        tau = float(resolved.tau_ms)
+        mkey = (mech, tau)
+        name = declared.get(mkey)
         if name is None:
             name = f"{mech}__tfne__{len(declared)}"
-            declared[mech] = name
-            tau = bridge_tau[mech]
+            declared[mkey] = name
             mechanisms.append(
                 {
                     "name": name,
@@ -3575,8 +3658,24 @@ def compose_delay_metadata(blocks: Sequence[Mapping[str, Any]]) -> dict[str, Any
     for block in blocks:
         declared = dict(block.get("declared_ms", {}))
         realized = dict(block.get("realized_steps", {}))
+        if set(declared) != set(realized):
+            raise TFNEError(
+                "E_DELAY_COMPOSITION_AMBIGUOUS: delay block declared_ms and "
+                f"realized_steps keys disagree ({sorted(declared)} vs {sorted(realized)})"
+            )
         if block.get("dt_ms") is not None:
-            dts.add(float(block["dt_ms"]))
+            raw_dt = block["dt_ms"]
+            if isinstance(raw_dt, bool):
+                raise TFNEError(f"E_DELAY_OUT_OF_RANGE: dt_ms must be numeric; got {raw_dt!r}")
+            try:
+                dt_val = float(raw_dt)
+            except (TypeError, ValueError):
+                raise TFNEError(f"E_DELAY_OUT_OF_RANGE: dt_ms must be numeric; got {raw_dt!r}")
+            if not bool(np.isfinite(dt_val)) or dt_val <= 0.0:
+                raise TFNEError(
+                    f"E_DELAY_OUT_OF_RANGE: dt_ms must be finite and > 0; got {raw_dt!r}"
+                )
+            dts.add(dt_val)
         overlap = set(merged_ms) & set(declared)
         if overlap:
             raise TFNEError(
@@ -3585,7 +3684,21 @@ def compose_delay_metadata(blocks: Sequence[Mapping[str, Any]]) -> dict[str, Any
                 "two declarations for one rule"
             )
         for key, ms in declared.items():
-            merged_ms[str(key)] = float(ms)
+            if isinstance(ms, bool):
+                raise TFNEError(
+                    f"E_DELAY_OUT_OF_RANGE: delay for {key!r} must be numeric; got {ms!r}"
+                )
+            try:
+                ms_val = float(ms)
+            except (TypeError, ValueError):
+                raise TFNEError(
+                    f"E_DELAY_OUT_OF_RANGE: delay for {key!r} must be numeric; got {ms!r}"
+                )
+            if not bool(np.isfinite(ms_val)) or ms_val < 0.0:
+                raise TFNEError(
+                    f"E_DELAY_OUT_OF_RANGE: delay for {key!r} must be finite and >= 0; got {ms!r}"
+                )
+            merged_ms[str(key)] = ms_val
         for key, steps in realized.items():
             merged_steps[str(key)] = int(steps)
     if len(dts) > 1:
@@ -3613,15 +3726,21 @@ def _scope_pairs(rel: RelationRecord) -> list[tuple[str, str]]:
     return pairs
 
 
-def _leaves_under(explicit: ExplicitModel, scope: str, leaves: Sequence[str]) -> list[str]:
+def _scope_leaf_types(
+    explicit: ExplicitModel, scope: str, leaves: Sequence[str]
+) -> list[tuple[str, tuple[str, ...]]]:
     if scope in explicit.nodes and explicit.nodes[scope].kind == "object":
-        return [scope]
-    if "." in scope and scope.rpartition(".")[0] in explicit.nodes:
-        head = scope.rpartition(".")[0]
-        if scope.rpartition(".")[2] in explicit.nodes[head].counts:
-            # member selection: owning leaf only
-            return [head]
-    return [lf for lf in leaves if lf == scope or lf.startswith(scope + ".")]
+        return [(scope, explicit.nodes[scope].cell_types)]
+    if "." in scope:
+        head, _, member = scope.rpartition(".")
+        rec = explicit.nodes.get(head)
+        if rec is not None and rec.kind == "object" and member in rec.counts:
+            return [(head, (member,))]
+    return [
+        (lf, explicit.nodes[lf].cell_types)
+        for lf in leaves
+        if lf == scope or lf.startswith(scope + ".")
+    ]
 
 
 def _check_projection_redundancy(resolver: Any) -> None:
@@ -3639,13 +3758,32 @@ def _check_projection_redundancy(resolver: Any) -> None:
     """
     leaves = [p for p in resolver.order if resolver.nodes[p].kind == "object"]
 
-    def leaf_routes(rel: Any) -> list[tuple[str, str]]:
-        out: list[tuple[str, str]] = []
+    def scope_endpoints(scope: str) -> list[tuple[str, Optional[str]]]:
+        node = resolver.nodes.get(scope)
+        if node is not None and node.kind == "object":
+            return [(scope, None)]
+        if "." in scope:
+            head, _, member = scope.rpartition(".")
+            hnode = resolver.nodes.get(head)
+            if hnode is not None and hnode.kind == "object" and member in hnode.counts:
+                return [(head, member)]
+        return [(lf, None) for lf in leaves if lf == scope or lf.startswith(scope + ".")]
+
+    def leaf_routes(
+        rel: Any,
+    ) -> list[tuple[tuple[str, Optional[str]], tuple[str, Optional[str]]]]:
+        out: list[tuple[tuple[str, Optional[str]], tuple[str, Optional[str]]]] = []
         for pre, post in _scope_pairs(rel):
-            pres = [lf for lf in leaves if lf == pre or lf.startswith(pre + ".")]
-            posts = [lf for lf in leaves if lf == post or lf.startswith(post + ".")]
+            pres = scope_endpoints(pre)
+            posts = scope_endpoints(post)
             out.extend((a, b) for a in pres for b in posts)
         return out
+
+    def members_overlap(m1: Optional[str], m2: Optional[str]) -> bool:
+        return m1 is None or m2 is None or m1 == m2
+
+    def fmt_ep(ep: tuple[str, Optional[str]]) -> str:
+        return f"{ep[0]}.{ep[1]}" if ep[1] is not None else ep[0]
 
     def effective_mech(rel: Any) -> str:
         if rel.mechanism is not None:
@@ -3658,24 +3796,29 @@ def _check_projection_redundancy(resolver: Any) -> None:
         raw = ruledef.params.get("mechanism", DIRECT_MECHANISM)
         return raw if isinstance(raw, str) else DIRECT_MECHANISM
 
-    generated: set[tuple[str, str, str]] = set()
+    generated: dict[tuple[str, str, str], set[tuple[Optional[str], Optional[str]]]] = {}
     for rel in resolver.relations:
         if rel.form != "rule":
             continue
         mech = effective_mech(rel)
-        for route in leaf_routes(rel):
-            generated.add((route[0], route[1], mech))
+        for (src_leaf, src_m), (dst_leaf, dst_m) in leaf_routes(rel):
+            generated.setdefault((src_leaf, dst_leaf, mech), set()).add((src_m, dst_m))
     for rel in resolver.relations:
         if rel.form != "projection":
             continue
-        for route in leaf_routes(rel):
-            identity = (route[0], route[1], DIRECT_MECHANISM)
-            if identity in generated:
+        for src_ep, dst_ep in leaf_routes(rel):
+            src_leaf, src_m = src_ep
+            dst_leaf, dst_m = dst_ep
+            existing = generated.get((src_leaf, dst_leaf, DIRECT_MECHANISM))
+            if existing and any(
+                members_overlap(src_m, g_src_m) and members_overlap(dst_m, g_dst_m)
+                for g_src_m, g_dst_m in existing
+            ):
                 raise TFNEProjectionRedundant(
                     f"E_PROJECTION_REDUNDANT: explicit projection "
                     f"{rel.key!r} reproduces the canonically generated "
-                    f"({identity[0]!r}, {identity[1]!r}, "
-                    f"{identity[2]!r}); identical output is invalid"
+                    f"({fmt_ep(src_ep)!r}, {fmt_ep(dst_ep)!r}, "
+                    f"{DIRECT_MECHANISM!r}); identical output is invalid"
                 )
 
 

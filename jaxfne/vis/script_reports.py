@@ -280,6 +280,9 @@ def hdp_state_trajectories(
     """
     import matplotlib.pyplot as plt
 
+    if mode not in ("H", "pressure"):
+        raise ValueError(f"mode must be 'H' or 'pressure'; got {mode!r}")
+
     fig, ax = plt.subplots(figsize=(6, 3.5))
     for cell_type, d in per_type.items():
         t_ms = prepare_static_plot_matrix(d["t_ms"])

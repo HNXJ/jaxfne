@@ -21,9 +21,10 @@ import numpy as np
 
 import jaxfne as jtfne
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+if "site-packages" in (getattr(sys.modules["jaxfne"], "__file__", None) or ""):
+    raise RuntimeError(
+        "P-025: expected the repo jaxfne on sys.path, not site-packages"
+    )
 
 RATE_BAND_HZ = (3.0, 15.0)
 STABILITY_TOL_HZ = 2.0
@@ -74,7 +75,8 @@ def snt_1_major_sanity() -> dict:
     diag = model.last_hdp_diagnostics()
 
     V_m = np.asarray(signals.V_m)
-    assert np.all(np.isfinite(V_m)) and np.all(np.abs(V_m) < 150.0), "blowup detected"
+    if not (np.all(np.isfinite(V_m)) and np.all(np.abs(V_m) < 150.0)):
+        raise RuntimeError("blowup detected")
 
     window = 10000  # 1000ms at dt=0.1ms -- 1Hz bin resolution, avoids single-spike quantization noise
     early, late = per_neuron_rate_hz(signals.spikes, dt_ms, window)
@@ -115,7 +117,8 @@ def snt_2_homeostatic_ei() -> dict:
     signals = model.simulate(sim)
 
     V_m = np.asarray(signals.V_m)
-    assert np.all(np.isfinite(V_m)), "blowup detected with H adapting"
+    if not np.all(np.isfinite(V_m)):
+        raise RuntimeError("blowup detected with H adapting")
 
     window = 400  # 200ms at dt=0.5ms
     x_early = V_m[-2 * window:-window].mean(axis=0)
@@ -133,10 +136,15 @@ def snt_2_homeostatic_ei() -> dict:
     return result
 
 
-if __name__ == "__main__":
+def main() -> int:
     r1 = snt_1_major_sanity()
     print()
     r2 = snt_2_homeostatic_ei()
     print()
-    overall = (r1["stable"] and r1["h_finite"] and r2["stable"] and r2["h_finite"])
+    overall = bool(r1["stable"] and r1["h_finite"] and r2["stable"] and r2["h_finite"])
     print(f"OVERALL: {'PASS' if overall else 'FAIL'}")
+    return 0 if overall else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

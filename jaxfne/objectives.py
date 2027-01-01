@@ -50,19 +50,53 @@ def spectrolaminar_profile_score(
         - S_lam: null (only with null distribution)
         - ... metadata ...
     """
+    ab = np.asarray(readout["alpha_beta"], dtype=float)
+    gamma = np.asarray(readout["gamma"], dtype=float)
+    target_ab = np.asarray(target_alpha_beta, dtype=float)
+    target_g = np.asarray(target_gamma, dtype=float)
+    for name, arr in (
+        ("readout['alpha_beta']", ab),
+        ("readout['gamma']", gamma),
+        ("target_alpha_beta", target_ab),
+        ("target_gamma", target_g),
+    ):
+        if arr.ndim != 1 or arr.size == 0:
+            raise ValueError(
+                f"{name} must be a non-empty 1-D array; got shape {arr.shape!r}"
+            )
+    if ab.shape != target_ab.shape:
+        raise ValueError(
+            f"readout['alpha_beta'] shape {ab.shape!r} does not match "
+            f"target_alpha_beta shape {target_ab.shape!r}"
+        )
+    if gamma.shape != target_g.shape:
+        raise ValueError(
+            f"readout['gamma'] shape {gamma.shape!r} does not match "
+            f"target_gamma shape {target_g.shape!r}"
+        )
+    if ab.shape != gamma.shape:
+        raise ValueError(
+            f"readout['alpha_beta'] shape {ab.shape!r} does not match "
+            f"readout['gamma'] shape {gamma.shape!r}"
+        )
+
     if similarity_metric is None:
         # Default MSE-based similarity
-        mse_ab = np.mean((readout["alpha_beta"] - target_alpha_beta) ** 2)
-        mse_gamma = np.mean((readout["gamma"] - target_gamma) ** 2)
+        mse_ab = np.mean((ab - target_ab) ** 2)
+        mse_gamma = np.mean((gamma - target_g) ** 2)
         mse_total = mse_ab + mse_gamma
         similarity = 100.0 * np.exp(-3.0 * mse_total)
     else:
         similarity = similarity_metric(readout, (target_alpha_beta, target_gamma))
 
-    # Ensure finite
-    profile_score = float(np.clip(similarity, 0.0, 100.0))
-    if not np.isfinite(profile_score):
-        profile_score = 0.0
+    # Fail closed on non-finite similarity (check before clipping so +/-inf
+    # cannot be silently coerced into 100.0 / 0.0).
+    sim_value = float(similarity)
+    if not np.isfinite(sim_value):
+        raise ValueError(
+            f"Spectrolaminar similarity must be finite; got {similarity!r}"
+        )
+    profile_score = float(np.clip(sim_value, 0.0, 100.0))
 
     report = {
         "objective_kind": "spectrolaminar_profile",
@@ -223,20 +257,41 @@ def compute_synchrony_metric(
     dt_ms : float
         Simulation dt in ms (default 0.1 ms)
     method : str
-        Synchrony method: "mean_pairwise_correlation" or "variance"
+        Synchrony method: "mean_pairwise_correlation" or "variance".
+        Note: "variance" computes the coefficient of variation
+        (``std / (mean + 1e-8)``) of the binned population rate, clipped to
+        ``[0, 1]``.
 
     Returns
     -------
     float
         Synchrony metric [0, 1]
     """
-    if spikes.shape[0] == 0 or spikes.shape[1] < 2:
-        return 0.0
+    spikes = np.asarray(spikes, dtype=float)
+    if spikes.ndim != 2:
+        raise ValueError(
+            f"spikes must be a 2-D array [T, N]; got shape {spikes.shape!r}"
+        )
+    if not np.all(np.isfinite(spikes)):
+        raise ValueError("spikes must contain only finite values")
+    if isinstance(bin_ms, bool) or not np.isfinite(bin_ms) or float(bin_ms) <= 0.0:
+        raise ValueError(f"bin_ms must be finite and > 0; got {bin_ms!r}")
+    if isinstance(dt_ms, bool) or not np.isfinite(dt_ms) or float(dt_ms) <= 0.0:
+        raise ValueError(f"dt_ms must be finite and > 0; got {dt_ms!r}")
 
     # Bin spikes
     from ._signals import _grid_step_index
 
     bin_steps = _grid_step_index(bin_ms, dt_ms)
+    if bin_steps < 1:
+        raise ValueError(
+            f"bin_steps must be >= 1; got bin_steps={bin_steps} "
+            f"for bin_ms={bin_ms!r}, dt_ms={dt_ms!r}"
+        )
+
+    if spikes.shape[0] == 0 or spikes.shape[1] < 2:
+        return 0.0
+
     n_bins = spikes.shape[0] // bin_steps
 
     if n_bins < 2:
@@ -260,15 +315,23 @@ def compute_synchrony_metric(
         if vals.size == 0:
             return 0.0
         sync = float(np.mean(vals))
+        if not np.isfinite(sync):
+            raise ValueError(f"Non-finite synchrony value computed: {sync!r}")
         return float(np.clip(sync, 0.0, 1.0))
 
     elif method == "variance":
-        # Spike count variance across population
+        # Coefficient of variation (std / (mean + 1e-8)) of binned population rate
         pop_rate = np.mean(binned, axis=1)
-        if np.std(pop_rate) == 0:
+        pop_std = float(np.std(pop_rate))
+        if pop_std == 0.0:
             return 0.0
 
-        variance_coeff = np.std(pop_rate) / (np.mean(pop_rate) + 1e-8)
+        pop_mean = float(np.mean(pop_rate))
+        variance_coeff = pop_std / (pop_mean + 1e-8)
+        if not np.isfinite(variance_coeff):
+            raise ValueError(
+                f"Non-finite synchrony value computed: {variance_coeff!r}"
+            )
         return float(np.clip(variance_coeff, 0.0, 1.0))
 
     else:
@@ -314,6 +377,8 @@ def spectrolaminar_objective(
     similarity_metric: Optional[callable] = None,
     null_seed: Optional[int] = None,
     null_min_valid_samples: Optional[int] = None,
+    synchrony_bin_ms: float = 5.0,
+    synchrony_dt_ms: float = 0.1,
 ) -> Dict[str, Any]:
     """
     Full spectrolaminar objective with null distributions and synchrony gates.
@@ -351,6 +416,12 @@ def spectrolaminar_objective(
         and ordering. Adding, removing, or reordering entries shifts the RNG
         state seen by later null types. For per-type isolation, call this
         function once per null type with the same ``null_seed``.
+    synchrony_bin_ms : float, optional
+        Binning window in ms forwarded to ``compute_synchrony_metric``
+        (default 5.0).
+    synchrony_dt_ms : float, optional
+        Simulation dt in ms forwarded to ``compute_synchrony_metric``
+        (default 0.1).
 
     Returns
     -------
@@ -364,13 +435,23 @@ def spectrolaminar_objective(
 
     # Run nulls if specified
     null_distribution_n = 0
-    null_requested = int(null_n_samples) * len(nulls or [])
+    null_requested = 0
     null_rejections: dict[str, int] = {}
     null_rejection_examples: dict[str, str] = {}
     null_normalization_method = None
     S_lam = None
 
     if nulls and len(nulls) > 0:
+        if (
+            isinstance(null_n_samples, bool)
+            or not isinstance(null_n_samples, (int, np.integer))
+            or int(null_n_samples) < 1
+        ):
+            raise ValueError(
+                f"null_n_samples must be an integer >= 1 when nulls is non-empty; "
+                f"got {null_n_samples!r}"
+            )
+        null_n_samples = int(null_n_samples)
         null_functions = {
             "layer_shuffle": layer_shuffle_null,
             "band_label_shuffle": band_label_shuffle_null,
@@ -379,6 +460,13 @@ def spectrolaminar_objective(
             "phase_randomized": phase_randomized_null,
             "source_polarity_flip": source_polarity_flip_null,
         }
+        unknown_nulls = [name for name in nulls if name not in null_functions]
+        if unknown_nulls:
+            raise ValueError(
+                f"Unknown null type(s): {unknown_nulls!r}; "
+                f"expected one of {sorted(null_functions)}"
+            )
+        null_requested = null_n_samples * len(nulls)
 
         null_scores = []
         # An invalid null draw and a broken implementation are scientifically
@@ -395,9 +483,6 @@ def spectrolaminar_objective(
         null_gen = np.random.default_rng(null_seed)
 
         for null_type in nulls:
-            if null_type not in null_functions:
-                continue
-
             null_func = null_functions[null_type]
 
             for _ in range(null_n_samples):
@@ -415,8 +500,13 @@ def spectrolaminar_objective(
                         mse_total = mse_ab + mse_gamma
                         null_score = 100.0 * np.exp(-3.0 * mse_total)
                     else:
+                        null_metric_readout = {
+                            "alpha_beta": null_readout["alpha_beta_shuffled"],
+                            "gamma": null_readout["gamma_shuffled"],
+                            "null_type": null_readout["null_type"],
+                        }
                         null_score = similarity_metric(
-                            null_readout, (target_alpha_beta, target_gamma)
+                            null_metric_readout, (target_alpha_beta, target_gamma)
                         )
 
                     if np.isfinite(null_score):
@@ -426,56 +516,73 @@ def spectrolaminar_objective(
                 except _EXPECTED_NULL_FAILURES as exc:
                     _reject(f"expected_exception:{type(exc).__name__}", str(exc))
 
-        if len(null_scores) > 0:
-            null_distribution_n = len(null_scores)
-            null_mean = np.mean(null_scores)
-            null_std = np.std(null_scores)
+        null_distribution_n = len(null_scores)
 
-            actual_report = spectrolaminar_profile_score(
-                readout, target_alpha_beta, target_gamma, similarity_metric
+        # Z-score normalization. sigma_hat is undefined below 2 samples and the
+        # z-score is undefined at sigma_hat == 0; neither may be papered over with
+        # a fabricated 0.0, which previously reported a degenerate null
+        # distribution as a perfectly average result.
+        if null_distribution_n < _NULL_MIN_SAMPLES_FOR_SIGMA:
+            raise ValueError(
+                f"null normalization requires at least {_NULL_MIN_SAMPLES_FOR_SIGMA} "
+                f"valid null samples to estimate sigma; {null_distribution_n} of "
+                f"{null_requested} survived. Rejections: {null_rejections or 'none'}."
             )
-            actual_score = actual_report["profile_score_percent"]
+        if null_min_valid_samples is not None and null_distribution_n < int(
+            null_min_valid_samples
+        ):
+            raise ValueError(
+                f"null normalization requires at least {int(null_min_valid_samples)} "
+                f"valid null samples (caller-declared minimum); "
+                f"{null_distribution_n} of {null_requested} survived. "
+                f"Rejections: {null_rejections or 'none'}."
+            )
 
-            # Z-score normalization. sigma_hat is undefined below 2 samples and the
-            # z-score is undefined at sigma_hat == 0; neither may be papered over with
-            # a fabricated 0.0, which previously reported a degenerate null
-            # distribution as a perfectly average result.
-            if null_distribution_n < _NULL_MIN_SAMPLES_FOR_SIGMA:
-                raise ValueError(
-                    f"null normalization requires at least {_NULL_MIN_SAMPLES_FOR_SIGMA} "
-                    f"valid null samples to estimate sigma; {null_distribution_n} of "
-                    f"{null_requested} survived. Rejections: {null_rejections or 'none'}."
-                )
-            if not (null_std > 0):
-                raise ValueError(
-                    f"null distribution is degenerate (sigma = {null_std!r}) over "
-                    f"{null_distribution_n} valid samples, so the z-score is undefined. "
-                    "Previously this silently reported S_lam = 0.0."
-                )
-            if null_min_valid_samples is not None and null_distribution_n < int(
-                null_min_valid_samples
-            ):
-                raise ValueError(
-                    f"null normalization requires at least {int(null_min_valid_samples)} "
-                    f"valid null samples (caller-declared minimum); "
-                    f"{null_distribution_n} of {null_requested} survived. "
-                    f"Rejections: {null_rejections or 'none'}."
-                )
-            S_lam = float((actual_score - null_mean) / null_std)
+        null_mean = np.mean(null_scores)
+        null_std = np.std(null_scores)
 
-            null_normalization_method = "z_score"
+        if not (null_std > 0):
+            raise ValueError(
+                f"null distribution is degenerate (sigma = {null_std!r}) over "
+                f"{null_distribution_n} valid samples, so the z-score is undefined. "
+                "Previously this silently reported S_lam = 0.0."
+            )
+
+        actual_report = spectrolaminar_profile_score(
+            readout, target_alpha_beta, target_gamma, similarity_metric
+        )
+        actual_score = actual_report["profile_score_percent"]
+        S_lam = float((actual_score - null_mean) / null_std)
+
+        null_normalization_method = "z_score"
 
     # Compute synchrony if spikes provided
     synchrony_value = None
     synchrony_rejection = False
+    synchrony_checked = synchrony_spikes is not None and synchrony_metric is not None
 
-    if synchrony_spikes is not None and synchrony_metric is not None:
+    if synchrony_checked:
+        if (
+            isinstance(synchrony_threshold, bool)
+            or not np.isfinite(synchrony_threshold)
+        ):
+            raise ValueError(
+                f"synchrony_threshold must be finite; got {synchrony_threshold!r}"
+            )
         # Degenerate/undefined synchrony is handled inside compute_synchrony_metric
         # (returns 0.0). Implementation errors must propagate; swallowing would let a
         # failed gate appear as synchrony_rejection=False while synchrony_checked=True.
         synchrony_value = compute_synchrony_metric(
-            synchrony_spikes, method=synchrony_metric
+            synchrony_spikes,
+            bin_ms=synchrony_bin_ms,
+            dt_ms=synchrony_dt_ms,
+            method=synchrony_metric,
         )
+        if not np.isfinite(synchrony_value):
+            raise ValueError(
+                f"Synchrony metric {synchrony_metric!r} returned non-finite value: "
+                f"{synchrony_value!r}"
+            )
 
         if synchrony_value > synchrony_threshold:
             synchrony_rejection = True
@@ -516,7 +623,7 @@ def spectrolaminar_objective(
         "null_min_valid_samples": null_min_valid_samples,
         "null_samples_for_sigma_rse_25pct": null_samples_for_sigma_precision(0.25),
         "null_normalization_method": null_normalization_method,
-        "synchrony_checked": synchrony_spikes is not None,
+        "synchrony_checked": synchrony_checked,
         "synchrony_metric": synchrony_metric,
         "synchrony_value": synchrony_value,
         "synchrony_threshold": synchrony_threshold,
@@ -546,6 +653,8 @@ def spectrolaminar_objective_factory(
     synchrony_metric: Optional[str] = None,
     synchrony_threshold: float = 0.7,
     null_seed: Optional[int] = None,
+    synchrony_bin_ms: float = 5.0,
+    synchrony_dt_ms: float = 0.1,
 ) -> callable:
     """
     Factory for spectrolaminar objective (jaxfne pattern).
@@ -568,6 +677,12 @@ def spectrolaminar_objective_factory(
         Seed forwarded to ``spectrolaminar_objective`` for reproducible null
         distributions. ``None`` (default) preserves the legacy unseeded,
         nondeterministic behavior.
+    synchrony_bin_ms : float, optional
+        Binning window in ms forwarded to ``spectrolaminar_objective``
+        (default 5.0).
+    synchrony_dt_ms : float, optional
+        Simulation dt in ms forwarded to ``spectrolaminar_objective``
+        (default 0.1).
 
     Returns
     -------
@@ -587,6 +702,8 @@ def spectrolaminar_objective_factory(
             synchrony_spikes=synchrony_spikes,
             synchrony_threshold=synchrony_threshold,
             null_seed=null_seed,
+            synchrony_bin_ms=synchrony_bin_ms,
+            synchrony_dt_ms=synchrony_dt_ms,
         )
 
     return objective_fn

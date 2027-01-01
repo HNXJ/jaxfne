@@ -5,6 +5,8 @@ only, rejects laminar field readouts for selection, rejects an ambiguous trial
 argument, and requires neuron_metadata for selection rather than guessing.
 """
 
+import dataclasses
+
 import numpy as np
 import pytest
 
@@ -113,16 +115,14 @@ def test_get_with_selectorspec_object():
 def test_get_selector_on_field_readout_raises():
     """Laminar field readouts have no neuron axis; selectors must be rejected."""
     _, sig = _sim()
-    if sig.field is None:
-        pytest.skip("field not recorded in this run")
+    assert sig.field is not None, "expected field readout to be recorded"
     with pytest.raises(ValueError, match="no declared neuron axis"):
         sig.get("lfp", cell_type="E")
 
 
 def test_get_field_readout_without_selector_ok():
     _, sig = _sim()
-    if sig.field is None:
-        pytest.skip("field not recorded in this run")
+    assert sig.field is not None, "expected field readout to be recorded"
     lfp = sig.get("lfp")
     assert np.all(np.isfinite(np.asarray(lfp)))
 
@@ -130,8 +130,7 @@ def test_get_field_readout_without_selector_ok():
 def test_get_sources_without_record_raises():
     """Requesting sources when not recorded raises a clear ValueError."""
     _, sig = _sim(record_sources=False)
-    if sig.sources is not None:
-        pytest.skip("sources recorded by default in this config")
+    assert sig.sources is None, "expected sources to be omitted when record_sources=False"
     with pytest.raises(ValueError, match="sources not recorded"):
         sig.get("sources")
 
@@ -139,10 +138,11 @@ def test_get_sources_without_record_raises():
 def test_get_selector_requires_neuron_metadata():
     """When neuron_metadata is absent, selection raises rather than guessing."""
     _, sig = _sim(config_fn=jtfne.suite2_single_neuron_config)
-    if sig.metadata.get("neuron_metadata") is not None:
-        pytest.skip("this config provides neuron_metadata")
+    meta_without_neurons = {k: v for k, v in sig.metadata.items() if k != "neuron_metadata"}
+    sig_no_meta = dataclasses.replace(sig, metadata=meta_without_neurons)
+    assert sig_no_meta.metadata.get("neuron_metadata") is None
     with pytest.raises(ValueError, match="neuron_metadata"):
-        sig.get("vm", cell_type="E")
+        sig_no_meta.get("vm", cell_type="E")
 
 
 def test_get_signal_free_function_delegates():

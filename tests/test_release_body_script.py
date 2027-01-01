@@ -173,3 +173,67 @@ class TestTheCommand:
         assert result.returncode == 0, (result.stdout, result.stderr)
         assert "\r" not in result.stdout
         assert result.stdout == build_body(root, "v7.1.0")[0]
+
+
+def test_dated_check_ignores_dated_heading_elsewhere_in_changelog(tmp_path):
+    changelog = (
+        "# Changelog\n\n"
+        "## v7.1.0 (candidate)\n\n"
+        "```markdown\n"
+        "## v7.1.0 (2026-10-01)\n"
+        "```\n\n"
+        "- A candidate fix.\n"
+    )
+    root = _tree(tmp_path, "7.1.0", changelog)
+    checked, failures = build_body(root, "v7.1.0", require_dated=True)
+    assert checked is None
+    assert len(failures) == 1 and "candidate" in failures[0], failures
+
+
+def test_dated_check_rejects_trailing_text_and_invalid_calendar_date(tmp_path):
+    for bad_heading in (
+        "## v7.1.0 (2026-10-01) candidate",
+        "## v7.1.0 (2026-02-30)",
+        "## v7.1.0 (2026-13-01)",
+    ):
+        root = _tree(tmp_path, "7.1.0", CHANGELOG.replace("## v7.1.0 (2026-10-01)", bad_heading))
+        checked, failures = build_body(root, "v7.1.0", require_dated=True)
+        assert checked is None, f"expected failure for {bad_heading!r}"
+        assert failures, f"expected violation message for {bad_heading!r}"
+
+
+def test_changelog_section_skips_fenced_code_blocks():
+    text = (
+        "# Changelog\n\n"
+        "```markdown\n"
+        "## v1.0.0 (2026-01-01)\n"
+        "- decoy in backtick fence\n"
+        "```\n\n"
+        "~~~\n"
+        "## v1.0.0 (2026-01-02)\n"
+        "- decoy in tilde fence\n"
+        "~~~\n\n"
+        "## v1.0.0 (2026-01-03)\n"
+        "- real start\n"
+        "```markdown\n"
+        "## not a real next section\n"
+        "```\n"
+        "- real end\n\n"
+        "## v0.9.0 (2025-12-01)\n"
+        "- previous\n"
+    )
+    section = changelog_section(text, "1.0.0")
+    assert section is not None
+    assert section.startswith("## v1.0.0 (2026-01-03)")
+    assert "- real start" in section and "- real end" in section
+    assert "decoy" not in section
+    assert "v0.9.0" not in section
+
+
+def test_bare_cr_line_endings_are_normalized(tmp_path):
+    changelog = "## v7.1.0 (2026-10-01)\r\r- Line one.\r- Line two.\r"
+    root = _tree(tmp_path, "7.1.0", changelog)
+    body, violations = build_body(root, "v7.1.0", require_dated=True)
+    assert violations == [] and body is not None
+    assert "\r" not in body
+    assert "- Line one.\n- Line two." in body

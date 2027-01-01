@@ -34,6 +34,35 @@ import sys
 from pathlib import Path
 from typing import Any
 
+DEFAULT_CASE_TIMEOUT_S = 600
+
+
+def _reject_non_finite_constant(val: str) -> None:
+    raise ValueError(f"non-finite JSON constant rejected: {val}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"duplicate JSON key rejected: {key!r}")
+        out[key] = val
+    return out
+
+
+def _load_json_strict(text: str) -> dict[str, Any]:
+    lines = text.strip().splitlines()
+    if not lines:
+        raise ValueError("worker subprocess produced empty stdout")
+    data = json.loads(
+        lines[-1],
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+    if not isinstance(data, dict):
+        raise ValueError(f"expected JSON object from worker, got {type(data).__name__}")
+    return data
+
 _CASE_WORKER_SRC = """
 import json, platform, time
 try:
@@ -194,6 +223,7 @@ print(json.dumps({{
 def run_sparse_case_isolated(
     name: str, n_neurons: int, p_connect: float,
     duration_ms: float = 200.0, dt_ms: float = 0.1,
+    timeout_s: float = DEFAULT_CASE_TIMEOUT_S,
 ) -> dict[str, Any]:
     """Run one sparse-connectivity (``p_connect<1``) scaling case in a fresh subprocess.
 
@@ -238,8 +268,9 @@ def run_sparse_case_isolated(
         text=True,
         check=True,
         cwd=Path(__file__).resolve().parents[2],  # repo root: `python -c` puts cwd on sys.path
+        timeout=timeout_s,
     )
-    result = json.loads(proc.stdout.strip().splitlines()[-1])
+    result = _load_json_strict(proc.stdout)
     result["case_name"] = name
     return result
 
@@ -257,7 +288,13 @@ def _hardware_info() -> dict[str, Any]:
     }
 
 
-def run_case_isolated(name: str, n_neurons: int, duration_ms: float = 200.0, dt_ms: float = 0.1) -> dict[str, Any]:
+def run_case_isolated(
+    name: str,
+    n_neurons: int,
+    duration_ms: float = 200.0,
+    dt_ms: float = 0.1,
+    timeout_s: float = DEFAULT_CASE_TIMEOUT_S,
+) -> dict[str, Any]:
     """Run one scaling case in a fresh subprocess so peak RSS is per-case, not cumulative."""
     src = _CASE_WORKER_SRC.format(n_neurons=n_neurons, duration_ms=duration_ms, dt_ms=dt_ms)
     proc = subprocess.run(
@@ -266,8 +303,9 @@ def run_case_isolated(name: str, n_neurons: int, duration_ms: float = 200.0, dt_
         text=True,
         check=True,
         cwd=Path(__file__).resolve().parents[2],  # repo root: `python -c` puts cwd on sys.path
+        timeout=timeout_s,
     )
-    result = json.loads(proc.stdout.strip().splitlines()[-1])
+    result = _load_json_strict(proc.stdout)
     result["case_name"] = name
     return result
 

@@ -17,8 +17,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import json
-
 import matplotlib
 
 matplotlib.use("Agg")
@@ -29,6 +27,7 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Rectangle
 from _pub_figure_common import (
     ensure_publication_dirs,
     figures_match_records,
+    load_json_strict,
     repo_root,
     repo_sha,
     save_matplotlib_figure,
@@ -55,7 +54,7 @@ FIGURE_BASENAME = "fig01_tfne_grammar"
 
 
 def _load_spec() -> dict:
-    return json.loads(SPEC_PATH.read_text())
+    return load_json_strict(SPEC_PATH)
 
 
 def _panel_label(ax, letter: str, title: str, y: float = 0.98) -> None:

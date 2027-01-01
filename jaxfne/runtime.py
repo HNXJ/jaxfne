@@ -79,24 +79,28 @@ def set_precision_policy(dtype: str = "float32", enable_x64: bool = False) -> di
         >>> result = set_precision_policy(dtype="float32", enable_x64=False)
         >>> print(result["actual_dtype"])
     """
+    if dtype not in ("float32", "float64"):
+        raise ValueError(f"dtype must be 'float32' or 'float64', got {dtype!r}")
+
     import os
     import warnings
     is_strict = os.environ.get("JAXFNE_STRICT", "0") in ("1", "true", "True")
-    
-    if enable_x64:
-        try:
-            jax.config.update("jax_enable_x64", True)
-            actual_x64 = jax.config.read("jax_enable_x64")
-            actual_dtype = "float64" if actual_x64 else "float32"
-        except Exception as e:
-            actual_x64 = False
-            actual_dtype = "float32"
-            if is_strict:
-                raise RuntimeError(f"Failed to set precision policy to x64: {e}") from e
-            warnings.warn(f"Failed to enable x64 mode. Fallback to float32. Reason: {e}", RuntimeWarning)
-    else:
-        actual_x64 = False
-        actual_dtype = "float32"
+
+    prev_x64 = bool(jax.config.read("jax_enable_x64"))
+    target_x64 = bool(enable_x64)
+
+    try:
+        jax.config.update("jax_enable_x64", target_x64)
+    except Exception as e:
+        if is_strict:
+            raise RuntimeError(f"Failed to set precision policy to x64={target_x64}: {e}") from e
+        warnings.warn(
+            f"Failed to update x64 mode to {target_x64}. Keeping current state. Reason: {e}",
+            RuntimeWarning,
+        )
+
+    actual_x64 = bool(jax.config.read("jax_enable_x64"))
+    actual_dtype = "float64" if actual_x64 else "float32"
 
     if dtype == "float64" and not actual_x64:
         msg = "float64 requested but x64 mode is not active/enabled."
@@ -104,11 +108,12 @@ def set_precision_policy(dtype: str = "float32", enable_x64: bool = False) -> di
             raise ValueError(msg)
         warnings.warn(msg, UserWarning)
 
+    status = "unchanged" if actual_x64 == prev_x64 else "set"
     return {
         "requested_dtype": dtype,
         "actual_dtype": actual_dtype,
         "x64_enabled": actual_x64,
-        "status": "set",
+        "status": status,
     }
 
 

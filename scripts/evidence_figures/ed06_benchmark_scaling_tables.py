@@ -33,6 +33,7 @@ import jaxfne as jtfne
 
 from _figure_common import (
     _finite_status,
+    _require_repo_jaxfne,
     save_matplotlib_figure,
     ensure_evidence_dirs,
     repo_root,
@@ -44,9 +45,7 @@ from _figure_common import (
     write_json_strict,
 )
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+_require_repo_jaxfne()
 
 
 SOURCE_FILES = [

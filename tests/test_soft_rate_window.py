@@ -68,6 +68,32 @@ def test_empty_window_is_refused():
         _loss(_trace([10]), burn_in_ms=100.0)
 
 
+def test_clipped_loop_eager_fallback_propagates_empty_rate_window():
+    import optax
+
+    from jaxfne.optim.core import _run_optax_clipped_loop
+
+    v = _trace([10])
+
+    def _loss(th):
+        if isinstance(th, jax.core.Tracer):
+            raise jax.errors.ConcretizationTypeError(th)
+        return _evaluate_soft_rate_targets(
+            v, {"a": [0]}, {"a": 10.0}, duration_ms=100.0, dt_ms=DT, burn_in_ms=100.0
+        )
+
+    with pytest.raises(ValueError, match="empty rate window"):
+        _run_optax_clipped_loop(
+            loss_fn=_loss,
+            init_theta=jnp.asarray(0.5, dtype=jnp.float32),
+            lo=0.0,
+            hi=1.0,
+            tx=optax.sgd(0.1),
+            n_steps=2,
+            scalar=True,
+        )
+
+
 def test_gradient_ignores_samples_outside_the_window():
     v = _trace([10, 100]) + 0.0
     g = jax.grad(lambda x: _evaluate_soft_rate_targets(
@@ -153,3 +179,21 @@ def test_matrix_inner_loop_passes_the_window_and_simulates_past_the_burn_in(monk
     assert got["burn_in_ms"] == 60.0 and got["window_end_ms"] is None and got["weights"] == {"all": 2.0}
     assert run(80.0, burn_in_ms=60.0)["duration_ms"] == 80.0
     assert run(200.0)["duration_ms"] == 50.0, "without a burn-in the inner loop is unchanged"
+
+
+def test_matrix_inner_loop_propagates_empty_rate_window():
+    import optax
+
+    with pytest.raises(ValueError, match="empty rate window"):
+        _model().tune(
+            objectives=_objective(burn_in_ms=100.0),
+            optimizer=jtfne.agsdr(
+                parameters={"w": jtfne.matrix_parameter(mask="all", bounds=(0.3, 3.0))},
+                generations=1,
+                population_size=1,
+                inner_optimizer=optax.adam(1e-2),
+                inner_steps=1,
+                seed=0,
+            ),
+            simulation=jtfne.simulation(duration_ms=100.0, dt_ms=DT, seed=0),
+        )

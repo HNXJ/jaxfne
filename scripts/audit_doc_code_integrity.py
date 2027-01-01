@@ -35,11 +35,33 @@ ATTR_RE = re.compile(r"\bjaxfne\.([A-Za-z_][\w\.]*)|\bjtfne\.([A-Za-z_][\w\.]*)"
 IMPORT_RE = re.compile(r"^\s*from\s+(jaxfne[\w\.]*)\s+import\s+(.+?)$", re.M)
 
 
+def _reject_dups(pairs: list[tuple[str, object]]) -> dict:
+    out: dict = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"duplicate JSON key {k!r}")
+        out[k] = v
+    return out
+
+
+def _reject_constant(token: str) -> None:
+    raise ValueError(f"invalid JSON constant {token!r}")
+
+
 def load_allowlist() -> dict:
     try:
-        return json.loads(ALLOWLIST_PATH.read_text(encoding="utf-8"))
-    except OSError:
-        return {"non_python_fences": [], "allowed_missing": []}
+        data = json.loads(
+            ALLOWLIST_PATH.read_text(encoding="utf-8"),
+            object_pairs_hook=_reject_dups,
+            parse_constant=_reject_constant,
+        )
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise RuntimeError(f"cannot load allowlist {ALLOWLIST_PATH}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise RuntimeError(
+            f"allowlist {ALLOWLIST_PATH} must be a JSON object, got {type(data).__name__}"
+        )
+    return data
 
 
 def check_fences(root: pathlib.Path | None = None, *, stats: dict[str, int] | None = None) -> list[dict]:
@@ -52,7 +74,9 @@ def check_fences(root: pathlib.Path | None = None, *, stats: dict[str, int] | No
         sys.path.insert(0, str(ROOT))
     import jaxfne as J  # noqa: E402
 
-    assert "site-packages" not in J.__file__, ("P-025: jaxfne resolved outside repo", J.__file__)
+    j_file = getattr(J, "__file__", None)
+    if j_file is None or "site-packages" in j_file or "dist-packages" in j_file:
+        raise RuntimeError(f"P-025: jaxfne resolved outside repo: {j_file!r}")
 
     cache: dict = {}
 
@@ -74,9 +98,18 @@ def check_fences(root: pathlib.Path | None = None, *, stats: dict[str, int] | No
     fragments_skipped = 0
     allowlisted_fences = 0
 
-    for md in sorted((doc_root / "docs" / "tutorials").rglob("*.md")) + sorted(
-        (doc_root / "docs" / "guides").rglob("*.md")
-    ):
+    md_files = [
+        p
+        for p in sorted((doc_root / "docs" / "tutorials").rglob("*.md"))
+        + sorted((doc_root / "docs" / "guides").rglob("*.md"))
+        if p.is_file()
+    ]
+    if not md_files:
+        raise RuntimeError(
+            f"no markdown files found under {doc_root / 'docs' / 'tutorials'} or "
+            f"{doc_root / 'docs' / 'guides'}"
+        )
+    for md in md_files:
         files_scanned += 1
         rel = md.relative_to(doc_root).as_posix()
         text = md.read_text(encoding="utf-8")
@@ -154,6 +187,29 @@ SKILL_DOCS = [
 PATH_RE = re.compile(r"`((?:artifacts|scripts|docs|tests|scratch|mkdocs\.yml|README\.md)[^`]*?)`")
 
 
+def _resolve_repo_path(
+    raw_ref: str, root: pathlib.Path
+) -> tuple[pathlib.Path | None, str | None]:
+    if "\x00" in raw_ref:
+        return None, "contains NUL byte"
+    pure = pathlib.PurePosixPath(raw_ref.replace("\\", "/"))
+    if (
+        pathlib.Path(raw_ref).is_absolute()
+        or pure.is_absolute()
+        or (len(raw_ref) >= 2 and raw_ref[1] == ":")
+    ):
+        return None, "must be relative"
+    if ".." in pure.parts:
+        return None, "contains '..'"
+    root_resolved = root.resolve()
+    target = (root / raw_ref).resolve()
+    try:
+        target.relative_to(root_resolved)
+    except ValueError:
+        return None, "escapes repository root"
+    return target, None
+
+
 def check_skill_refs() -> list[dict]:
     violations = []
     allow = load_allowlist()
@@ -171,9 +227,15 @@ def check_skill_refs() -> list[dict]:
                 ref = m.group(1).strip()
                 if ref.endswith("/**") or "*" in ref:
                     continue
-                target = ROOT / ref.split(" ")[0]
+                raw_target = ref.split(" ")[0]
+                target, reason = _resolve_repo_path(raw_target, ROOT)
+                if target is None:
+                    violations.append(
+                        {"kind": "unsafe-ref", "file": rel, "line": i, "text": f"{ref} ({reason})"}
+                    )
+                    continue
                 if not target.exists():
-                    if ref.split(" ")[0] in generated:
+                    if raw_target in generated:
                         continue  # declared runtime-generated; see allowlist
                     violations.append({"kind": "stale-ref", "file": rel, "line": i, "text": ref})
     return violations
@@ -184,7 +246,11 @@ def main(argv=None) -> int:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     stats: dict[str, int] = {}
-    violations = check_fences(stats=stats) + check_skill_refs()
+    try:
+        violations = check_fences(stats=stats) + check_skill_refs()
+    except RuntimeError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
     cov = (
         f"files={stats.get('files_scanned', 0)} "
         f"fences={stats.get('fences_checked', 0)} "

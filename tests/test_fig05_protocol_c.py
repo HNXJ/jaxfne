@@ -43,6 +43,7 @@ def test_fig05_generator_and_audit():
         capture_output=True,
         text=True,
         encoding="utf-8",
+        timeout=300,
     )
     assert result.returncode == 0, result.stderr or result.stdout
     audit = load_fig05_semantic_audit()

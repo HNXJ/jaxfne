@@ -44,6 +44,9 @@ def test_reports_strict_json_schema():
         assert "reward_state_match" in br_data
         assert "status" in br_data
         assert "from_segment" in br_data
+        assert br_data["task_state_match"] is True
+        assert br_data["reward_state_match"] is True
+        assert br_data["status"] == "pass_exact"
         
         # 3. Probe Report
         pr_path = path / "probe_report.json"

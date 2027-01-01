@@ -21,7 +21,8 @@ from jaxfne.fields import (
 
 def test_filtered_spike_source_returns_finite():
     """Test that filtered_spike_source returns finite source tensor."""
-    spikes = np.random.randn(500, 10).astype(np.float32)
+    rng = np.random.default_rng(1)
+    spikes = rng.standard_normal((500, 10)).astype(np.float32)
     neurons = MockNeuronsDataFrame(n=10)
 
     source, metadata = filtered_spike_source(spikes, neurons, tau_ms=5.0)
@@ -32,7 +33,8 @@ def test_filtered_spike_source_returns_finite():
 
 def test_filtered_spike_source_metadata_dynamics_derived():
     """Test that filtered_spike_source metadata says dynamics_derived=true."""
-    spikes = np.random.randn(100, 5).astype(np.float32)
+    rng = np.random.default_rng(2)
+    spikes = rng.standard_normal((100, 5)).astype(np.float32)
     neurons = MockNeuronsDataFrame(n=5)
 
     _, metadata = filtered_spike_source(spikes, neurons)
@@ -43,7 +45,8 @@ def test_filtered_spike_source_metadata_dynamics_derived():
 
 def test_filtered_spike_source_metadata_no_injection():
     """Test that filtered_spike_source says spectrolaminar_profile_injected=false."""
-    spikes = np.random.randn(100, 5).astype(np.float32)
+    rng = np.random.default_rng(3)
+    spikes = rng.standard_normal((100, 5)).astype(np.float32)
     neurons = MockNeuronsDataFrame(n=5)
 
     _, metadata = filtered_spike_source(spikes, neurons)
@@ -54,7 +57,8 @@ def test_filtered_spike_source_metadata_no_injection():
 
 def test_filtered_spike_source_metadata_json_safe():
     """Test that filtered_spike_source metadata is JSON-serializable."""
-    spikes = np.random.randn(100, 5).astype(np.float32)
+    rng = np.random.default_rng(4)
+    spikes = rng.standard_normal((100, 5)).astype(np.float32)
     neurons = MockNeuronsDataFrame(n=5)
 
     _, metadata = filtered_spike_source(spikes, neurons)
@@ -198,7 +202,8 @@ def test_teaching_control_source_empty_population():
 
 def test_source_path_distinction():
     """Test that we can distinguish dynamics-derived from teaching/control paths."""
-    spikes = np.random.randn(100, 5).astype(np.float32)
+    rng = np.random.default_rng(5)
+    spikes = rng.standard_normal((100, 5)).astype(np.float32)
     neurons = MockNeuronsDataFrame(n=5)
 
     # Dynamics-derived path
@@ -220,7 +225,8 @@ def test_source_path_distinction():
 
 def test_filtered_spike_source_dt_ms_parameter():
     """Test that dt_ms parameter changes decay rate."""
-    spikes = np.random.randn(100, 3).astype(np.float32)
+    rng = np.random.default_rng(6)
+    spikes = rng.standard_normal((100, 3)).astype(np.float32)
     neurons = MockNeuronsDataFrame(n=3)
 
     # Fast decay (small dt)
@@ -236,7 +242,8 @@ def test_filtered_spike_source_dt_ms_parameter():
 
 def test_filtered_spike_source_dt_ms_metadata():
     """Test that dt_ms is recorded in metadata."""
-    spikes = np.random.randn(50, 2).astype(np.float32)
+    rng = np.random.default_rng(7)
+    spikes = rng.standard_normal((50, 2)).astype(np.float32)
     neurons = MockNeuronsDataFrame(n=2)
 
     _, metadata = filtered_spike_source(spikes, neurons, dt_ms=0.05)

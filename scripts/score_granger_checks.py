@@ -32,9 +32,11 @@ import numpy as np
 from jaxfne.analysis import granger_spectral
 from scripts import _score_common
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+_jaxfne_file = getattr(sys.modules["jaxfne"], "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, not site-packages ({_jaxfne_file!r})"
+    )
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "artifacts" / "etudes" / "core_checks" / "probes" / "granger"
@@ -111,13 +113,14 @@ def check_spectral_gc_var1():
 
 def check_reverse_direction_near_zero():
     """gc_yx of the same fixture stays below the test's bound at every probe frequency (test line 63)."""
-    got = _pinned_spectra()["gc_yx"]
+    got = np.asarray(_pinned_spectra()["gc_yx"], dtype=float)
     error = float(np.max(got))
     tolerance = TOLERANCES["reverse_direction_near_zero"]
+    passed = bool(np.all(np.isfinite(got)) and float(np.min(got)) >= 0.0 and error < tolerance)
     return _row(error, tolerance,
                 f"y -> x spectrum of the x -> y fixture reads zero: max gc_yx at "
                 f"{', '.join(f'{f:g}' for f in FREQS)} Hz (absolute)",
-                error < tolerance)
+                passed)
 
 
 CHECKS = (

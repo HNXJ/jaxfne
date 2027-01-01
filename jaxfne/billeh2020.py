@@ -1205,7 +1205,11 @@ NSYN_RANGE: dict[tuple[str, str], tuple[int, int]] = {
 
 
 def _pair(pre: str, post: str) -> tuple[str, str]:
-    key = (str(pre), str(post))
+    if not isinstance(pre, str) or not isinstance(post, str):
+        raise ValueError(
+            f"Billeh 2020 population pair keys must be str, got ({pre!r}, {post!r})"
+        )
+    key = (pre, post)
     if key not in A_LITERATURE:
         raise ValueError(f"unknown Billeh 2020 population pair {key!r}; populations are {POPULATIONS}")
     return key
@@ -1218,13 +1222,38 @@ def peak_probability(pre: str, post: str) -> float:
     return A_LITERATURE[key] / ((s / R0_UM) ** 2 * (1.0 - np.exp(-((R0_UM / s) ** 2))))
 
 
+def _contains_bool_leaf(obj: object) -> bool:
+    """Return True if a Python list/tuple tree contains any bool-like leaf."""
+    if isinstance(obj, (bool, np.bool_)) or getattr(getattr(obj, "dtype", None), "kind", None) == "b":
+        return True
+    if isinstance(obj, (list, tuple)):
+        return any(_contains_bool_leaf(item) for item in obj)
+    return False
+
+
 def connection_probability(pre: str, post: str, r_um) -> np.ndarray:
     """p(r) = min(1, A_new exp(-r^2 / sigma^2)) at lateral distances ``r_um`` (um, finite, >= 0).
 
     Billeh et al. 2020, doi:10.1016/j.neuron.2020.01.040.
     """
     key = _pair(pre, post)
-    r = np.asarray(r_um, np.float64)
+    if isinstance(r_um, (str, bytes, bytearray)) or _contains_bool_leaf(r_um):
+        raise ValueError("r_um must be finite and non-negative numeric values")
+    raw = np.asarray(r_um)
+    if raw.dtype.kind not in ("i", "u", "f"):
+        raise ValueError(
+            f"r_um must be finite and non-negative numeric values, got dtype {raw.dtype}"
+        )
+    try:
+        r = np.asarray(raw, dtype=np.float64)
+    except OverflowError as exc:
+        raise ValueError(
+            "r_um must be finite and non-negative (overflow converting to float64)"
+        ) from exc
     if not np.all(np.isfinite(r)) or np.any(r < 0):
         raise ValueError("r_um must be finite and non-negative")
-    return np.minimum(1.0, peak_probability(*key) * np.exp(-(r ** 2) / SIGMA_UM[key] ** 2))
+    sigma = float(SIGMA_UM[key])
+    with np.errstate(over="ignore"):
+        scaled = r / sigma
+        exponent = -(scaled * scaled)
+    return np.minimum(1.0, peak_probability(*key) * np.exp(exponent))

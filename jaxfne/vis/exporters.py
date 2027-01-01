@@ -26,6 +26,30 @@ def _write_image(fig, out: str) -> None:
         fig.write_image(out)
 
 
+_ALLOWED_FORMATS = frozenset({"png", "svg", "pdf", "html"})
+
+
+def _validate_format(fmt: str) -> str:
+    if not isinstance(fmt, str) or fmt not in _ALLOWED_FORMATS:
+        raise ValueError(f"unsupported export format: {fmt!r}")
+    return fmt
+
+
+def _validate_figure_name(name: str) -> str:
+    if (
+        not isinstance(name, str)
+        or not name
+        or name == "."
+        or "/" in name
+        or "\\" in name
+        or ".." in name
+        or "\x00" in name
+        or Path(name).is_absolute()
+    ):
+        raise ValueError(f"invalid figure name: {name!r}")
+    return name
+
+
 def export_figure(fig, path, *, formats: tuple = ("html",), dpi: int = 150) -> dict[str, str]:
     """Export one figure (matplotlib or plotly) to one or more formats.
 
@@ -35,22 +59,21 @@ def export_figure(fig, path, *, formats: tuple = ("html",), dpi: int = 150) -> d
 
     Returns ``{format: path}``.
     """
+    validated_formats = tuple(_validate_format(fmt) for fmt in formats)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     written = {}
 
     if _is_plotly_figure(fig):
-        for fmt in formats:
+        for fmt in validated_formats:
             out = path.with_suffix(f".{fmt}")
             if fmt == "html":
                 fig.write_html(str(out), include_plotlyjs="cdn")
-            elif fmt in ("png", "svg", "pdf"):
-                _write_image(fig, str(out))
             else:
-                raise ValueError(f"unsupported plotly export format: {fmt!r}")
+                _write_image(fig, str(out))
             written[fmt] = str(out)
     else:
-        for fmt in formats:
+        for fmt in validated_formats:
             if fmt == "html":
                 raise ValueError("matplotlib figures cannot export to html")
             out = path.with_suffix(f".{fmt}")
@@ -67,15 +90,23 @@ def export_figures(figures: dict, output_dir, *, formats: tuple = ("html", "png"
     given figure if that figure's backend doesn't support it (e.g. ``html``
     for matplotlib).
     """
+    validated_formats = tuple(_validate_format(fmt) for fmt in formats)
+    for name in figures:
+        _validate_figure_name(name)
     output_dir = Path(output_dir)
+    resolved_root = output_dir.resolve()
     manifest = {}
     for name, fig in figures.items():
         is_plotly = _is_plotly_figure(fig)
-        applicable = formats if is_plotly else tuple(f for f in formats if f != "html")
+        applicable = validated_formats if is_plotly else tuple(f for f in validated_formats if f != "html")
         manifest[name] = {}
         for fmt in applicable:
-            (output_dir / fmt).mkdir(parents=True, exist_ok=True)
-            out = output_dir / fmt / f"{name}.{fmt}"
+            fmt_dir = output_dir / fmt
+            out = fmt_dir / f"{name}.{fmt}"
+            resolved_out = out.resolve()
+            if not resolved_out.is_relative_to(resolved_root / fmt):
+                raise ValueError(f"invalid figure name: {name!r}")
+            fmt_dir.mkdir(parents=True, exist_ok=True)
             if is_plotly:
                 if fmt == "html":
                     fig.write_html(str(out), include_plotlyjs="cdn")

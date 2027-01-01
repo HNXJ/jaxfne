@@ -9,12 +9,13 @@ See ``docs/theory/memory/protocol_h_rbd_memory.md`` §6.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+import math
 from typing import Any, Literal, Mapping, Sequence
 
 import jax.numpy as jnp
 import numpy as np
 
-from jaxfne.emitters import EdgeList, IzhikevichParams
+from jaxfne.emitters import EdgeList, IzhikevichParams, resolve_edge_delay_steps
 from jaxfne.h3_decodability import (
     H3ProtocolConfig,
     area_above_shuffle,
@@ -78,6 +79,30 @@ def _ring_izhikevich_params(n_neurons: int) -> IzhikevichParams:
     )
 
 
+def _is_nonbool_int(value: Any) -> bool:
+    return isinstance(value, (int, np.integer)) and not isinstance(value, bool)
+
+
+def _is_finite_real(value: Any) -> bool:
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float, np.number))
+        and math.isfinite(float(value))
+    )
+
+
+def _validate_delay_array(values: Any, expected_len: int, name: str) -> np.ndarray:
+    arr = np.asarray(values)
+    if arr.shape != (expected_len,):
+        raise ValueError(f"{name} must have shape ({expected_len},)")
+    if arr.dtype == np.bool_ or not np.issubdtype(arr.dtype, np.integer):
+        raise ValueError(f"{name} must contain integer values; got dtype={arr.dtype}")
+    ds = arr.astype(np.int32)
+    if np.any(ds < 0):
+        raise ValueError(f"{name} must be >= 0")
+    return ds
+
+
 def build_ring_params_edges(
     n_neurons: int,
     *,
@@ -86,24 +111,31 @@ def build_ring_params_edges(
     tau_ms: float = 3.0,
 ) -> tuple[IzhikevichParams, EdgeList]:
     """Directed one-neighbor ring with matched local coupling."""
-    if n_neurons < 2:
+    if not _is_nonbool_int(n_neurons) or int(n_neurons) < 2:
         raise ValueError("ring requires n_neurons >= 2")
+    n = int(n_neurons)
+    if not _is_finite_real(weight):
+        raise ValueError(f"weight must be finite; got {weight!r}")
+    if not _is_finite_real(tau_ms) or float(tau_ms) <= 0.0:
+        raise ValueError(f"tau_ms must be finite and > 0; got {tau_ms!r}")
     jdtype = jnp.float32
-    params = _ring_izhikevich_params(n_neurons)
-    pre = np.arange(n_neurons, dtype=np.int32)
+    params = _ring_izhikevich_params(n)
+    pre = np.arange(n, dtype=np.int32)
     post = np.roll(pre, -1)
-    if isinstance(delay_steps, int):
-        ds = np.full((n_neurons,), int(delay_steps), dtype=np.int32)
+    if isinstance(delay_steps, bool):
+        raise ValueError(f"delay_steps must be a non-negative integer or array; got {delay_steps!r}")
+    if _is_nonbool_int(delay_steps):
+        if int(delay_steps) < 0:
+            raise ValueError(f"delay_steps must be >= 0; got {delay_steps!r}")
+        ds = np.full((n,), int(delay_steps), dtype=np.int32)
     else:
-        ds = np.asarray(delay_steps, dtype=np.int32)
-        if ds.shape != (n_neurons,):
-            raise ValueError(f"delay_steps must have shape ({n_neurons},)")
+        ds = _validate_delay_array(delay_steps, n, "delay_steps")
     edges = EdgeList(
         pre=jnp.asarray(pre, dtype=jnp.int32),
         post=jnp.asarray(post, dtype=jnp.int32),
-        weight=jnp.full((n_neurons,), float(weight), dtype=jdtype),
-        receptor_index=jnp.zeros((n_neurons,), dtype=jnp.int32),
-        tau_ms=jnp.full((n_neurons,), float(tau_ms), dtype=jdtype),
+        weight=jnp.full((n,), float(weight), dtype=jdtype),
+        receptor_index=jnp.zeros((n,), dtype=jnp.int32),
+        tau_ms=jnp.full((n,), float(tau_ms), dtype=jdtype),
         delay_steps=jnp.asarray(ds, dtype=jnp.int32),
     )
     return params, edges
@@ -123,19 +155,23 @@ def build_ring_params_edges_km(
     (a = 2*pi*R/n). Edge ordering mirrors ``build_ring_params_edges``: blocks
     of skip 1..K, each block ordered by pre index.
     """
-    if n_neurons < 2:
+    if not _is_nonbool_int(n_neurons) or int(n_neurons) < 2:
         raise ValueError("ring requires n_neurons >= 2")
-    if not 1 <= k_neighbors < n_neurons:
-        raise ValueError(f"k_neighbors must be in [1, {n_neurons})")
-    arc_delay_steps = np.asarray(arc_delay_steps, dtype=np.int32)
-    if arc_delay_steps.shape != (k_neighbors,):
-        raise ValueError(f"arc_delay_steps must have shape ({k_neighbors},)")
+    n = int(n_neurons)
+    if not _is_nonbool_int(k_neighbors) or not (1 <= int(k_neighbors) < n):
+        raise ValueError(f"k_neighbors must be in [1, {n})")
+    k = int(k_neighbors)
+    if not _is_finite_real(weight):
+        raise ValueError(f"weight must be finite; got {weight!r}")
+    if not _is_finite_real(tau_ms) or float(tau_ms) <= 0.0:
+        raise ValueError(f"tau_ms must be finite and > 0; got {tau_ms!r}")
+    arc_delays = _validate_delay_array(arc_delay_steps, k, "arc_delay_steps")
     jdtype = jnp.float32
-    params = _ring_izhikevich_params(n_neurons)
-    n_edges = n_neurons * k_neighbors
-    pre_blocks = [np.arange(n_neurons, dtype=np.int32) for _ in range(k_neighbors)]
+    params = _ring_izhikevich_params(n)
+    n_edges = n * k
+    pre_blocks = [np.arange(n, dtype=np.int32) for _ in range(k)]
     post_blocks = [
-        np.roll(np.arange(n_neurons, dtype=np.int32), -m) for m in range(1, k_neighbors + 1)
+        np.roll(np.arange(n, dtype=np.int32), -m) for m in range(1, k + 1)
     ]
     edges = EdgeList(
         pre=jnp.asarray(np.concatenate(pre_blocks), dtype=jnp.int32),
@@ -144,7 +180,7 @@ def build_ring_params_edges_km(
         receptor_index=jnp.zeros((n_edges,), dtype=jnp.int32),
         tau_ms=jnp.full((n_edges,), float(tau_ms), dtype=jdtype),
         delay_steps=jnp.concatenate(
-            [jnp.full((n_neurons,), int(d), dtype=jnp.int32) for d in arc_delay_steps]
+            [jnp.full((n,), int(d), dtype=jnp.int32) for d in arc_delays]
         ),
     )
     return params, edges
@@ -156,18 +192,32 @@ def ring_delay_pattern(
   delay_class: DelayClass,
   cfg: H4ProtocolConfig,
 ) -> np.ndarray:
+    """Build per-edge delay steps for uniform or alternating heterogeneous rings.
+
+    For ``delay_class="heterogeneous"``, entries alternate ``(lo, hi, lo, ...)``.
+    When ``n_neurons`` is odd, there is one extra ``lo`` edge so the mean delay
+    is ``(lo + hi) / 2 + (lo - hi) / (2 * n_neurons)`` rather than ``(lo + hi) / 2``;
+    with defaults ``uniform_delay_steps=4`` and ``hetero_delay_steps=(2, 8)``,
+    ``n_neurons=3`` matches mean ``4.0`` while ``n_neurons=12`` has mean ``5.0``.
+    """
     if delay_class == "uniform":
         return np.full((n_neurons,), int(cfg.uniform_delay_steps), dtype=np.int32)
-    lo, hi = cfg.hetero_delay_steps
-    return np.asarray(
-        [lo if (i % 2 == 0) else hi for i in range(n_neurons)],
-        dtype=np.int32,
-    )
+    if delay_class == "heterogeneous":
+        lo, hi = cfg.hetero_delay_steps
+        return np.asarray(
+            [lo if (i % 2 == 0) else hi for i in range(n_neurons)],
+            dtype=np.int32,
+        )
+    raise ValueError(f"unknown delay_class {delay_class!r}")
 
 
 def loop_return_time_ms(edges: EdgeList, *, dt_ms: float) -> float:
-    r"""``T_loop = sum_{e in loop} tau_e`` with ``tau_e = delay_steps[e] * dt_ms``."""
-    delays = np.asarray(edges.delay_steps, dtype=np.int64)
+    r"""``T_loop = sum_{e in loop} tau_e`` with ``tau_e = delay_steps[e] * dt_ms``.
+
+    Valid only for a single-cycle one-neighbor ring (one outgoing edge per
+    neuron); summing all edges on multi-neighbor graphs overcounts ``T_loop``.
+    """
+    delays = np.asarray(resolve_edge_delay_steps(edges), dtype=np.int64)
     return float(delays.sum() * float(dt_ms))
 
 
@@ -202,7 +252,7 @@ def build_cell_circuit(
 
 
 def factorial_design_matrix() -> tuple[np.ndarray, list[CellKey]]:
-    """Effect-coded 2×2 design: columns [1, L, D, L×D]."""
+    """Treatment-coded (0/1 dummy) 2×2 design: columns [1, L, D, L×D]."""
     rows = []
     keys: list[CellKey] = []
     for length in ("short", "long"):
@@ -246,7 +296,7 @@ def detect_curve_peaks(
     for i, lag in enumerate(lags):
         left = excess[i - 1] if i > 0 else -1.0
         right = excess[i + 1] if i + 1 < len(lags) else -1.0
-        if excess[i] >= left and excess[i] >= right and excess[i] >= min_excess:
+        if excess[i] > left and excess[i] > right and excess[i] >= min_excess:
             peaks.append({"lag_steps": float(lag), "excess_mx": float(excess[i])})
     return peaks
 

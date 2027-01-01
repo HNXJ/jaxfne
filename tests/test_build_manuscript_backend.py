@@ -232,3 +232,138 @@ def test_markdown_table_preserves_inline_and_escaped_pipes():
     ]
     for raw, want in cases:
         assert bm._split_table_row(raw) == want
+
+
+# ---- fail-closed hardening tests ----
+
+
+@pytest.mark.parametrize("content, match", [
+    ("# References\n\nNo DOIs here.\n", "no DOIs found"),
+    ("Stub doi:10.1/a in text.\n", "malformed DOIs"),
+    ("Trailing dot doi:10.1000/abc. in text.\n", "malformed DOIs"),
+    ("Unmatched paren doi:10.1000/abc) in text.\n", "malformed DOIs"),
+    ("Unmatched open doi:10.1000/abc(1 in text.\n", "malformed DOIs"),
+])
+def test_validate_doi_syntax_non_vacuous_and_rejects_malformed(monkeypatch, tmp_path, content, match):
+    refs = tmp_path / "docs/reference/references.md"
+    refs.parent.mkdir(parents=True)
+    refs.write_text(content, encoding="utf-8")
+    monkeypatch.setattr(bm, "ROOT", tmp_path)
+    with pytest.raises(SystemExit, match=match):
+        bm.validate_doi_syntax()
+
+
+def test_validate_doi_syntax_accepts_balanced_paren_doi_link(monkeypatch, tmp_path):
+    refs = tmp_path / "docs/reference/references.md"
+    refs.parent.mkdir(parents=True)
+    refs.write_text(
+        "[doi:10.1016/S0006-3495(61)86902-6](https://doi.org/10.1016/S0006-3495(61)86902-6)\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(bm, "ROOT", tmp_path)
+    bm.validate_doi_syntax()
+
+
+def test_verify_figs_fails_closed_on_missing_fig_and_bad_receipt(monkeypatch, tmp_path):
+    fig_path = tmp_path / "fig1.png"
+    receipt = tmp_path / "artifacts/publication/polish/fig1_polish_receipt.json"
+    receipt.parent.mkdir(parents=True)
+    monkeypatch.setattr(bm, "ROOT", tmp_path)
+    monkeypatch.setattr(bm, "FIG_MAP", {1: fig_path})
+
+    # Missing figure fails before reading receipt or hashing
+    with pytest.raises(SystemExit, match="missing figure"):
+        bm.verify_figs()
+
+    # Missing polish receipt fails closed
+    fig_path.write_bytes(b"png-bytes")
+    with pytest.raises(SystemExit, match="missing polish receipt"):
+        bm.verify_figs()
+
+    # Missing/falsy hash key fails closed
+    receipt.write_text('{"png_sha256": ""}', encoding="utf-8")
+    with pytest.raises(SystemExit, match="missing a valid 64-hex"):
+        bm.verify_figs()
+
+    # Non-object receipt fails closed
+    receipt.write_text("[]", encoding="utf-8")
+    with pytest.raises(SystemExit, match="not a JSON object"):
+        bm.verify_figs()
+
+    # Mismatched sha fails closed
+    receipt.write_text('{"png_sha256": "' + "0" * 64 + '"}', encoding="utf-8")
+    with pytest.raises(SystemExit, match="SHA mismatch"):
+        bm.verify_figs()
+
+
+def test_patch_pdf_determinism_preserves_lengths_and_two_element_id():
+    id_a = b"a1" * 16
+    id_b = b"b2" * 16
+    sample = (
+        b"/CreationDate (D:20250102030405Z) "
+        b"/ModDate (D:20250102030405+05'30') "
+        b"/ID [<" + id_a + b"><" + id_b + b">]"
+    )
+    patched = bm._patch_pdf_determinism(sample)
+    assert len(patched) == len(sample)
+    assert b"/CreationDate (D:20261206000000Z)" in patched
+    assert b"/ModDate (D:20261206000000+00'00')" in patched
+    assert b"/ID [<" + b"0" * 32 + b"><" + b"0" * 32 + b">]" in patched
+
+    # Variable-length date is left untouched instead of shifting xref byte offsets
+    odd = b"/CreationDate (D:20250102)"
+    assert bm._patch_pdf_determinism(odd) == odd
+
+
+def test_reportlab_missing_or_corrupt_figure_fails_closed(monkeypatch, tmp_path):
+    try:
+        import reportlab  # noqa: F401
+    except ImportError:
+        pytest.skip("reportlab not installed")
+    parts_dir = tmp_path / "artifacts/programme/paper/publication/manuscript"
+    parts_dir.mkdir(parents=True)
+    fig_path = tmp_path / "artifacts/figures/publication/final/fig01.png"
+    fig_path.parent.mkdir(parents=True)
+    for name in bm.ORDER:
+        body = f"# {name.title()}\n\nOk.\n"
+        if name == "results":
+            body = f"# Results\n\n![]({fig_path.as_posix()})\n\n*Figure 1 — caption*\n"
+        (parts_dir / f"{name}.md").write_text(body, encoding="utf-8")
+
+    monkeypatch.setattr(bm, "ROOT", tmp_path)
+    monkeypatch.setattr(bm, "verify_figs", lambda: None)
+    monkeypatch.setattr(bm, "validate_doi_syntax", lambda: None)
+    monkeypatch.setattr(bm, "inject", lambda md: md)
+
+    with pytest.raises(SystemExit, match="missing figure image"):
+        bm.build(tmp_path / "out.pdf", backend="reportlab")
+
+    fig_path.write_bytes(b"not-a-valid-png")
+    with pytest.raises(SystemExit, match="failed to embed figure"):
+        bm.build(tmp_path / "out2.pdf", backend="reportlab")
+
+
+def test_tex_output_fails_closed_when_pandoc_missing_or_fails(monkeypatch, tmp_path):
+    parts_dir = tmp_path / "artifacts/programme/paper/publication/manuscript"
+    parts_dir.mkdir(parents=True)
+    for name in bm.ORDER:
+        (parts_dir / f"{name}.md").write_text(f"# {name.title()}\n\nOk.\n", encoding="utf-8")
+    monkeypatch.setattr(bm, "ROOT", tmp_path)
+    monkeypatch.setattr(bm, "verify_figs", lambda: None)
+    monkeypatch.setattr(bm, "validate_doi_syntax", lambda: None)
+
+    monkeypatch.setattr(bm.shutil, "which", lambda _cmd: None)
+    with pytest.raises(SystemExit, match="pandoc is required"):
+        bm.build(tmp_path / "out.tex", backend="auto")
+
+    with pytest.raises(SystemExit, match="cannot produce .tex"):
+        bm.build(tmp_path / "out.tex", backend="reportlab")
+
+    monkeypatch.setattr(bm.shutil, "which", lambda cmd: "/usr/bin/pandoc" if cmd == "pandoc" else None)
+    monkeypatch.setattr(
+        bm.subprocess,
+        "run",
+        lambda cmd, **_kw: subprocess.CompletedProcess(cmd, 1, stdout=b"", stderr=b"boom"),
+    )
+    with pytest.raises(SystemExit, match="pandoc failed to produce"):
+        bm.build(tmp_path / "out.tex", backend="pandoc")

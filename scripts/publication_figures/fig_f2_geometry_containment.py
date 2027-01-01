@@ -30,7 +30,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Arc, Rectangle
 
-from _pub_figure_common import repo_root, repo_sha, sha256_file, utc_now_iso
+from _pub_figure_common import load_json_strict, repo_root, repo_sha, sha256_file, utc_now_iso
 
 AT_ID = "AT-10-N20"
 
@@ -211,7 +211,12 @@ def containment_checks(expected: dict[str, Any], realized: dict[str, Any]) -> di
     for i, key in enumerate(zip(area.tolist(), layer.tolist())):
         box = expected["boxes"].get(key)
         p = realized["positions"][i]
-        if box is None or np.any(p < box[:, 0] - POSITION_EPS_MM) or np.any(p > box[:, 1] + POSITION_EPS_MM):
+        if (
+            box is None
+            or not np.all(np.isfinite(p))
+            or np.any(p < box[:, 0] - POSITION_EPS_MM)
+            or np.any(p > box[:, 1] + POSITION_EPS_MM)
+        ):
             outside += 1
     if realized["column_height_mm"] != COLUMN_HEIGHT_MM:
         outside += len(rows)
@@ -245,7 +250,7 @@ def validate_receipt(path: Path) -> dict[str, Any]:
     """Load the atlas receipt; refuse unless it is AT-10-N20 at the live spec_digest."""
     from artifacts.atlas.at_manifest import manifest
 
-    receipt = json.loads(path.read_text(encoding="utf-8"))
+    receipt = load_json_strict(path)
     if receipt.get("at_id") != AT_ID:
         _refuse(f"receipt at_id {receipt.get('at_id')!r} is not {AT_ID}")
     live = manifest(AT_ID)["spec_digest"]
@@ -368,7 +373,7 @@ def draw_panel_c(ax: Any, expected: dict, realized: dict) -> dict[str, Any]:
         ax.text(xs[i], 0.0, a, rotation=90, fontsize=6, ha="center", va="center",
                 color="#222222", zorder=4,
                 bbox={"boxstyle": "square,pad=0.15", "fc": "white", "ec": "none"})
-    reach = max(abs(centre[b] - centre[a]) for a, b in pairs) * 0.25
+    reach = float(np.max([abs(centre[b] - centre[a]) for a, b in pairs])) * 0.25
     ax.set_ylim(-reach - 1.0, reach + 1.0)
     ax.set_xlim(xs[0] - 1.2, xs[-1] + 1.2)
     ax.set_yticks([])

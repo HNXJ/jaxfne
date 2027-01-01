@@ -1,0 +1,941 @@
+"""Guard tests for JDNA PseudoGenome validation, development, compression, and reporting."""
+from __future__ import annotations
+
+import dataclasses
+import math
+
+import numpy as np
+import pytest
+
+from jaxfne.jdna import (
+    AreaGenome,
+    ConnectionRuleGenome,
+    LayerGenome,
+    PseudoGenome,
+    compress_to_jdna,
+    develop,
+    expand_area_connection_rules,
+    genome_rules_hash,
+    jdna_compression_report,
+    pseudogenome_from_dict,
+    validate_genome,
+)
+from jaxfne.jdna.genome import _allocate_counts, _canonical, _check_realized_constraints
+from jaxfne.neuronal_tensor import (
+    Area,
+    AreaConnection,
+    Geometry3D,
+    InterConnection,
+    Layer,
+    NeuronalTensor,
+    NeuronType,
+    PlasticParams,
+    Pose3D,
+    StaticParams,
+)
+
+
+def _simple_genome(**overrides) -> PseudoGenome:
+    layer = LayerGenome(
+        name="L1",
+        n_neurons=20,
+        depth_band=(0.0, 1.0),
+        cell_type_fractions={"E": 0.8, "PV": 0.2},
+    )
+    area = AreaGenome(name="A", layers=(layer,))
+    defaults = {"name": "g", "areas": (area,), "mechanism_tau_ms": {"AMPA": 2.0}}
+    defaults.update(overrides)
+    return PseudoGenome(**defaults)
+
+
+def _simple_tensor(
+    *,
+    emitter: str | None = None,
+    emitter_params: dict | None = None,
+    geom_value_tag: str = "relative",
+    pose_value_tag: str = "relative",
+    inter_connections: tuple[InterConnection, ...] = (),
+    area_connections: tuple[AreaConnection, ...] = (),
+    neuron_types: list[NeuronType] | None = None,
+) -> NeuronalTensor:
+    nts = neuron_types if neuron_types is not None else [
+        NeuronType.make("E", fraction=0.8, emitter=emitter, emitter_params=emitter_params),
+        NeuronType.make("PV", fraction=0.2, emitter=emitter),
+    ]
+    layer = Layer(
+        name="L1",
+        neuron_types=nts,
+        geometry=Geometry3D(
+            distribution="uniform_random",
+            x_range=(0.0, 1.0),
+            y_range=(0.0, 1.0),
+            z_range=(0.0, 1.0),
+            value_tag=geom_value_tag,
+        ),
+        n_neurons=20,
+    )
+    area = Area(
+        name="A",
+        layers=[layer],
+        inter_connections=list(inter_connections),
+        pose=Pose3D(plane="xy", rotation_deg=0.0, translation=(0.0, 0.0, 0.0), value_tag=pose_value_tag),
+    )
+    return NeuronalTensor(areas=[area], area_connections=list(area_connections), name="src")
+
+
+# ---------------------------------------------------------------------------
+# H1: conflicting static parameters in compress_to_jdna
+# ---------------------------------------------------------------------------
+
+
+def test_h1_compress_rejects_conflicting_dt_ms():
+    c1 = InterConnection("L1", "E", "L1", "PV", "AMPA", static=StaticParams(dT_ms=2.0))
+    c2 = InterConnection("L1", "E", "L1", "E", "AMPA", static=StaticParams(dT_ms=5.0))
+    t = _simple_tensor(inter_connections=(c1, c2))
+    with pytest.raises(ValueError, match="dT_ms.*AMPA"):
+        compress_to_jdna(t)
+
+
+def test_h1_compress_rejects_conflicting_reversal_potentials():
+    c1 = InterConnection(
+        "L1", "E", "L1", "PV", "AMPA",
+        static=StaticParams(dT_ms=2.0, reversal_potentials_mV={"AMPA": 0.0}),
+    )
+    c2 = InterConnection(
+        "L1", "E", "L1", "E", "AMPA",
+        static=StaticParams(dT_ms=2.0, reversal_potentials_mV={"AMPA": -10.0}),
+    )
+    t = _simple_tensor(inter_connections=(c1, c2))
+    with pytest.raises(ValueError, match="reversal_potentials_mV.*AMPA"):
+        compress_to_jdna(t)
+
+
+def test_h1_compress_accepts_matching_static_within_tol():
+    c1 = InterConnection(
+        "L1", "E", "L1", "PV", "AMPA",
+        static=StaticParams(dT_ms=2.0, reversal_potentials_mV={"AMPA": 0.0}),
+    )
+    c2 = InterConnection(
+        "L1", "E", "L1", "E", "AMPA",
+        static=StaticParams(dT_ms=2.0 + 5e-13, reversal_potentials_mV={"AMPA": 5e-13}),
+    )
+    g = compress_to_jdna(_simple_tensor(inter_connections=(c1, c2)))
+    assert math.isclose(g.mechanism_tau_ms["AMPA"], 2.0, rel_tol=0.0, abs_tol=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# H2: conflicting emitter and emitter_params in compress_to_jdna
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("e1,e2", [
+    ("adex", "lif"),
+    (None, "adex"),
+    ("adex", None),
+])
+def test_h2_compress_rejects_conflicting_emitter(e1, e2):
+    nts = [
+        NeuronType.make("E", fraction=0.8, emitter=e1),
+        NeuronType.make("PV", fraction=0.2, emitter=e2),
+    ]
+    with pytest.raises(ValueError, match="emitter"):
+        compress_to_jdna(_simple_tensor(neuron_types=nts))
+
+
+def test_h2_compress_rejects_conflicting_emitter_params():
+    l1 = Layer(
+        name="L1",
+        neuron_types=[NeuronType.make("E", fraction=1.0, emitter="adex", emitter_params={"b_pA": 10.0})],
+        geometry=Geometry3D("uniform_random", (0.0, 1.0), (0.0, 1.0), (0.0, 0.5)),
+        n_neurons=10,
+    )
+    l2 = Layer(
+        name="L2",
+        neuron_types=[NeuronType.make("E", fraction=1.0, emitter="adex", emitter_params={"b_pA": 25.0})],
+        geometry=Geometry3D("uniform_random", (0.0, 1.0), (0.0, 1.0), (0.5, 1.0)),
+        n_neurons=10,
+    )
+    t = NeuronalTensor(areas=[Area(name="A", layers=[l1, l2])], name="src")
+    with pytest.raises(ValueError, match="emitter_params"):
+        compress_to_jdna(t)
+
+
+def test_h2_compress_rejects_partial_emitter_params():
+    l1 = Layer(
+        name="L1",
+        neuron_types=[NeuronType.make("E", fraction=1.0, emitter="adex", emitter_params={"b_pA": 10.0})],
+        geometry=Geometry3D("uniform_random", (0.0, 1.0), (0.0, 1.0), (0.0, 0.5)),
+        n_neurons=10,
+    )
+    l2 = Layer(
+        name="L2",
+        neuron_types=[NeuronType.make("E", fraction=1.0, emitter="adex", emitter_params=None)],
+        geometry=Geometry3D("uniform_random", (0.0, 1.0), (0.0, 1.0), (0.5, 1.0)),
+        n_neurons=10,
+    )
+    t = NeuronalTensor(areas=[Area(name="A", layers=[l1, l2])], name="src")
+    with pytest.raises(ValueError, match="emitter_params"):
+        compress_to_jdna(t)
+
+
+# ---------------------------------------------------------------------------
+# H3: parallel rules, rule count mismatch, None vs non-None in report
+# ---------------------------------------------------------------------------
+
+
+def test_h3_report_compares_parallel_rules_without_overwriting():
+    c1 = InterConnection("L1", "E", "L1", "PV", "AMPA", static=StaticParams(dT_ms=2.0), plastic=PlasticParams(w_mech=1.0))
+    c2 = InterConnection("L1", "E", "L1", "PV", "AMPA", static=StaticParams(dT_ms=2.0), plastic=PlasticParams(w_mech=5.0))
+    src = _simple_tensor(inter_connections=(c1, c2))
+    g_match = compress_to_jdna(src)
+    rep_ok = jdna_compression_report(src, g_match, dev_seed=0)
+    assert rep_ok["rules_match"] is True
+    assert rep_ok["rule_count_mismatches"] == 0
+    assert rep_ok["max_weight_err"] == 0.0
+
+    # Alter first parallel rule (which would be overwritten by a single-value dict).
+    area_g = g_match.areas[0]
+    r0, r1 = area_g.inter_connections
+    bad_g = dataclasses.replace(
+        g_match,
+        areas=(dataclasses.replace(area_g, inter_connections=(dataclasses.replace(r0, w_mech=9.0), r1)),),
+    )
+    # Sorted parallel comparison pairs (1, 5) with (5, 9) -> max err 4.0
+    # (a single-value dict overwriting r0 with r1 would report 0.0).
+    rep_bad = jdna_compression_report(src, bad_g, dev_seed=0)
+    assert rep_bad["max_weight_err"] == pytest.approx(4.0)
+
+
+def test_h3_report_flags_rule_count_mismatch():
+    c1 = InterConnection("L1", "E", "L1", "PV", "AMPA", static=StaticParams(dT_ms=2.0), plastic=PlasticParams(w_mech=1.0))
+    c2 = InterConnection("L1", "E", "L1", "PV", "AMPA", static=StaticParams(dT_ms=2.0), plastic=PlasticParams(w_mech=2.0))
+    src = _simple_tensor(inter_connections=(c1, c2))
+    g_one = _simple_genome(
+        areas=(AreaGenome(name="A", layers=(LayerGenome("L1", 20, (0.0, 1.0), {"E": 0.8, "PV": 0.2}),),
+                          inter_connections=(ConnectionRuleGenome("L1", "E", "L1", "PV", "AMPA", w_mech=2.0),)),),
+    )
+    rep = jdna_compression_report(src, g_one, dev_seed=0)
+    assert rep["rules_match"] is False
+    assert rep["rule_count_mismatches"] == 1
+
+
+def test_h3_report_flags_none_vs_declared_probability_and_delay():
+    c = InterConnection(
+        "L1", "E", "L1", "PV", "AMPA",
+        static=StaticParams(dT_ms=2.0),
+        probability=None,
+        delay_ms=None,
+    )
+    src = _simple_tensor(inter_connections=(c,))
+    g = _simple_genome(
+        areas=(AreaGenome(
+            name="A",
+            layers=(LayerGenome("L1", 20, (0.0, 1.0), {"E": 0.8, "PV": 0.2}),),
+            inter_connections=(ConnectionRuleGenome("L1", "E", "L1", "PV", "AMPA", probability=0.5, delay_ms=2.0),),
+        ),),
+    )
+    rep = jdna_compression_report(src, g, dev_seed=0)
+    assert math.isinf(rep["max_prob_err"])
+    assert math.isinf(rep["max_delay_err"])
+    assert rep["rules_match"] is False
+
+
+# ---------------------------------------------------------------------------
+# H4: fraction_jitter_sigma validation
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("bad_sigma", [float("nan"), float("inf"), float("-inf"), True, False, "0.1", -0.01])
+def test_h4_develop_rejects_invalid_fraction_jitter_sigma(bad_sigma):
+    g = _simple_genome()
+    with pytest.raises(ValueError, match="fraction_jitter_sigma"):
+        develop(g, seed=0, development_parameters={"fraction_jitter_sigma": bad_sigma})
+
+
+# ---------------------------------------------------------------------------
+# M9: compress_to_jdna rejects calibrated value_tag explicitly
+# ---------------------------------------------------------------------------
+
+
+def test_m9_compress_rejects_calibrated_geometry_value_tag():
+    t = _simple_tensor(geom_value_tag="calibrated")
+    with pytest.raises(ValueError, match=r"value_tag.*relative"):
+        compress_to_jdna(t)
+
+
+def test_m9_compress_rejects_calibrated_pose_value_tag():
+    t = _simple_tensor(pose_value_tag="calibrated")
+    with pytest.raises(ValueError, match=r"value_tag.*relative"):
+        compress_to_jdna(t)
+
+
+# ---------------------------------------------------------------------------
+# M10: bool/str rejected in _unit_float, decay, traversal_ms
+# ---------------------------------------------------------------------------
+
+
+def _rule_genome(**rule_overrides) -> PseudoGenome:
+    l_a = LayerGenome("L", 10, (0.0, 1.0), {"E": 1.0})
+    rule = {
+        "kind": "exponential_distance",
+        "positions": {"A": 0.0, "B": 1.0},
+        "p_max": 0.5,
+        "decay": 0.5,
+        "traversal_ms": 5.0,
+        "source": {"layer": "L", "neuron_type": "E"},
+        "targets": [{"layer": "L", "neuron_type": "E"}],
+        "mechanism": "AMPA",
+    }
+    rule.update(rule_overrides)
+    return PseudoGenome(
+        name="g",
+        areas=(AreaGenome("A", (l_a,)), AreaGenome("B", (l_a,))),
+        area_connection_rules=(rule,),
+        mechanism_tau_ms={"AMPA": 2.0},
+    )
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("p_max", True),
+    ("p_max", "0.5"),
+    ("p_min", True),
+    ("p_min", "0.1"),
+    ("decay", True),
+    ("decay", "0.5"),
+    ("traversal_ms", False),
+    ("traversal_ms", "5.0"),
+    ("positions", {"A": False, "B": 1.0}),
+    ("positions", {"A": "0.0", "B": 1.0}),
+])
+def test_m10_expand_rules_rejects_bool_and_str(field, bad):
+    with pytest.raises(ValueError):
+        expand_area_connection_rules(_rule_genome(**{field: bad}))
+
+
+# ---------------------------------------------------------------------------
+# M11: strict ints and finite real scalars
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("bad_n", [True, False, 10.0, 10.5, "10"])
+def test_m11_n_neurons_rejects_non_strict_int(bad_n):
+    raw = {
+        "name": "g",
+        "areas": [{"name": "A", "layers": [{
+            "name": "L1", "n_neurons": bad_n, "depth_band": [0.0, 1.0],
+            "cell_type_fractions": {"E": 1.0},
+        }]}],
+    }
+    with pytest.raises(ValueError, match="n_neurons"):
+        pseudogenome_from_dict(raw)
+
+    g = PseudoGenome(
+        name="g",
+        areas=(AreaGenome("A", (LayerGenome("L1", bad_n, (0.0, 1.0), {"E": 1.0}),)),),
+    )
+    with pytest.raises(ValueError, match="n_neurons"):
+        validate_genome(g)
+
+
+@pytest.mark.parametrize("bad_val", [True, "0.5", float("nan"), float("inf")])
+def test_m11_validate_genome_rejects_non_finite_or_bool_str_scalars(bad_val):
+    g_depth = PseudoGenome("g", areas=(AreaGenome("A", (LayerGenome("L1", 10, (bad_val, 1.0), {"E": 1.0}),)),))
+    with pytest.raises(ValueError, match="depth_band"):
+        validate_genome(g_depth)
+
+    g_frac = PseudoGenome("g", areas=(AreaGenome("A", (LayerGenome("L1", 10, (0.0, 1.0), {"E": bad_val}),)),))
+    with pytest.raises(ValueError, match="fraction"):
+        validate_genome(g_frac)
+
+    g_tol = PseudoGenome("g", areas=(AreaGenome("A", (LayerGenome(
+        "L1", 10, (0.0, 1.0), {"E": 1.0}, fraction_tolerance={"E": (bad_val, 1.0)},
+    ),)),))
+    with pytest.raises(ValueError, match="tolerance"):
+        validate_genome(g_tol)
+
+    g_tau = _simple_genome(mechanism_tau_ms={"AMPA": bad_val})
+    with pytest.raises(ValueError, match="mechanism_tau_ms"):
+        validate_genome(g_tau)
+
+    g_rot = PseudoGenome("g", areas=(AreaGenome(
+        "A", (LayerGenome("L1", 10, (0.0, 1.0), {"E": 1.0}),),
+        pose={"rotation_deg": bad_val},
+    ),))
+    with pytest.raises(ValueError, match="rotation_deg"):
+        validate_genome(g_rot)
+
+    g_tr = PseudoGenome("g", areas=(AreaGenome(
+        "A", (LayerGenome("L1", 10, (0.0, 1.0), {"E": 1.0}),),
+        pose={"translation": (bad_val, 0.0, 0.0)},
+    ),))
+    with pytest.raises(ValueError, match="translation"):
+        validate_genome(g_tr)
+
+
+@pytest.mark.parametrize("bad_rs", [0.0, -1.0, float("nan"), float("inf"), True, "1.0"])
+def test_m11_relative_sizes_must_be_finite_and_positive(bad_rs):
+    g = PseudoGenome("g", areas=(AreaGenome("A", (LayerGenome(
+        "L1", 10, (0.0, 1.0), {"E": 1.0}, relative_sizes={"E": bad_rs},
+    ),)),))
+    with pytest.raises(ValueError, match="relative_sizes"):
+        validate_genome(g)
+
+
+@pytest.mark.parametrize("bad_tr", ["000", {"x": 0}, 123, (0.0, 1.0)])
+def test_m11_pose_translation_must_be_3_element_list_or_tuple(bad_tr):
+    g = PseudoGenome("g", areas=(AreaGenome(
+        "A", (LayerGenome("L1", 10, (0.0, 1.0), {"E": 1.0}),),
+        pose={"translation": bad_tr},
+    ),))
+    with pytest.raises(ValueError, match="translation"):
+        validate_genome(g)
+
+
+@pytest.mark.parametrize("bad_tau", [True, False, "2.0"])
+def test_m11_from_dict_mechanism_tau_rejects_bool_str(bad_tau):
+    raw = {
+        "name": "g",
+        "areas": [{"name": "A", "layers": [{
+            "name": "L1", "n_neurons": 10, "depth_band": [0.0, 1.0],
+            "cell_type_fractions": {"E": 1.0},
+        }]}],
+        "mechanism_tau_ms": {"AMPA": bad_tau},
+    }
+    with pytest.raises(ValueError, match="mechanism_tau_ms"):
+        pseudogenome_from_dict(raw)
+
+
+# ---------------------------------------------------------------------------
+# M12: validate_genome validates probability, delay_ms, in_degree, sampling
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("extra", [
+    {"probability": 0.0},
+    {"probability": 1.5},
+    {"probability": True},
+    {"delay_ms": -1.0},
+    {"delay_ms": True},
+    {"sampling": "bogus"},
+    {"in_degree": 0},
+    {"in_degree": True},
+    {"probability": 0.5, "in_degree": 3},
+    {"sampling": "fixed_indegree"},
+    {"sampling": "bernoulli", "in_degree": 3},
+])
+def test_m12_validate_genome_checks_area_connection_rule_fields(extra):
+    layer = LayerGenome("L1", 20, (0.0, 1.0), {"E": 1.0})
+    entry = {
+        "source_area": "A", "source_layer": "L1", "source_neuron_type": "E",
+        "target_area": "A", "target_layer": "L1", "target_neuron_type": "E",
+        "mechanism": "AMPA",
+        **extra,
+    }
+    g = PseudoGenome("g", areas=(AreaGenome("A", (layer,)),), area_connections=(entry,))
+    with pytest.raises(ValueError):
+        validate_genome(g)
+
+
+@pytest.mark.parametrize("extra", [
+    {"probability": 0.0},
+    {"probability": 1.5},
+    {"delay_ms": -1.0},
+    {"sampling": "bogus"},
+    {"in_degree": 0},
+    {"probability": 0.5, "in_degree": 3},
+    {"sampling": "fixed_indegree"},
+    {"sampling": "bernoulli", "in_degree": 3},
+])
+def test_m12_validate_genome_checks_inter_connection_rule_fields(extra):
+    layer = LayerGenome("L1", 20, (0.0, 1.0), {"E": 1.0})
+    rule = ConnectionRuleGenome("L1", "E", "L1", "E", "AMPA", **extra)
+    g = PseudoGenome("g", areas=(AreaGenome("A", (layer,), inter_connections=(rule,)),))
+    with pytest.raises(ValueError):
+        validate_genome(g)
+
+
+# ---------------------------------------------------------------------------
+# M13: _allocate_counts renormalizes base for large n
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("frac", [0.3333331, 0.3333336])
+def test_m13_allocate_counts_large_n_exact_sum(frac):
+    import jax
+
+    layer = LayerGenome(
+        name="L1",
+        n_neurons=10_000_000,
+        depth_band=(0.0, 1.0),
+        cell_type_fractions={"A": frac, "B": frac, "C": frac},
+    )
+    counts = _allocate_counts(layer, 0.0, jax.random.PRNGKey(0))
+    assert sum(counts.values()) == 10_000_000
+
+
+# ---------------------------------------------------------------------------
+# M14: compress_to_jdna rejects duplicate nt.name and bad fractions
+# ---------------------------------------------------------------------------
+
+
+def test_m14_compress_rejects_duplicate_neuron_type_name():
+    nts = [NeuronType.make("E", fraction=0.5), NeuronType.make("E", fraction=0.5)]
+    with pytest.raises(ValueError, match="duplicate neuron type"):
+        compress_to_jdna(_simple_tensor(neuron_types=nts))
+
+
+def test_m14_compress_rejects_mixed_none_fractions():
+    nts = [NeuronType.make("E", fraction=0.8), NeuronType.make("PV", fraction=None)]
+    with pytest.raises(ValueError, match="mixes None"):
+        compress_to_jdna(_simple_tensor(neuron_types=nts))
+
+
+@pytest.mark.parametrize("bad_frac", [-0.2, float("nan"), float("inf"), True])
+def test_m14_compress_rejects_negative_or_nonfinite_fractions(bad_frac):
+    nt_e = NeuronType.make("E", fraction=0.5)
+    object.__setattr__(nt_e, "fraction", bad_frac)
+    nt_pv = NeuronType.make("PV", fraction=0.5)
+    with pytest.raises(ValueError, match="fraction"):
+        compress_to_jdna(_simple_tensor(neuron_types=[nt_e, nt_pv]))
+
+
+# ---------------------------------------------------------------------------
+# M15: jdna_compression_report empty and mismatched layers
+# ---------------------------------------------------------------------------
+
+
+def test_m15_report_handles_empty_and_mismatched_layers(monkeypatch):
+    from jaxfne.jdna import genome as gn
+
+    empty_t = NeuronalTensor(areas=[], area_connections=[], name="empty")
+    g = _simple_genome()
+    rep_mismatch = jdna_compression_report(empty_t, g, dev_seed=0)
+    assert rep_mismatch["layers_match"] is False
+    assert rep_mismatch["max_layer_count_err"] == 20
+
+    monkeypatch.setattr(gn, "develop", lambda *_a, **_kw: empty_t)
+    rep_empty = jdna_compression_report(empty_t, PseudoGenome(name="empty", areas=()), dev_seed=0)
+    assert rep_empty["layers_match"] is True
+    assert rep_empty["max_layer_count_err"] == 0
+
+
+# ---------------------------------------------------------------------------
+# LOW guards
+# ---------------------------------------------------------------------------
+
+
+def test_low_canonical_handles_numpy_scalars_and_rejects_key_collisions():
+    out = _canonical({"i": np.int64(3), "f": np.float32(1.5), "b": np.bool_(True)})
+    assert type(out["i"]) is int and out["i"] == 3
+    assert type(out["f"]) is float and out["f"] == 1.5
+    assert type(out["b"]) is bool and out["b"] is True
+
+    with pytest.raises(ValueError, match="colliding"):
+        _canonical({1: "a", "1": "b"})
+
+
+def test_low_genome_rules_hash_rejects_nan():
+    g = _simple_genome(development_parameters={"x": float("nan")})
+    with pytest.raises(ValueError):
+        genome_rules_hash(g)
+
+
+@pytest.mark.parametrize("overrides", [
+    {"positions": ["A", "B"]},
+    {"positions": {1: 0.0, "1": 1.0}},
+    {"source": "not-a-mapping"},
+    {"source": {"layer": "L"}},
+    {"targets": []},
+    {"targets": "LE"},
+    {"targets": [{"layer": "L"}]},
+])
+def test_low_expand_rules_validates_container_shapes(overrides):
+    with pytest.raises(ValueError):
+        expand_area_connection_rules(_rule_genome(**overrides))
+
+
+@pytest.mark.parametrize("bad_seed", [True, False, 1.5, "0"])
+def test_low_develop_rejects_non_strict_int_seed(bad_seed):
+    with pytest.raises(ValueError, match="seed"):
+        develop(_simple_genome(), seed=bad_seed)
+
+
+def test_compress_to_jdna_preserves_integer_in_degree_for_fixed_indegree():
+    c = InterConnection(
+        "L1", "E", "L1", "PV", "AMPA",
+        static=StaticParams(dT_ms=2.0),
+        sampling="fixed_indegree",
+        in_degree=4,
+    )
+    ac = AreaConnection(
+        "A", "L1", "E", "A", "L1", "PV",
+        mechanism="AMPA",
+        static=StaticParams(dT_ms=2.0),
+        sampling="fixed_indegree",
+        in_degree=5,
+    )
+    src = _simple_tensor(inter_connections=(c,), area_connections=(ac,))
+    g = compress_to_jdna(src)
+    assert type(g.areas[0].inter_connections[0].in_degree) is int
+    assert g.areas[0].inter_connections[0].in_degree == 4
+    assert type(g.area_connections[0]["in_degree"]) is int
+    assert g.area_connections[0]["in_degree"] == 5
+    rep = jdna_compression_report(src, g, dev_seed=0)
+    assert rep["rules_match"] is True
+
+
+def test_report_canonicalizes_numpy_scalars():
+    src = _simple_tensor()
+    g = _simple_genome(development_parameters={"fraction_jitter_sigma": np.float32(0.0)})
+    rep = jdna_compression_report(src, g, dev_seed=0)
+    assert rep["genome_bytes"] > 0
+
+
+# ---------------------------------------------------------------------------
+# Pinned behaviors preserved
+# ---------------------------------------------------------------------------
+
+
+def test_pinned_behaviors_preserved():
+    # validate_genome does not require mechanism_tau_ms
+    g = _simple_genome(mechanism_tau_ms={})
+    validate_genome(g)
+
+    # area_connections omitting mechanism defaults to monotonic_cable_synapse
+    g_conn = _simple_genome(
+        area_connections=({
+            "source_area": "A", "source_layer": "L1", "source_neuron_type": "E",
+            "target_area": "A", "target_layer": "L1", "target_neuron_type": "PV",
+        },),
+        mechanism_tau_ms={"monotonic_cable_synapse": 1.0},
+    )
+    t = develop(g_conn, seed=0)
+    assert t.area_connections[0].mechanism == "monotonic_cable_synapse"
+
+    # _check_realized_constraints requires >= 1 cell when frac > 0.0
+    from types import SimpleNamespace as NS
+
+    decl = NS(areas=[NS(name="A", layers=[NS(
+        name="L1", n_neurons=10,
+        cell_type_fractions={"E": 0.99, "PV": 0.01},
+        fraction_tolerance={"E": (0.9, 1.0), "PV": (0.0, 0.1)},
+    )])])
+    realized = NS(areas=[NS(name="A", layers=[NS(
+        name="L1", n_neurons=10,
+        neuron_types=[NS(name="E", fraction=1.0), NS(name="PV", fraction=0.0)],
+    )])])
+    with pytest.raises(ValueError, match="PV"):
+        _check_realized_constraints(decl, realized)
+
+    # genome_rules_hash omits empty/None optional keys (matches pinned canonical prefix)
+    assert genome_rules_hash(g) == genome_rules_hash(
+        PseudoGenome(name=g.name, areas=g.areas, mechanism_tau_ms={}, emitter=None, emitter_params={})
+    )
+
+
+# ---------------------------------------------------------------------------
+# Scalar-guard matrix and genome.py contract regressions
+# ---------------------------------------------------------------------------
+
+def _odd_scalar_matrix():
+    import jax.numpy as jnp
+
+    return [
+        True,
+        False,
+        np.bool_(True),
+        np.array(True),
+        jnp.bool_(True),
+        10**400,
+        1 + 2j,
+        b"12",
+        bytearray(b"12"),
+        np.str_("0.5"),
+        np.bytes_(b"0.5"),
+        np.array("0.5"),
+        np.array(0.5, dtype=object),
+        np.object_(True),
+        np.object_("0.5"),
+    ]
+
+
+@pytest.mark.parametrize("bad", _odd_scalar_matrix())
+def test_probability_rejects_odd_scalars_with_value_error(bad):
+    layer = LayerGenome("L1", 20, (0.0, 1.0), {"E": 1.0})
+    entry = {
+        "source_area": "A", "source_layer": "L1", "source_neuron_type": "E",
+        "target_area": "A", "target_layer": "L1", "target_neuron_type": "E",
+        "mechanism": "AMPA",
+        "probability": bad,
+    }
+    g = PseudoGenome(
+        "g",
+        areas=(AreaGenome("A", (layer,)),),
+        area_connections=(entry,),
+        mechanism_tau_ms={"AMPA": 2.0},
+    )
+    with pytest.raises(ValueError):
+        validate_genome(g)
+
+
+@pytest.mark.parametrize("bad", _odd_scalar_matrix())
+def test_positive_gain_rejects_odd_scalars_with_value_error(bad):
+    from jaxfne.jdna.genome import _positive_gain
+
+    with pytest.raises(ValueError, match="w_mech must be finite and > 0"):
+        _positive_gain("rule", bad)
+
+
+def test_positive_gain_accepts_numpy_real_scalars():
+    from jaxfne.jdna.genome import _positive_gain
+
+    assert _positive_gain("rule", np.float32(2.5)) == 2.5
+    assert type(_positive_gain("rule", np.float32(2.5))) is float
+    assert _positive_gain("rule", np.int64(3)) == 3.0
+    assert type(_positive_gain("rule", np.int64(3))) is float
+
+
+@pytest.mark.parametrize("bad_range", [
+    [1.0, True],
+    [True, 1.0],
+    [1.0, 0.0],
+    (0.0,),
+    (0.0, 0.5, 1.0),
+    "01",
+    b"01",
+    bytearray(b"01"),
+    (0.0, 10**400),
+    (0.0, 1 + 2j),
+    (b"0", 1.0),
+    (bytearray(b"0"), 1.0),
+    (np.array(True), 1.0),
+    (np.str_("0.0"), 1.0),
+    (np.bytes_(b"0.0"), 1.0),
+    (np.array("0.0"), 1.0),
+    (np.array(0.5, dtype=object), 1.0),
+    (np.object_(True), 1.0),
+])
+@pytest.mark.parametrize("key", ["x_range", "y_range"])
+def test_geometry_xy_range_validated_in_validate_and_develop(key, bad_range):
+    layer = LayerGenome(
+        name="L1",
+        n_neurons=10,
+        depth_band=(0.0, 1.0),
+        cell_type_fractions={"E": 1.0},
+        geometry={"distribution": "uniform_random", key: bad_range, "value_tag": "relative"},
+    )
+    g = PseudoGenome("g", areas=(AreaGenome("A", (layer,)),))
+    with pytest.raises(ValueError, match=key):
+        validate_genome(g)
+    with pytest.raises(ValueError, match=key):
+        develop(g, seed=0)
+
+
+def test_geometry_xy_range_allows_collapsed_axis():
+    layer = LayerGenome(
+        name="L1",
+        n_neurons=10,
+        depth_band=(0.0, 1.0),
+        cell_type_fractions={"E": 1.0},
+        geometry={"distribution": "uniform_random", "x_range": (0.5, 0.5), "y_range": (0.0, 1.0), "value_tag": "relative"},
+    )
+    g = PseudoGenome("g", areas=(AreaGenome("A", (layer,)),))
+    validate_genome(g)
+    t = develop(g, seed=0)
+    assert t.areas[0].layers[0].geometry.x_range == (0.5, 0.5)
+
+
+@pytest.mark.parametrize("bad", _odd_scalar_matrix())
+def test_compress_fraction_tolerance_margin_rejects_odd_scalars(bad):
+    t = _simple_tensor()
+    with pytest.raises(ValueError, match="fraction_tolerance_margin"):
+        compress_to_jdna(t, fraction_tolerance_margin=bad)
+
+
+def test_bytearray_rejected_as_sequence_in_genome_checks():
+    with pytest.raises(ValueError, match="targets"):
+        expand_area_connection_rules(_rule_genome(targets=bytearray(b"LE")))
+
+    raw_band = {
+        "name": "g",
+        "areas": [{"name": "A", "layers": [{
+            "name": "L1", "n_neurons": 10, "depth_band": bytearray(b"01"),
+            "cell_type_fractions": {"E": 1.0},
+        }]}],
+    }
+    with pytest.raises(ValueError, match="depth_band"):
+        pseudogenome_from_dict(raw_band)
+
+    raw_tol = {
+        "name": "g",
+        "areas": [{"name": "A", "layers": [{
+            "name": "L1", "n_neurons": 10, "depth_band": [0.0, 1.0],
+            "cell_type_fractions": {"E": 1.0},
+            "fraction_tolerance": {"E": bytearray(b"01")},
+        }]}],
+    }
+    with pytest.raises(ValueError, match="tolerance band"):
+        pseudogenome_from_dict(raw_tol)
+
+    g_band = PseudoGenome("g", areas=(AreaGenome("A", (
+        LayerGenome("L1", 10, bytearray(b"01"), {"E": 1.0}),  # type: ignore[arg-type]
+    )),))
+    with pytest.raises(ValueError, match="depth_band"):
+        validate_genome(g_band)
+
+    g_tol = PseudoGenome("g", areas=(AreaGenome("A", (
+        LayerGenome("L1", 10, (0.0, 1.0), {"E": 1.0}, fraction_tolerance={"E": bytearray(b"01")}),  # type: ignore[dict-item]
+    )),))
+    with pytest.raises(ValueError, match="tolerance band"):
+        validate_genome(g_tol)
+
+
+def test_expand_area_connection_rules_skips_underflowed_zero_probability():
+    g = _rule_genome(p_max=0.5, decay=1e-10, p_min=0.0)
+    assert expand_area_connection_rules(g) == []
+    validate_genome(g)
+
+
+def test_colliding_str_keys_rejected_in_genome_tables():
+    g_tau = _simple_genome(mechanism_tau_ms={1: 2.0, "1": 3.0})
+    with pytest.raises(ValueError, match="colliding"):
+        genome_rules_hash(g_tau)
+    with pytest.raises(ValueError, match="colliding"):
+        validate_genome(g_tau)
+    with pytest.raises(ValueError, match="colliding"):
+        develop(g_tau, seed=0)
+
+    g_rev = _simple_genome(
+        mechanism_tau_ms={"1": 2.0},
+        mechanism_reversal_mV={1: 0.0, "1": -70.0},
+    )
+    with pytest.raises(ValueError, match="colliding"):
+        genome_rules_hash(g_rev)
+    with pytest.raises(ValueError, match="colliding"):
+        validate_genome(g_rev)
+
+    g_em = _simple_genome(
+        emitter="adex",
+        emitter_params={1: {"b_pA": 1.0}, "1": {"b_pA": 2.0}},
+    )
+    with pytest.raises(ValueError, match="colliding"):
+        genome_rules_hash(g_em)
+    with pytest.raises(ValueError, match="colliding"):
+        validate_genome(g_em)
+
+    base_raw = {
+        "name": "g",
+        "areas": [{"name": "A", "layers": [{
+            "name": "L1", "n_neurons": 10, "depth_band": [0.0, 1.0],
+            "cell_type_fractions": {"E": 1.0},
+        }]}],
+    }
+    with pytest.raises(ValueError, match="colliding"):
+        pseudogenome_from_dict({**base_raw, "mechanism_tau_ms": {1: 2.0, "1": 3.0}})
+    with pytest.raises(ValueError, match="colliding"):
+        pseudogenome_from_dict({**base_raw, "mechanism_reversal_mV": {1: 0.0, "1": -70.0}})
+    with pytest.raises(ValueError, match="colliding"):
+        pseudogenome_from_dict({**base_raw, "emitter": "adex", "emitter_params": {1: {"b_pA": 1.0}, "1": {"b_pA": 2.0}}})
+
+
+def test_finite_guard_on_hash_serialization_and_optional_fields():
+    from jaxfne.jdna.genome import _area_to_dict, _area_to_dict_outer
+
+    g_bad_tau = _simple_genome(mechanism_tau_ms={"AMPA": True})
+    with pytest.raises(ValueError, match="mechanism_tau_ms"):
+        genome_rules_hash(g_bad_tau)
+    with pytest.raises(ValueError, match="mechanism_tau_ms"):
+        _area_to_dict_outer(g_bad_tau)
+
+    g_bad_rev = _simple_genome(mechanism_reversal_mV={"AMPA": True})
+    with pytest.raises(ValueError, match="mechanism_reversal_mV"):
+        genome_rules_hash(g_bad_rev)
+
+    g_bad_wref = _simple_genome(weight_reference_n=True)
+    with pytest.raises(ValueError, match="weight_reference_n"):
+        genome_rules_hash(g_bad_wref)
+
+    layer = LayerGenome("L1", 10, (0.0, 1.0), {"E": 1.0}, drive={"E": True})
+    with pytest.raises(ValueError, match="drive"):
+        _area_to_dict(AreaGenome("A", (layer,)))
+
+
+def test_project_box_simplex_and_allocate_counts_handle_huge_finite_values():
+    from jaxfne.jdna.genome import _project_box_simplex
+
+    p1 = _project_box_simplex([1e308, -1e308, 0.5], [0.1, 0.1, 0.1], [0.5, 0.5, 0.5])
+    assert math.isclose(sum(p1), 1.0, abs_tol=1e-9)
+    assert all(0.1 <= x <= 0.5 for x in p1)
+    assert math.isclose(p1[0], 0.5, abs_tol=1e-9)
+    assert math.isclose(p1[1], 0.1, abs_tol=1e-9)
+    assert math.isclose(p1[2], 0.4, abs_tol=1e-9)
+
+    p2 = _project_box_simplex([1e308, -1e308], [0.0, 0.0], [0.6, 0.6])
+    assert math.isclose(sum(p2), 1.0, abs_tol=1e-9)
+    assert math.isclose(p2[0], 0.6, abs_tol=1e-9)
+    assert math.isclose(p2[1], 0.4, abs_tol=1e-9)
+
+    p3 = _project_box_simplex([1e308, 1e308], [0.0, 0.0], [1.0, 1.0])
+    assert math.isclose(sum(p3), 1.0, abs_tol=1e-9)
+    assert math.isclose(p3[0], 0.5, abs_tol=1e-9)
+
+    layer = LayerGenome(
+        name="L1",
+        n_neurons=100,
+        depth_band=(0.0, 1.0),
+        cell_type_fractions={"E": 0.75, "PV": 0.25},
+        fraction_tolerance={"E": (0.7, 0.8), "PV": (0.2, 0.3)},
+    )
+    g = PseudoGenome("huge-sigma", areas=(AreaGenome("A", (layer,)),))
+    t = develop(g, seed=0, development_parameters={"fraction_jitter_sigma": 1e308})
+    counts = {nt.name: round(100 * nt.fraction) for nt in t.areas[0].layers[0].neuron_types}
+    assert sum(counts.values()) == 100
+    assert 70 <= counts["E"] <= 80
+    assert 20 <= counts["PV"] <= 30
+
+
+def test_report_flags_sampling_in_degree_and_dt_mismatches():
+    c_src = InterConnection(
+        "L1", "E", "L1", "PV", "AMPA",
+        static=StaticParams(dT_ms=2.0),
+        sampling="fixed_indegree",
+        in_degree=4,
+    )
+    src = _simple_tensor(inter_connections=(c_src,))
+
+    # Mismatched sampling
+    g_samp = _simple_genome(
+        areas=(AreaGenome(
+            "A",
+            (LayerGenome("L1", 20, (0.0, 1.0), {"E": 0.8, "PV": 0.2}),),
+            inter_connections=(ConnectionRuleGenome("L1", "E", "L1", "PV", "AMPA", sampling="multinomial", in_degree=4),),
+        ),),
+    )
+    rep_samp = jdna_compression_report(src, g_samp, dev_seed=0)
+    assert rep_samp["rules_match"] is False
+    assert rep_samp["sampling_mismatches"] == 1
+
+    # Mismatched in_degree
+    g_deg = _simple_genome(
+        areas=(AreaGenome(
+            "A",
+            (LayerGenome("L1", 20, (0.0, 1.0), {"E": 0.8, "PV": 0.2}),),
+            inter_connections=(ConnectionRuleGenome("L1", "E", "L1", "PV", "AMPA", sampling="fixed_indegree", in_degree=6),),
+        ),),
+    )
+    rep_deg = jdna_compression_report(src, g_deg, dev_seed=0)
+    assert rep_deg["rules_match"] is False
+    assert rep_deg["max_in_degree_err"] == 2.0
+
+    # Mismatched dT_ms
+    g_dt = _simple_genome(
+        areas=(AreaGenome(
+            "A",
+            (LayerGenome("L1", 20, (0.0, 1.0), {"E": 0.8, "PV": 0.2}),),
+            inter_connections=(ConnectionRuleGenome("L1", "E", "L1", "PV", "AMPA", sampling="fixed_indegree", in_degree=4),),
+        ),),
+        mechanism_tau_ms={"AMPA": 5.0},
+    )
+    rep_dt = jdna_compression_report(src, g_dt, dev_seed=0)
+    assert rep_dt["rules_match"] is False
+    assert rep_dt["max_dt_ms_err"] == 3.0

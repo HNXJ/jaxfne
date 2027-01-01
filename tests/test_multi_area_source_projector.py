@@ -144,8 +144,9 @@ def test_resonance_source_control_gain_effect():
 
 def test_combined_source_shape():
     """Test that combined source has correct shape."""
+    rng = np.random.default_rng(1)
     neurons = MockNeuronsDataFrame(n=25)
-    spikes = np.random.rand(100, 25).astype(np.float32) > 0.9
+    spikes = rng.random((100, 25)).astype(np.float32) > 0.9
 
     source = combined_multi_area_source(spikes, neurons, n_steps=100)
 
@@ -154,8 +155,9 @@ def test_combined_source_shape():
 
 def test_combined_source_finite():
     """Test that combined source is finite."""
+    rng = np.random.default_rng(2)
     neurons = MockNeuronsDataFrame(n=30)
-    spikes = np.random.rand(150, 30).astype(np.float32) > 0.9
+    spikes = rng.random((150, 30)).astype(np.float32) > 0.9
 
     source = combined_multi_area_source(spikes, neurons, n_steps=150)
 
@@ -189,8 +191,9 @@ def test_combined_source_spike_component_dominance():
 
 def test_combined_source_temporal_structure():
     """Test that combined source has sensible temporal structure."""
+    rng = np.random.default_rng(3)
     neurons = MockNeuronsDataFrame(n=20)
-    spikes = np.random.rand(500, 20).astype(np.float32) > 0.95
+    spikes = rng.random((500, 20)).astype(np.float32) > 0.95
 
     source = combined_multi_area_source(spikes, neurons, n_steps=500)
 

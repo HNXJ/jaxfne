@@ -64,9 +64,13 @@ import numpy as np
 import jaxfne as jtfne
 from jaxfne.emitters import simulate_edge_recurrent_izhikevich_hdp
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+from scripts._eol import write_bytes  # noqa: E402
+
+_jaxfne_file = getattr(sys.modules["jaxfne"], "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, not site-packages ({_jaxfne_file!r})"
+    )
 
 OUTPUT_DIR = Path("outputs/hdp_spectrolaminar_pipeline")
 
@@ -664,8 +668,10 @@ def main() -> None:
         "hdp_state_classification": state_classification,
         "hdp_stability_map": stability_results,
     }
-    with open(OUTPUT_DIR / "receipt.json", "w") as f:
-        json.dump(receipt, f, indent=2, allow_nan=False)
+    write_bytes(
+        OUTPUT_DIR / "receipt.json",
+        json.dumps(receipt, indent=2, allow_nan=False).encode("utf-8"),
+    )
 
     print(f"\nDone. Figures + receipt.json written to: {OUTPUT_DIR.resolve()}")
 

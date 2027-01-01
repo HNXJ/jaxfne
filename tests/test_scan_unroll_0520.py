@@ -14,6 +14,7 @@ import pytest
 
 from _receipt_hygiene import _assert_no_private_strings, _reject_non_rfc8259_constant
 from jaxfne import RuntimeConfig, configuration, construct
+from jaxfne._runtime_config import _device_scope
 from jaxfne.emitters import (
     simulate_edge_recurrent_izhikevich,
     simulate_eig_izhikevich,
@@ -86,29 +87,31 @@ def test_default_scan_unroll_remains_one():
 
 @pytest.mark.parametrize("unroll", [10, 20])
 def test_scan_unroll_emitters_dense_and_edge_float32(unroll):
-    model = _build_izh_model(32)
-    emitter = model.params["emitter"]
-    edges = model.params["edge_list"]
-    key = jax.random.PRNGKey(3)
+    # Strict atol=1e-5 targets cpu_float32; cuda:0 has float32 atomicAdd/reassociation drift.
+    with _device_scope("cpu"):
+        model = _build_izh_model(32)
+        emitter = model.params["emitter"]
+        edges = model.params["edge_list"]
+        key = jax.random.PRNGKey(3)
 
-    v_ref, s_ref, _ = simulate_eig_izhikevich(emitter, N_STEPS, DT_MS, key, dtype="float32", unroll=1)
-    v_out, s_out, _ = simulate_eig_izhikevich(emitter, N_STEPS, DT_MS, key, dtype="float32", unroll=unroll)
-    assert v_ref.dtype == jnp.float32 and v_out.dtype == jnp.float32
-    assert int(np.sum(np.asarray(s_ref) > 0.5)) > 0
-    np.testing.assert_allclose(np.asarray(v_out), np.asarray(v_ref), atol=1e-5, rtol=0.0)
-    np.testing.assert_array_equal(np.asarray(s_out), np.asarray(s_ref))
+        v_ref, s_ref, _ = simulate_eig_izhikevich(emitter, N_STEPS, DT_MS, key, dtype="float32", unroll=1)
+        v_out, s_out, _ = simulate_eig_izhikevich(emitter, N_STEPS, DT_MS, key, dtype="float32", unroll=unroll)
+        assert v_ref.dtype == jnp.float32 and v_out.dtype == jnp.float32
+        assert int(np.sum(np.asarray(s_ref) > 0.5)) > 0
+        np.testing.assert_allclose(np.asarray(v_out), np.asarray(v_ref), atol=1e-5, rtol=0.0)
+        np.testing.assert_array_equal(np.asarray(s_out), np.asarray(s_ref))
 
-    ev_ref, es_ref, _, _ = simulate_edge_recurrent_izhikevich(
-        emitter, edges, N_STEPS, DT_MS, key, dtype="float32", edge_delivery="all_edges", unroll=1
-    )
-    ev_out, es_out, _, _ = simulate_edge_recurrent_izhikevich(
-        emitter, edges, N_STEPS, DT_MS, key, dtype="float32", edge_delivery="all_edges", unroll=unroll
-    )
-    assert ev_ref is not None and ev_out is not None
-    assert ev_ref.dtype == jnp.float32 and ev_out.dtype == jnp.float32
-    assert int(np.sum(np.asarray(es_ref) > 0.5)) > 0
-    np.testing.assert_allclose(np.asarray(ev_out), np.asarray(ev_ref), atol=1e-5, rtol=0.0)
-    np.testing.assert_array_equal(np.asarray(es_out), np.asarray(es_ref))
+        ev_ref, es_ref, _, _ = simulate_edge_recurrent_izhikevich(
+            emitter, edges, N_STEPS, DT_MS, key, dtype="float32", edge_delivery="all_edges", unroll=1
+        )
+        ev_out, es_out, _, _ = simulate_edge_recurrent_izhikevich(
+            emitter, edges, N_STEPS, DT_MS, key, dtype="float32", edge_delivery="all_edges", unroll=unroll
+        )
+        assert ev_ref is not None and ev_out is not None
+        assert ev_ref.dtype == jnp.float32 and ev_out.dtype == jnp.float32
+        assert int(np.sum(np.asarray(es_ref) > 0.5)) > 0
+        np.testing.assert_allclose(np.asarray(ev_out), np.asarray(ev_ref), atol=1e-5, rtol=0.0)
+        np.testing.assert_array_equal(np.asarray(es_out), np.asarray(es_ref))
 
 
 @pytest.mark.x64

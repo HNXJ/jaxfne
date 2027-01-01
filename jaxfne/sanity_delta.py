@@ -29,7 +29,7 @@ import jax.random as jr
 import numpy as np
 from . import sanity_runtime
 from ._signals import _grid_step_index
-from ._config import clamp_truth_gate_metadata
+from ._config import _is_non_bool_integral, _require_finite_real, clamp_truth_gate_metadata
 
 _CANONICAL_HIERARCHY = (("V1a", "V4"), ("V1b", "V4"), ("V4", "MT"), ("MT", "PFC"))
 _CANONICAL_STIMULUS_FREQUENCY_HZ = 100.0
@@ -60,28 +60,53 @@ class SanityDeltaConfig:
 
     def __post_init__(self):
         """Validate configuration."""
-        assert len(self.areas) == 5, f"Expected 5 areas, got {len(self.areas)}"
-        assert self.areas == ("V1a", "V1b", "V4", "MT", "PFC"), f"Expected canonical areas, got {self.areas}"
-        assert self.neurons_per_area == 100, f"Expected 100 neurons/area, got {self.neurons_per_area}"
-        assert len(self.areas) * self.neurons_per_area == 500, "Total must be 500"
-        assert sum(self.cell_counts.values()) == 100, "Cell counts must sum to 100"
-        assert "E" in self.cell_counts and sum(c for k, c in self.cell_counts.items() if k != "E") == 30, \
-            "Must have 70E + 30I"
-        assert len(self.hierarchy) == 4, "Hierarchy must have 4 edges"
-        assert "A" in self.stimulus_map and "B" in self.stimulus_map, "Must have A and B stimuli"
-        assert self.stimulus_map["A"]["V1a"] == 0.75 and self.stimulus_map["A"]["V1b"] == 0.25
-        assert self.stimulus_map["B"]["V1a"] == 0.25 and self.stimulus_map["B"]["V1b"] == 0.75
-        assert self.runtime_mode in ("scaffold", "full"), f"Invalid runtime_mode: {self.runtime_mode}"
+        self.duration_ms = _require_finite_real(self.duration_ms, "duration_ms", strict_min=0.0)
+        self.dt_ms = _require_finite_real(self.dt_ms, "dt_ms", strict_min=0.0)
+        if len(self.areas) != 5:
+            raise ValueError(f"Expected 5 areas, got {len(self.areas)}")
+        if self.areas != ("V1a", "V1b", "V4", "MT", "PFC"):
+            raise ValueError(f"Expected canonical areas, got {self.areas}")
+        if not _is_non_bool_integral(self.neurons_per_area) or self.neurons_per_area != 100:
+            raise ValueError(f"Expected 100 neurons/area, got {self.neurons_per_area}")
+        if len(self.areas) * self.neurons_per_area != 500:
+            raise ValueError("Total must be 500")
+        if not isinstance(self.cell_counts, dict):
+            raise ValueError(f"cell_counts must be a dict; got {self.cell_counts!r}")
+        for k, v in self.cell_counts.items():
+            if not _is_non_bool_integral(v) or int(v) < 0:
+                raise ValueError(
+                    f"cell_counts[{k!r}] must be a non-negative non-bool int; got {v!r}"
+                )
+        if sum(self.cell_counts.values()) != 100:
+            raise ValueError("Cell counts must sum to 100")
+        if "E" not in self.cell_counts or sum(c for k, c in self.cell_counts.items() if k != "E") != 30:
+            raise ValueError("Must have 70E + 30I")
+        if len(self.hierarchy) != 4:
+            raise ValueError("Hierarchy must have 4 edges")
+        if "A" not in self.stimulus_map or "B" not in self.stimulus_map:
+            raise ValueError("Must have A and B stimuli")
+        if self.stimulus_map["A"].get("V1a") != 0.75 or self.stimulus_map["A"].get("V1b") != 0.25:
+            raise ValueError("Stimulus A must map V1a=0.75, V1b=0.25")
+        if self.stimulus_map["B"].get("V1a") != 0.25 or self.stimulus_map["B"].get("V1b") != 0.75:
+            raise ValueError("Stimulus B must map V1a=0.25, V1b=0.75")
+        if self.runtime_mode not in ("scaffold", "full"):
+            raise ValueError(f"Invalid runtime_mode: {self.runtime_mode}")
         # The runtime wires the canonical hierarchy (`sanity_runtime._build_weight_matrix`) and
         # applies no stimulus frequency; a stored value that differs would change nothing.
         if tuple(tuple(e) for e in self.hierarchy) != _CANONICAL_HIERARCHY:
             raise ValueError(
                 f"hierarchy {self.hierarchy!r} is not realized: the runtime wires only "
                 f"{_CANONICAL_HIERARCHY!r}")
-        if self.stimulus_frequency_hz != _CANONICAL_STIMULUS_FREQUENCY_HZ:
+        if isinstance(self.stimulus_frequency_hz, bool) or self.stimulus_frequency_hz != _CANONICAL_STIMULUS_FREQUENCY_HZ:
             raise ValueError(
                 f"stimulus_frequency_hz={self.stimulus_frequency_hz!r} is not realized: the runtime "
                 f"applies no stimulus frequency; only {_CANONICAL_STIMULUS_FREQUENCY_HZ} is accepted")
+        # Truth gates are pinned unconditionally so direct dataclass construction
+        # cannot escalate beyond the linear proxy scaffold.
+        self.claim_level = "computational_scaffold"
+        self.field_solver_status = "linear_solver"
+        self.physical_amplitude_calibrated = False
+        self.biological_learning_claim = False
 
     @classmethod
     def hierarchical_global_local_oddball(
@@ -274,7 +299,7 @@ class SanityDeltaModel:
                 recovery_arr=jnp.zeros((n_steps, n_neurons)),
                 synapse_arr=jnp.zeros((n_steps, n_neurons)),
                 source_terms={},
-                t_ms=jnp.arange(0, self.config.duration_ms, dt_ms),
+                t_ms=jnp.arange(n_steps, dtype=jnp.float32) * dt_ms,
                 task_schedule=paradigm.to_schedule(),
                 runtime_mode=mode,
             )
@@ -377,7 +402,7 @@ class SanityDeltaModel:
                 recovery_arr=jnp.array(recovery_out),
                 synapse_arr=jnp.array(synapse_out),
                 source_terms=source_terms,
-                t_ms=jnp.arange(0, self.config.duration_ms, dt_ms),
+                t_ms=jnp.arange(n_steps, dtype=jnp.float32) * dt_ms,
                 task_schedule=paradigm.to_schedule(),
                 runtime_mode=mode,
                 final_weights=np.array(W),
@@ -409,8 +434,11 @@ class HierarchicalOddballParadigm:
 
     def __post_init__(self):
         """Validate paradigm."""
-        assert self.sequence == ("A", "A", "A", "B"), f"Expected AAAB, got {self.sequence}"
-        assert all(s in self.config.stimulus_map for s in self.sequence)
+        if self.sequence != ("A", "A", "A", "B"):
+            raise ValueError(f"Expected AAAB, got {self.sequence}")
+        missing = [s for s in self.sequence if s not in self.config.stimulus_map]
+        if missing:
+            raise ValueError(f"stimulus_map missing sequence symbols: {missing}")
 
     def make_fixation_gate(
         self,
@@ -546,12 +574,36 @@ class BehaviorGate:
 
         Returns: (gate_pass, report_dict)
         """
-        window_steps = _grid_step_index(self.window_ms, dt_ms)
+        dt_val = _require_finite_real(dt_ms, "dt_ms", strict_min=0.0)
+        window_steps = _grid_step_index(self.window_ms, dt_val)
+        if window_steps <= 0:
+            raise ValueError(
+                f"window_steps must be positive; got {window_steps} "
+                f"(window_ms={self.window_ms!r}, dt_ms={dt_ms!r})"
+            )
+
+        cfg = self.paradigm.config
+        if self.area not in cfg.areas:
+            raise ValueError(f"Unknown area {self.area!r}; expected one of {cfg.areas}")
+        if self.layer_group not in ("all", "superficial", "deep"):
+            raise ValueError(
+                f"Unknown layer_group {self.layer_group!r}; "
+                "expected one of ('all', 'superficial', 'deep')"
+            )
+
+        area_idx = cfg.areas.index(self.area)
+        area_start = area_idx * cfg.neurons_per_area
+        area_end = area_start + cfg.neurons_per_area
+        if spikes.ndim != 2 or spikes.shape[1] < area_end:
+            raise ValueError(
+                f"spikes must be 2D with at least {area_end} neurons for area {self.area!r}; "
+                f"got shape {tuple(spikes.shape)}"
+            )
         if spikes.shape[0] < window_steps:
             return False, {"status": "window_too_short"}
 
-        recent_spikes = spikes[-window_steps:, :]
-        mean_rate = jnp.mean(recent_spikes) * 1000.0 / dt_ms
+        recent_spikes = spikes[-window_steps:, area_start:area_end]
+        mean_rate = jnp.mean(recent_spikes) * 1000.0 / dt_val
 
         in_range = (self.target_rate_hz - self.tolerance_hz) <= mean_rate <= (
             self.target_rate_hz + self.tolerance_hz
@@ -560,6 +612,8 @@ class BehaviorGate:
         return bool(in_range), {
             "area": self.area,
             "layer_group": self.layer_group,
+            "neuron_slice": [area_start, area_end],
+            "layer_group_partitioned": self.layer_group == "all",
             "observed_rate_hz": float(mean_rate),
             "target_rate_hz": self.target_rate_hz,
             "tolerance_hz": self.tolerance_hz,
@@ -649,8 +703,8 @@ class TaskEpisode:
     ) -> TaskEpisode:
         """Validate and extract readouts. Proxy-safe names only."""
         for ro in readouts:
-            assert "_proxy" in ro or ro in ("spk", "vm", "source"), \
-                f"Invalid readout {ro}; must be proxy-safe"
+            if "_proxy" not in ro and ro not in ("spk", "vm", "source"):
+                raise ValueError(f"Invalid readout {ro}; must be proxy-safe")
         return self
 
     def resume(
@@ -659,37 +713,60 @@ class TaskEpisode:
     ) -> TaskEpisode:
         """Resume from backup at specified segment."""
         schedule = self.paradigm.to_schedule()
-        start_ms = 0.0
-        for seg in schedule["segments"]:
-            if seg["segment_id"] == from_segment:
-                start_ms = seg["start_ms"]
-                break
+        matched_seg = next(
+            (seg for seg in schedule["segments"] if seg["segment_id"] == from_segment),
+            None,
+        )
+        if matched_seg is None:
+            valid_ids = [seg["segment_id"] for seg in schedule["segments"]]
+            raise ValueError(
+                f"Unknown segment {from_segment!r}; valid segments are {valid_ids}"
+            )
+        start_ms = matched_seg["start_ms"]
 
         step_idx = _grid_step_index(start_ms, self.config.dt_ms)
         history = self.vm[:step_idx]
 
-        # Extract exact carry-in state at step_idx - 1
-        carry_idx = step_idx - 1
-        v_idx = self.vm[carry_idx]
-        u_idx = self.recovery_arr[carry_idx]
-        s_idx = self.synapse_arr[carry_idx]
-
-        carry_weights = self.final_weights if self.final_weights is not None else self.model.model_state.get("weights", jnp.eye(self.model.n_neurons))
-        if self.segment_weights is not None and from_segment in self.segment_weights:
-            carry_weights = self.segment_weights[from_segment]
+        if step_idx == 0:
+            v_idx = self.backup.vm
+            u_idx = self.backup.recovery
+            synapse_traces = dict(self.backup.synapse_traces)
+            plasticity_traces = dict(self.backup.plasticity_traces)
+            carry_weights = self.backup.weights
+            fixation_counter = self.backup.fixation_counter
+            reward_state = dict(self.backup.reward_state)
+            prng_key = self.backup.prng_key
+        else:
+            # Extract exact carry-in state at step_idx - 1
+            carry_idx = step_idx - 1
+            v_idx = self.vm[carry_idx]
+            u_idx = self.recovery_arr[carry_idx]
+            s_idx = self.synapse_arr[carry_idx]
+            synapse_traces = {"s": s_idx}
+            plasticity_traces = {}
+            carry_weights = (
+                self.final_weights
+                if self.final_weights is not None
+                else self.model.model_state.get("weights", jnp.eye(self.model.n_neurons))
+            )
+            if self.segment_weights is not None and from_segment in self.segment_weights:
+                carry_weights = self.segment_weights[from_segment]
+            fixation_counter = 0
+            reward_state = {"eligible": from_segment == "d4", "delivered": False}
+            prng_key = jr.PRNGKey(self.config.seed)
 
         backup = BackupState(
             paradigm=self.paradigm,
             time_ms=start_ms,
             vm=v_idx,
             recovery=u_idx,
-            synapse_traces={"s": s_idx},
-            plasticity_traces={},
+            synapse_traces=synapse_traces,
+            plasticity_traces=plasticity_traces,
             weights=carry_weights,
             task_state={"trial": 0, "segment": from_segment},
-            fixation_counter=0,
-            reward_state={"eligible": from_segment == "d4", "delivered": False},
-            prng_key=jr.PRNGKey(self.config.seed),
+            fixation_counter=fixation_counter,
+            reward_state=reward_state,
+            prng_key=prng_key,
             history_buffer=history,
             runtime_metadata=self.backup.runtime_metadata,
         )
@@ -708,7 +785,11 @@ class TaskEpisode:
         save: bool = True,
     ) -> TaskEpisode:
         """Create visualization. Package-native only."""
-        assert kind in ("raster", "hierarchy_task_trace", "spectrolaminar_suite")
+        if kind not in ("raster", "hierarchy_task_trace", "spectrolaminar_suite"):
+            raise ValueError(
+                f"Invalid visualization kind {kind!r}; expected one of "
+                "('raster', 'hierarchy_task_trace', 'spectrolaminar_suite')"
+            )
         return self
 
     def export(
@@ -738,7 +819,7 @@ class TaskEpisode:
 
         # Write the task schedule to task_schedule.json
         task_schedule_path = artifact_dir / "task_schedule.json"
-        task_schedule_path.write_text(json.dumps(self.task_schedule, indent=2))
+        task_schedule_path.write_text(json.dumps(self.task_schedule, indent=2, allow_nan=not strict_json))
 
         # Real verification run for reports
         validation_results = self.validate()
@@ -748,7 +829,9 @@ class TaskEpisode:
             "checks": validation_results,
             "generated_at": datetime.now(timezone.utc).isoformat()
         }
-        (artifact_dir / "validation_report.json").write_text(json.dumps(validation_report, indent=2))
+        (artifact_dir / "validation_report.json").write_text(
+            json.dumps(validation_report, indent=2, allow_nan=not strict_json)
+        )
 
         # Equivalence check for backup_resume
         if self.runtime_mode == "full":
@@ -775,7 +858,31 @@ class TaskEpisode:
             step_idx = _grid_step_index(start_ms, self.config.dt_ms)
             if step_idx < len(self.vm):
                 resumed = self.resume(from_segment=seg_id)
-                backup_resume_report = sanity_runtime._compare_backup_resume(self, resumed, step_idx, seg_id)
+                # Compare against the checkpoint state expected at seg_id from
+                # the schedule rather than the episode's initial prefix backup.
+                matched_seg = next(
+                    (s for s in schedule["segments"] if s["segment_id"] == seg_id), None
+                )
+                expected_episode = dataclasses.replace(
+                    self,
+                    backup=dataclasses.replace(
+                        self.backup,
+                        time_ms=start_ms,
+                        task_state={
+                            "trial": self.backup.task_state.get("trial", 0),
+                            "segment": seg_id,
+                        },
+                        reward_state={
+                            "eligible": bool(matched_seg["reward_eligible"])
+                            if matched_seg is not None
+                            else False,
+                            "delivered": False,
+                        },
+                    ),
+                )
+                backup_resume_report = sanity_runtime._compare_backup_resume(
+                    expected_episode, resumed, step_idx, seg_id
+                )
             else:
                 backup_resume_report = {
                     "runtime_mode": self.runtime_mode,
@@ -811,12 +918,16 @@ class TaskEpisode:
                 "status": "pass_exact",
             }
         backup_resume_report["generated_at"] = datetime.now(timezone.utc).isoformat()
-        (artifact_dir / "backup_resume_report.json").write_text(json.dumps(backup_resume_report, indent=2))
+        (artifact_dir / "backup_resume_report.json").write_text(
+            json.dumps(backup_resume_report, indent=2, allow_nan=not strict_json)
+        )
 
         # Readout shapes for probe_report
         probe_report = sanity_runtime._make_probe_metrics(self.signals)
         probe_report["generated_at"] = datetime.now(timezone.utc).isoformat()
-        (artifact_dir / "probe_report.json").write_text(json.dumps(probe_report, indent=2))
+        (artifact_dir / "probe_report.json").write_text(
+            json.dumps(probe_report, indent=2, allow_nan=not strict_json)
+        )
 
         # Weight change stats for plasticity_report
         plasticity_report = sanity_runtime._make_plasticity_metrics(
@@ -834,7 +945,9 @@ class TaskEpisode:
             inh_modified=self.inhibitory_modified
         )
         plasticity_report["generated_at"] = datetime.now(timezone.utc).isoformat()
-        (artifact_dir / "plasticity_report.json").write_text(json.dumps(plasticity_report, indent=2))
+        (artifact_dir / "plasticity_report.json").write_text(
+            json.dumps(plasticity_report, indent=2, allow_nan=not strict_json)
+        )
 
         return self
 
@@ -851,18 +964,25 @@ class TaskEpisode:
         """Validate episode against specified checks."""
         results = {}
 
+        def _all_arrays_finite() -> bool:
+            arrays = [
+                self.spikes,
+                self.vm,
+                self.recovery_arr,
+                self.synapse_arr,
+                *self.source_terms.values(),
+            ]
+            if self.final_weights is not None:
+                arrays.append(self.final_weights)
+            return all(bool(jnp.all(jnp.isfinite(jnp.asarray(arr)))) for arr in arrays)
+
         for check in checks:
             if check == "finite_outputs":
-                results[check] = bool(jnp.all(jnp.isfinite(self.spikes)) and jnp.all(jnp.isfinite(self.vm)))
+                results[check] = _all_arrays_finite()
             elif check == "strict_json":
                 try:
                     json.dumps(self.task_schedule, allow_nan=False)
-                    sample = {
-                        "vm_sample": [float(x) for x in jnp.asarray(self.vm).reshape(-1)[:16]],
-                        "spikes_sample": [float(x) for x in jnp.asarray(self.spikes).reshape(-1)[:16]],
-                    }
-                    json.dumps(sample, allow_nan=False)
-                    results[check] = True
+                    results[check] = _all_arrays_finite()
                 except (ValueError, TypeError):
                     results[check] = False
             elif check == "backup_resume_equivalence":
@@ -944,7 +1064,7 @@ class Manifest:
         """Save manifest to JSON file."""
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(self.to_dict(), indent=2, allow_nan=False))
+        path.write_text(json.dumps(self.to_dict(), indent=2, allow_nan=not self.strict_json))
 
 
 __all__ = [

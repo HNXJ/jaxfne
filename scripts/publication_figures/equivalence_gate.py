@@ -45,7 +45,7 @@ import fig06_hwd_evidence
 import fig07_e_integration
 
 from _experiment_a_frozen import load_experiment_a_bundle
-from _pub_figure_common import save_matplotlib_figure
+from _pub_figure_common import atomic_write_bytes, load_json_strict, save_matplotlib_figure
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 
@@ -77,10 +77,12 @@ def check_renderer() -> None:
     """
     import matplotlib
 
-    manifest = json.loads(FROZEN_MANIFEST.read_text())
+    manifest = load_json_strict(FROZEN_MANIFEST)
     renderer = manifest.get("renderer")
-    if not renderer:
-        return
+    if not isinstance(renderer, dict) or not renderer:
+        raise SystemExit(
+            f"frozen manifest {FROZEN_MANIFEST} is missing or has an empty 'renderer' block."
+        )
     observed = matplotlib.__version__
     compatible = set(renderer.get("verified_compatible", ()))
     if observed in compatible:
@@ -98,7 +100,7 @@ def check_renderer() -> None:
 
 def check_frozen_manifest() -> None:
     """Refuse to run if any frozen figure drifted from artifacts/publication/frozen_manifest.json."""
-    manifest = json.loads(FROZEN_MANIFEST.read_text())
+    manifest = load_json_strict(FROZEN_MANIFEST)
     files = manifest["files"]
     drifted = [
         rel
@@ -114,7 +116,8 @@ def check_frozen_manifest() -> None:
 
 
 def pixels(p: pathlib.Path) -> tuple:
-    a = np.asarray(Image.open(p).convert("RGBA"))
+    with Image.open(p) as img:
+        a = np.asarray(img.convert("RGBA"))
     return a.shape[0], a.shape[1], a
 
 
@@ -171,6 +174,8 @@ def exit_status(results: list[dict], pinned: bool) -> int:
     fail here would be a rendering-environment artifact, not a scientific
     change.
     """
+    if not results:
+        return 1
     dims_ok = all(r["H_equal"] and r["W_equal"] for r in results)
     if not pinned:
         return 0 if dims_ok else 1
@@ -196,9 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     results.append(run_case("fig03", FROZEN_FIGURES[2], args.render_dir, fig2_4.build_figure3(bundle)))
     results.append(run_case("fig04", FROZEN_FIGURES[3], args.render_dir, fig2_4.build_figure4(bundle)))
 
-    import json as _json
-
-    spec5 = _json.loads((REPO / "artifacts/publication/fig05_wave_spec.json").read_text())
+    spec5 = load_json_strict(REPO / "artifacts/publication/fig05_wave_spec.json")
     results.append(run_case("fig05", FROZEN_FIGURES[4], args.render_dir, fig05_protocol_c.build_figure(spec5)))
 
     from scripts.internal.publication.fig06_evidence import (
@@ -260,7 +263,10 @@ def main(argv: list[str] | None = None) -> int:
         "byte_identity_pinned": byte_identity_pinned(),
         "cases": results,
     }
-    args.report.write_text(json.dumps(report, indent=2) + "\n")
+    atomic_write_bytes(
+        args.report,
+        (json.dumps(report, indent=2, allow_nan=False) + "\n").encode("utf-8"),
+    )
 
     all_pass = all(r["decoded_pixel_equal"] for r in results)
     for r in results:

@@ -24,6 +24,7 @@ add a third line-ending style to the file.
 from __future__ import annotations
 
 import argparse
+import datetime
 import re
 import sys
 from pathlib import Path
@@ -48,9 +49,10 @@ CATEGORIES: Dict[str, str] = {
 NOT_FRAGMENTS = frozenset({"README.md"})
 
 UNRELEASED = b"## [Unreleased]"
-_VERSION = re.compile(r"^\d+(\.\d+)+((a|b|rc)\d+)?$")
-_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_VERSION = re.compile(r"\A\d+(\.\d+)+((a|b|rc)\d+)?\Z")
+_DATE = re.compile(r"\A\d{4}-\d{2}-\d{2}\Z")
 _MARKER_LINE = re.compile(rb"^## \[Unreleased\][^\n]*\n", flags=re.MULTILINE)
+_FENCE_OPEN = re.compile(rb"^[ \t]{0,3}(`{3,}|~{3,})")
 
 
 class FragmentError(ValueError):
@@ -64,12 +66,14 @@ def read_fragments(directory: Path) -> List[Tuple[str, str, Path]]:
     fragment that is silently ignored is a change that never reaches the release notes.
     """
     if not directory.is_dir():
-        return []
+        raise FragmentError(f"{directory}: fragment directory does not exist")
     found: List[Tuple[int, str, str, str, Path]] = []
     order = list(CATEGORIES)
     for path in sorted(directory.iterdir()):
         if path.name in NOT_FRAGMENTS or path.name.startswith("."):
             continue
+        if path.is_symlink():
+            raise FragmentError(f"{path.name}: fragment symlinks are not allowed")
         parts = path.name.split(".")
         if not path.is_file() or len(parts) < 3 or parts[-1] != "md" or not parts[0]:
             raise FragmentError(
@@ -98,10 +102,14 @@ def read_fragments(directory: Path) -> List[Tuple[str, str, Path]]:
 
 def render_section(version: str, date: str, fragments: Sequence[Tuple[str, str, Path]]) -> str:
     """The release section, ending with the blank line that separates it from the next one."""
-    if not _VERSION.match(version):
+    if not _VERSION.fullmatch(version):
         raise FragmentError(f"{version!r} is not a version such as 0.5.5")
-    if not _DATE.match(date):
+    if not _DATE.fullmatch(date):
         raise FragmentError(f"{date!r} is not a date in YYYY-MM-DD form")
+    try:
+        datetime.date.fromisoformat(date)
+    except ValueError as exc:
+        raise FragmentError(f"{date!r} is not a valid calendar date: {exc}") from exc
     if not fragments:
         raise FragmentError("there are no fragments to assemble")
     out = [f"## v{version} ({date})\n\n"]
@@ -118,8 +126,39 @@ def render_section(version: str, date: str, fragments: Sequence[Tuple[str, str, 
 
 
 def _version_heading(version: str) -> re.Pattern:
-    return re.compile(rb"^## v" + re.escape(version).encode("utf-8") + rb"(?=\s|$)",
+    v = re.escape(version).encode("utf-8")
+    return re.compile(rb"^## (?:\[v?" + v + rb"\]|v?" + v + rb")(?=\s|$)",
                       flags=re.MULTILINE)
+
+
+def _unfenced_lines(data: bytes):
+    """Yield ``(start, end, line)`` for lines outside Markdown fenced code blocks."""
+    offset = 0
+    fence_char: Optional[bytes] = None
+    fence_len = 0
+    for line in data.splitlines(keepends=True):
+        start = offset
+        offset += len(line)
+        stripped = line.rstrip(b"\r\n")
+        if fence_char is not None:
+            close_pat = (
+                rb"^[ \t]{0,3}"
+                + re.escape(fence_char)
+                + rb"{"
+                + str(fence_len).encode("ascii")
+                + rb",}[ \t]*$"
+            )
+            if re.match(close_pat, stripped):
+                fence_char = None
+                fence_len = 0
+            continue
+        fence_match = _FENCE_OPEN.match(stripped)
+        if fence_match is not None:
+            seq = fence_match.group(1)
+            fence_char = seq[:1]
+            fence_len = len(seq)
+            continue
+        yield start, offset, line
 
 
 def assemble(changelog: bytes, version: str, date: str,
@@ -130,12 +169,19 @@ def assemble(changelog: bytes, version: str, date: str,
     after the existing blank gap, so no existing byte is changed and the file's
     mixed CRLF/LF line endings survive the insertion.
     """
-    if _version_heading(version).search(changelog):
-        raise FragmentError(f"docs/reference/changelog.md already has a section for v{version}")
-    marker = _MARKER_LINE.search(changelog)
-    if marker is None:
+    version_pat = _version_heading(version)
+    markers: List[int] = []
+    for _start, end, line in _unfenced_lines(changelog):
+        if version_pat.match(line):
+            raise FragmentError(f"docs/reference/changelog.md already has a section for v{version}")
+        if _MARKER_LINE.match(line):
+            markers.append(end)
+    if not markers:
         raise FragmentError("docs/reference/changelog.md has no '## [Unreleased]' line")
-    head, tail = changelog[:marker.end()], changelog[marker.end():]
+    if len(markers) > 1:
+        raise FragmentError("docs/reference/changelog.md has duplicate '## [Unreleased]' headings")
+    marker_end = markers[0]
+    head, tail = changelog[:marker_end], changelog[marker_end:]
     cut = tail.find(b"\n## ")
     gap, rest = (tail, b"") if cut == -1 else (tail[:cut + 1], tail[cut + 1:])
     if gap.strip():

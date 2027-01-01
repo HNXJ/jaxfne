@@ -6,6 +6,7 @@ API catalog ``docs/reference/api/index.md``: update those when this module chang
 """
 from __future__ import annotations
 
+import numbers
 import warnings
 import numpy as np
 from pathlib import Path
@@ -58,12 +59,61 @@ def finite_status(*arrays) -> bool:
     return all(bool(np.all(np.isfinite(np.asarray(a)))) for a in arrays if a is not None)
 
 
+def _finite_real_scalar(value, name: str) -> float:
+    """Validate and convert a strict finite real scalar to float.
+
+    Rejects booleans (bool, np.bool_, 0-d bool arrays including JAX bool_),
+    strings/bytes/bytearray, complex values, object arrays, non-0-d arrays,
+    overflowing ints, and NaN/Inf.
+    """
+    if isinstance(
+        value,
+        (bool, np.bool_, str, bytes, bytearray, complex, np.complexfloating, np.str_, np.bytes_),
+    ):
+        raise ValueError(f"{name} must be a finite real scalar; got {value!r}")
+    if isinstance(value, np.ndarray) or (hasattr(value, "ndim") and hasattr(value, "dtype")):
+        if value.ndim != 0:
+            raise ValueError(f"{name} must be a finite real scalar; got {value!r}")
+        dtype_kind = np.dtype(value.dtype).kind
+        if dtype_kind not in ("i", "u", "f"):
+            raise ValueError(f"{name} must be a finite real scalar; got {value!r}")
+        value = value.item()
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"{name} must be a finite real scalar; got {value!r}")
+    elif not isinstance(value, (numbers.Real, np.integer, np.floating)):
+        raise ValueError(f"{name} must be a finite real scalar; got {value!r}")
+    try:
+        out = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite real scalar; got {value!r}") from exc
+    if not np.isfinite(out):
+        raise ValueError(f"{name} must be finite; got {out}")
+    return out
+
+
+def _positive_dt_ms(dt_ms, name: str = "dt_ms") -> float:
+    """Validate dt_ms as a strict finite positive real scalar."""
+    dt = _finite_real_scalar(dt_ms, name)
+    if dt <= 0.0:
+        raise ValueError(f"{name} must be positive; got {dt}")
+    return dt
+
+
+def _nonnegative_int(value, name: str) -> int:
+    """Validate value as a strict non-negative integer (rejecting booleans)."""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (numbers.Integral, np.integer)):
+        raise ValueError(f"{name} must be a non-negative integer; got {value!r}")
+    iv = int(value)
+    if iv < 0:
+        raise ValueError(f"{name} must be non-negative; got {iv}")
+    return iv
+
+
 def population_rate_hz(spikes: np.ndarray, dt_ms: float) -> float:
     """Compute mean population firing rate in Hz."""
-    if dt_ms <= 0:
-        raise ValueError("dt_ms must be positive")
+    dt_ms = _positive_dt_ms(dt_ms)
     spikes = np.asarray(spikes)
-    return float(spikes.mean() * (1000.0 / dt_ms)) if spikes.size else 0.0
+    return float(spikes.mean(dtype=np.float64) * (1000.0 / dt_ms)) if spikes.size else 0.0
 
 
 def hann_absolute_psd(
@@ -77,14 +127,23 @@ def hann_absolute_psd(
     home of the estimator previously inlined in the low-frequency-scaling
     tutorial; keep formulas synchronized via this function only.
     """
-    y = np.asarray(y, dtype=np.float64)
+    raw = np.asarray(y)
+    if np.iscomplexobj(raw):
+        raise ValueError("hann_absolute_psd expects a real-valued 1-D signal")
+    y = np.asarray(raw, dtype=np.float64)
     if y.ndim != 1:
         raise ValueError("hann_absolute_psd expects a 1-D signal")
-    if dt_ms <= 0:
-        raise ValueError("dt_ms must be positive")
+    if y.size == 0:
+        raise ValueError("hann_absolute_psd expects a non-empty 1-D signal")
+    dt_ms = _positive_dt_ms(dt_ms)
     fs = 1000.0 / dt_ms
     y = y - np.mean(y)
     if window == "hann":
+        if y.size == 2:
+            raise ValueError(
+                "hann window is identically zero for length-2 signals; "
+                "use size >= 3 or window='rectangular'"
+            )
         w = np.hanning(y.size)
     elif window == "rectangular":
         w = np.ones(y.size)
@@ -105,12 +164,25 @@ def log_log_power_law_exponent(
     """Power-law exponent from a log-log fit over ``band`` (tutorial helper).
 
     Canonical home of the estimator previously inlined in the
-    low-frequency-scaling tutorial; returns 0.0 when the band is empty.
+    low-frequency-scaling tutorial; returns 0.0 when fewer than 2 valid
+    positive bins fall inside ``band``.
     """
-    freq = np.asarray(freq)
-    psd = np.asarray(psd)
-    mask = (freq >= band[0]) & (freq <= band[1]) & (freq > 0)
-    if not np.any(mask):
+    freq = np.asarray(freq, dtype=np.float64)
+    psd = np.asarray(psd, dtype=np.float64)
+    if freq.ndim != 1 or psd.ndim != 1 or freq.shape != psd.shape:
+        raise ValueError(
+            f"log_log_power_law_exponent expects 1-D equal-length arrays; "
+            f"got shapes {freq.shape} and {psd.shape}"
+        )
+    mask = (
+        (freq >= band[0])
+        & (freq <= band[1])
+        & (freq > 0)
+        & (psd > 0)
+        & np.isfinite(freq)
+        & np.isfinite(psd)
+    )
+    if int(mask.sum()) < 2:
         return 0.0
     log_f = np.log10(freq[mask])
     log_p = np.log10(psd[mask])
@@ -128,8 +200,7 @@ def absolute_band_power(
     tapering should use :func:`hann_absolute_psd` per channel instead.
     """
     x = np.asarray(x)
-    if dt_ms <= 0:
-        raise ValueError("dt_ms must be positive")
+    dt_ms = _positive_dt_ms(dt_ms)
     if x.ndim not in (1, 2):
         raise ValueError("absolute_band_power expects 1-D or 2-D input")
     f = np.fft.rfftfreq(x.shape[0], d=dt_ms / 1000.0)
@@ -311,6 +382,8 @@ def kappa_synchrony(spikes: np.ndarray, dt_ms: float = 0.1) -> float:
 
     # Keep only neurons with non-zero variance (silent/constant trains contribute
     # no defined correlation and were skipped by the original pairwise loop).
+    if not np.all(np.isfinite(spikes)):
+        return float("nan")
     std = spikes.std(axis=0)
     valid = std > 0.0
     n_valid = int(valid.sum())
@@ -538,11 +611,15 @@ class LaminarColumnConfig:
 
 def _normalize_row(values: Sequence, eps: float = 1e-12) -> np.ndarray:
     """Normalize a row to sum to 1.0."""
-    arr = np.asarray(values, dtype=np.float32)
-    total = float(arr.sum())
+    arr = np.asarray(values, dtype=np.float64)
+    if not np.all(np.isfinite(arr)):
+        raise ValueError("Row must contain only finite values")
+    if np.any(arr < 0.0):
+        raise ValueError("Row must contain only non-negative values")
+    total = float(arr.sum(dtype=np.float64))
     if total <= eps:
         raise ValueError(f"Row must have positive mass; got sum={total}")
-    return arr / total
+    return (arr / total).astype(np.float32)
 
 
 def make_cell_dist(
@@ -678,25 +755,17 @@ def _validate_cell_type_izh_params(cell_type_izh_params: dict) -> None:
     if cell_type_izh_params is None:
         return
     for cell_type, params in cell_type_izh_params.items():
-        if "noise" in params:
-            noise_val = float(params["noise"])
-            if noise_val < 0.0:
-                raise ValueError(f"{cell_type}.noise must be nonnegative; got {noise_val}")
-        if "drive" in params:
-            drive_val = float(params["drive"])
-            if not np.isfinite(drive_val):
-                raise ValueError(f"{cell_type}.drive must be finite; got {drive_val}")
-        for key in ("a", "b", "c", "d"):
+        for key in ("noise", "drive", "a", "b", "c", "d"):
             if key in params:
-                val = float(params[key])
-                if not np.isfinite(val):
-                    raise ValueError(f"{cell_type}.{key} must be finite; got {val}")
+                val = _finite_real_scalar(params[key], f"{cell_type}.{key}")
+                if key == "noise" and val < 0.0:
+                    raise ValueError(f"{cell_type}.noise must be nonnegative; got {val}")
 
 
 def make_laminar_column_config(
     *,
     areas=("V1", "V4", "PFC"),
-    area_x_rel=(-1.0, 0.0, 1.0),
+    area_x_rel=None,
     layers=("L1", "L2", "L3", "L4", "L5", "L6"),
     layer_fractions=(
         ("L1", 0.00, 0.08),
@@ -742,8 +811,9 @@ def make_laminar_column_config(
     ----------
     areas : tuple of str
         Area names (e.g., ("V1", "V4", "PFC"))
-    area_x_rel : tuple of float
-        Relative x offset per area for spatial separation
+    area_x_rel : tuple of float or None
+        Relative x offset per area for spatial separation. If None, evenly
+        spaced over ``[-1.0, 1.0]`` across ``areas``.
     layers : tuple of str
         Layer names (e.g., ("L1", "L2", "L3", "L4", "L5", "L6"))
     layer_fractions : tuple of (str, float, float)
@@ -957,9 +1027,15 @@ def make_laminar_column_config(
     # Create cell distribution matrix
     cell_dist = make_cell_dist(layers, cell_types, layer_cell_type_frac)
 
-    # Ensure area_x_rel has correct length
-    if len(area_x_rel) != len(areas):
-        area_x_rel = tuple(np.linspace(-1, 1, len(areas)))
+    # Ensure area_x_rel matches areas length (default None -> evenly spaced)
+    if area_x_rel is None:
+        area_x_rel = tuple(float(v) for v in np.linspace(-1.0, 1.0, len(areas)))
+    else:
+        area_x_rel = tuple(area_x_rel)
+        if len(area_x_rel) != len(areas):
+            raise ValueError(
+                f"area_x_rel length ({len(area_x_rel)}) must match areas length ({len(areas)})"
+            )
 
     # Truth-gate clamp: this function's claim_level/field_solver_status/
     # field_claim_level/physical_amplitude_calibrated kwargs previously let a
@@ -1175,14 +1251,37 @@ def make_stimulus(
     elif kind == "step":
         stim[mask] = baseline + amplitude
     elif kind == "pulses":
-        pulse_period_dt = int(round(pulse_period_ms / dt_ms))
-        pulse_width_dt = int(round(pulse_width_ms / dt_ms))
+        period_ms = _finite_real_scalar(pulse_period_ms, "pulse_period_ms")
+        width_ms = _finite_real_scalar(pulse_width_ms, "pulse_width_ms")
+        try:
+            pulse_period_dt = int(round(period_ms / dt_ms))
+            pulse_width_dt = int(round(width_ms / dt_ms))
+        except OverflowError as exc:
+            raise ValueError(
+                f"pulse_period_ms={period_ms} or pulse_width_ms={width_ms} overflows "
+                f"when divided by dt_ms={dt_ms}"
+            ) from exc
+        if pulse_period_dt < 1:
+            raise ValueError(
+                f"pulse_period_dt must be >= 1; got {pulse_period_dt} "
+                f"(pulse_period_ms={period_ms}, dt_ms={dt_ms})"
+            )
+        if pulse_width_dt < 0:
+            raise ValueError(
+                f"pulse_width_dt must be >= 0; got {pulse_width_dt} "
+                f"(pulse_width_ms={width_ms}, dt_ms={dt_ms})"
+            )
         for i in np.where(mask)[0]:
             if (i % pulse_period_dt) < pulse_width_dt:
                 stim[i] = baseline + amplitude
     elif kind == "noise":
         rng = np.random.RandomState(seed)
         stim[mask] = baseline + amplitude * rng.randn(mask.sum()) * noise_std
+    else:
+        raise ValueError(
+            f"Unsupported stimulus kind {kind!r}; expected one of "
+            "('constant', 'sine', 'step', 'pulses', 'noise')"
+        )
 
     return np.asarray(stim, dtype=dtype)
 
@@ -1207,8 +1306,14 @@ def build_laminar_column(cfg: LaminarColumnConfig) -> dict:
 
     # Pre-compute per-layer neuron counts (largest-remainder from layer_count_frac).
     _layer_keys = list(cfg.layers)
-    _lcf_vals   = np.array([cfg.layer_count_frac.get(layer, 1.0) for layer in _layer_keys], dtype=float)
-    _lcf_vals  /= _lcf_vals.sum()
+    _lcf_vals = np.array(
+        [_finite_real_scalar(cfg.layer_count_frac.get(layer, 1.0), f"layer_count_frac[{layer!r}]")
+         for layer in _layer_keys],
+        dtype=np.float64,
+    )
+    if np.any(_lcf_vals < 0.0) or _lcf_vals.sum(dtype=np.float64) <= 0.0:
+        raise ValueError("layer_count_frac values must be non-negative with positive sum")
+    _lcf_vals /= _lcf_vals.sum(dtype=np.float64)
     _n_raw      = _lcf_vals * cfg.n_neuron_per_column
     _n_floor    = np.floor(_n_raw).astype(int)
     _remainder  = int(cfg.n_neuron_per_column - _n_floor.sum())
@@ -1275,8 +1380,14 @@ def build_laminar_column(cfg: LaminarColumnConfig) -> dict:
             })
             neuron_id += 1
 
-    neurons_df = pd.DataFrame(neurons)
-    positions_m = neurons_df[['x_m', 'y_m', 'z_m']].values.astype(np.float32)
+    if neurons:
+        neurons_df = pd.DataFrame(neurons)
+        positions_m = neurons_df[['x_m', 'y_m', 'z_m']].values.astype(np.float32)
+    else:
+        neurons_df = pd.DataFrame(
+            columns=['neuron_id', 'area', 'layer', 'cell_type', 'x_m', 'y_m', 'z_m', 'pos_from_l4']
+        )
+        positions_m = np.zeros((0, 3), dtype=np.float32)
 
     # Scaffold-only DENSE random connection matrices, not sparse (fixed 2026-07-05
     # comment: the prior "placeholder: sparse random" text was wrong on both
@@ -1368,6 +1479,12 @@ def select_cells(
     -------
     ndarray of cell indices
     """
+    frac = _finite_real_scalar(fraction, "fraction")
+    if not (0.0 <= frac <= 1.0):
+        raise ValueError(f"fraction must be in [0.0, 1.0]; got {frac}")
+    if max_cells is not None:
+        max_cells = _nonnegative_int(max_cells, "max_cells")
+
     df = model['neurons']
     mask = np.ones(len(df), dtype=bool)
 
@@ -1382,9 +1499,11 @@ def select_cells(
 
     indices = np.where(mask)[0]
 
-    if fraction < 1.0:
+    if frac == 0.0 or len(indices) == 0:
+        indices = np.array([], dtype=int)
+    elif frac < 1.0:
         rng = np.random.RandomState(seed)
-        n_select = max(1, int(len(indices) * fraction))
+        n_select = max(1, int(len(indices) * frac))
         indices = rng.choice(indices, size=n_select, replace=False)
 
     if max_cells is not None:
@@ -1398,9 +1517,9 @@ def _laminar_match_mask(neurons_df, area=None, layers=None, cell_types=None) -> 
     mask = np.ones(len(neurons_df), dtype=bool)
     if area is not None:
         mask &= (neurons_df['area'].to_numpy() == area)
-    if layers:
+    if layers is not None:
         mask &= neurons_df['layer'].isin(list(layers)).to_numpy()
-    if cell_types:
+    if cell_types is not None:
         mask &= neurons_df['cell_type'].isin(list(cell_types)).to_numpy()
     return mask
 
@@ -1464,6 +1583,13 @@ def simulate_laminar_trials(
 
     if n_trials is None:
         n_trials = cfg.n_trials
+    if (
+        isinstance(n_trials, (bool, np.bool_))
+        or not isinstance(n_trials, (numbers.Integral, np.integer))
+        or int(n_trials) < 1
+    ):
+        raise ValueError(f"n_trials must be a positive integer (>= 1); got {n_trials!r}")
+    n_trials = int(n_trials)
 
     neurons_df = model['neurons']
     n_neurons = len(neurons_df)
@@ -1615,12 +1741,11 @@ def simulate_laminar_trials(
 
     # --- Lesion / knock-out silence mask --------------------------------------
     silence = np.ones(n_neurons, dtype=np.float32)
-    n_lesioned = 0
     for rule in (getattr(cfg, "lesion_spec", None) or ()):
         m = _laminar_match_mask(
             neurons_df, rule.get('area'), rule.get('layers'), rule.get('cell_types'))
         silence[m] = 0.0
-        n_lesioned += int(m.sum())
+    n_lesioned = int((silence == 0.0).sum())
     silence_j = jnp.asarray(silence)
 
     # --- External drive schedule (stimulus into target cells) ------------------
@@ -1631,8 +1756,22 @@ def simulate_laminar_trials(
         stim_vec = (np.pad(stim_vec, (0, n_steps - stim_vec.shape[0]))
                     if stim_vec.shape[0] < n_steps else stim_vec[:n_steps])
     drive_sched = np.zeros((n_steps, n_neurons), dtype=np.float32)
-    if target_cells is not None and np.asarray(target_cells).size > 0:
-        drive_sched[:, np.asarray(target_cells, dtype=int)] = stim_vec[:, None]
+    if target_cells is not None:
+        tc = np.asarray(target_cells)
+        if tc.dtype == np.bool_:
+            if tc.ndim != 1 or tc.shape[0] != n_neurons:
+                raise ValueError(
+                    f"boolean target_cells mask must have shape ({n_neurons},); got {tc.shape}"
+                )
+            tc_idx = np.flatnonzero(tc)
+        elif np.issubdtype(tc.dtype, np.integer):
+            tc_idx = tc.astype(int, copy=False).reshape(-1)
+        else:
+            raise ValueError(
+                f"target_cells must contain integer indices or a boolean mask; got dtype {tc.dtype}"
+            )
+        if tc_idx.size > 0:
+            drive_sched[:, tc_idx] = stim_vec[:, None]
     drive_sched_j = jnp.asarray(drive_sched)
 
     # Output arrays (tensor contract preserved)
@@ -1819,9 +1958,27 @@ def tune_laminar_agsdr(
             "local_inh_gain": (0.3, 2.5),
             "feedforward_gain": (0.0, 3.0),
         }
+    if (
+        isinstance(tune_n_trials, (bool, np.bool_))
+        or not isinstance(tune_n_trials, (numbers.Integral, np.integer))
+        or int(tune_n_trials) < 1
+    ):
+        raise ValueError(f"tune_n_trials must be a positive integer (>= 1); got {tune_n_trials!r}")
+    tune_n_trials = int(tune_n_trials)
     keys = list(parameters)
-    lo = np.array([float(parameters[k][0]) for k in keys], dtype=float)
-    hi = np.array([float(parameters[k][1]) for k in keys], dtype=float)
+    lo = np.array(
+        [_finite_real_scalar(parameters[k][0], f"parameters[{k!r}][0]") for k in keys],
+        dtype=float,
+    )
+    hi = np.array(
+        [_finite_real_scalar(parameters[k][1], f"parameters[{k!r}][1]") for k in keys],
+        dtype=float,
+    )
+    if np.any(lo > hi):
+        raise ValueError(
+            "Parameter bounds must satisfy lo <= hi for every key; "
+            f"got { {k: (float(lo_v), float(hi_v)) for k, lo_v, hi_v in zip(keys, lo, hi)} }"
+        )
     base = dict(cfg.base_control)
     x = np.clip(np.array([float(base.get(k, 1.0)) for k in keys], dtype=float), lo, hi)
 
@@ -1831,6 +1988,7 @@ def tune_laminar_agsdr(
         frequency_hz=10.0, amplitude=5.0, seed=cfg.seed,
     )
     target = select_cells(model, area=cfg.areas[0], layers=("L4",), cell_types=("E",), seed=cfg.seed)
+    _nonfinite_penalty = 1e6
 
     def objective(xv):
         """Documented public function `objective`."""
@@ -1838,10 +1996,24 @@ def tune_laminar_agsdr(
         for k, val in zip(keys, xv):
             ctrl[k] = float(val)
         tr = simulate_laminar_trials(model, cfg_short, ctrl, stim, target, n_trials=tune_n_trials)
-        sp = tr["spikes"][0]
-        rate = population_rate_hz(sp, cfg.dt_ms)
-        kap = kappa_synchrony(sp, cfg.dt_ms)
-        loss = abs(rate - target_rate_hz) / max(target_rate_hz, 1e-6) + kappa_weight * abs(kap)
+        sp_all = np.asarray(tr["spikes"])
+        rates = [population_rate_hz(sp_all[ti], cfg.dt_ms) for ti in range(sp_all.shape[0])]
+        kaps = [kappa_synchrony(sp_all[ti], cfg.dt_ms) for ti in range(sp_all.shape[0])]
+        rate = float(np.mean(rates)) if rates else float("nan")
+        if any(not np.isfinite(k) for k in kaps):
+            kap = float("nan")
+        else:
+            kap = float(np.mean(kaps)) if kaps else float("nan")
+        if not np.isfinite(rate):
+            loss = _nonfinite_penalty
+        else:
+            rate_term = abs(rate - target_rate_hz) / max(target_rate_hz, 1e-6)
+            if np.isfinite(kap):
+                loss = rate_term + kappa_weight * abs(kap)
+            elif kappa_weight == 0.0:
+                loss = rate_term
+            else:
+                loss = rate_term + _nonfinite_penalty
         return float(loss), float(rate), float(kap)
 
     best_loss, best_rate, best_kap = objective(x)
@@ -1924,7 +2096,8 @@ def spectrolaminar_from_trials(
         freq_count = cfg.freq_count
 
     signal = trials[signal_key]
-    fs = 1000.0 / cfg.dt_ms
+    dt_ms = _positive_dt_ms(cfg.dt_ms, "cfg.dt_ms")
+    fs = 1000.0 / dt_ms
 
     # Support both the per-area 4-D contract (n_trials, n_areas, n_steps,
     # n_contacts) and the legacy 3-D form (n_trials, n_steps, n_contacts).
@@ -1932,15 +2105,12 @@ def spectrolaminar_from_trials(
         ai = 0 if area_index is None else int(area_index)
         signal = signal[:, ai]  # (n_trials, n_steps, n_contacts)
 
-    # Spectral power, averaged ACROSS TRIALS in the power (magnitude) domain.
+    # Spectral magnitude (not squared power), averaged across trials.
     #
-    # Compute the spectral magnitude per trial, then average the per-trial
-    # spectra. Averaging the raw signal in the TIME domain first (the previous
-    # behavior) cancels every oscillation that is not phase-locked across trials
-    # and leaves mostly noise, which is why adding trials never cleaned up the
-    # motif and the power spectrum looked like a checkerboard. Power/magnitude
-    # averaging is the standard estimator for laminar oscillatory power: each
-    # added trial genuinely reduces variance and reveals the band structure.
+    # Compute the DFT magnitude ``|spec_t| / n_steps`` per trial, then average
+    # across trials. Averaging the raw signal in the time domain first cancels
+    # oscillations that are not phase-locked across trials; magnitude averaging
+    # preserves non-phase-locked oscillatory content across trials.
     signal = np.asarray(signal)  # (n_trials, n_steps, n_contacts)
     n_trials_eff, n_steps, n_contacts = signal.shape
 
@@ -1956,7 +2126,7 @@ def spectrolaminar_from_trials(
         psd_accum += np.abs(spec_t) / max(n_steps, 1)
     psd = (psd_accum / max(n_trials_eff, 1)).astype(np.float32)
 
-    # Normalize to relative power per frequency across depth channels.
+    # Normalize to relative magnitude per frequency across depth channels.
     # Given X[t, depth_channel], psd shape is (freq_count, n_contacts).
     # We want: P_rel[depth_channel, frequency] = P[depth_channel, frequency] / sum_depth(P[:, frequency])
     depth_sum = psd.sum(axis=1, keepdims=True)
@@ -1964,26 +2134,24 @@ def spectrolaminar_from_trials(
 
     # Extract band profiles for the spectrolaminar cross (panel C).
     #
-    # Relative power density definition: for each band, take the mean spectral
-    # power across that band's frequencies at every channel, then divide by the
-    # MAXIMUM band power across channels. Each band is thus normalized to its own
-    # depth-wise peak (=1.0), so the alpha-beta (deep) and gamma (superficial)
-    # profiles share a [0, 1] scale and visibly cross near L4.
-    #
-    # Computed from the raw spectral power `psd` (the same quantity panel B shows
-    # in log scale), NOT from the percentile-clipped log heatmap `relative_power`;
-    # clipping distorts true relative magnitudes across depth. Normalizing by
-    # the per-band max across channels is unaffected by degenerate
-    # low-power channels (e.g. the top CSD contact ~0): a near-zero channel maps
-    # to ~0, it cannot inflate the max.
+    # For each band, take the mean spectral magnitude across that band's
+    # frequencies at every channel, then divide by the maximum across channels.
+    # Each band is thus normalized to its own depth-wise peak (=1.0); an empty
+    # band returns NaN across channels rather than fabricating an all-ones profile.
     ab_mask = (freqs >= alpha_beta_range_hz[0]) & (freqs <= alpha_beta_range_hz[1])
     gm_mask = (freqs >= gamma_range_hz[0]) & (freqs <= gamma_range_hz[1])
 
-    ab_power = psd[ab_mask].mean(axis=0) if ab_mask.any() else np.ones(n_contacts)
-    gm_power = psd[gm_mask].mean(axis=0) if gm_mask.any() else np.ones(n_contacts)
+    if ab_mask.any():
+        ab_power = psd[ab_mask].mean(axis=0)
+        ab_profile = ab_power / (float(ab_power.max()) + 1e-12)
+    else:
+        ab_profile = np.full(n_contacts, np.nan, dtype=np.float32)
 
-    ab_profile = ab_power / (float(ab_power.max()) + 1e-12)
-    gm_profile = gm_power / (float(gm_power.max()) + 1e-12)
+    if gm_mask.any():
+        gm_power = psd[gm_mask].mean(axis=0)
+        gm_profile = gm_power / (float(gm_power.max()) + 1e-12)
+    else:
+        gm_profile = np.full(n_contacts, np.nan, dtype=np.float32)
 
     # Depth axis (position from L4)
     pos_from_l4 = trials['contact_depths_m'] - cfg.l4_ref_rel * cfg.cz_m
@@ -2008,6 +2176,13 @@ def spectrolaminar_motif_score(alpha_beta, gamma) -> float:
     """
     ab = np.asarray(alpha_beta, dtype=np.float64)
     gm = np.asarray(gamma, dtype=np.float64)
+    if ab.ndim != 1 or gm.ndim != 1 or ab.shape != gm.shape:
+        raise ValueError(
+            f"spectrolaminar_motif_score expects 1-D equal-length arrays; "
+            f"got shapes {ab.shape} and {gm.shape}"
+        )
+    if not (np.all(np.isfinite(ab)) and np.all(np.isfinite(gm))):
+        return float("nan")
     if ab.size >= 2 and np.std(ab) > 1e-9 and np.std(gm) > 1e-9:
         corr = float(np.corrcoef(ab, gm)[0, 1])
     else:
@@ -2061,7 +2236,9 @@ def summarize_spectrolaminar_similarity(
     specs_dict = {}
 
     for area in areas:
-        area_index = all_areas.index(area) if area in all_areas else 0
+        if area not in all_areas:
+            raise ValueError(f"Unknown area {area!r}; expected one of {tuple(all_areas)}")
+        area_index = all_areas.index(area)
 
         # Genuine per-area spectrolaminar profile (no copy-same-spec).
         power, spec = spectrolaminar_from_trials(
@@ -2140,11 +2317,23 @@ def export_tutorial_artifacts(
     # Write JSON (strict, no NaN/Inf)
     def _to_jsonable(obj):
         """Recursively convert to JSON-safe types."""
-        if isinstance(obj, (np.ndarray, np.generic)):
-            if isinstance(obj, np.ndarray):
-                return obj.tolist()
-            else:
-                return float(obj) if np.isfinite(obj) else None
+        if isinstance(obj, np.ndarray):
+            return _to_jsonable(obj.tolist())
+        elif isinstance(obj, np.bool_):
+            return bool(obj)
+        elif isinstance(obj, np.integer):
+            return int(obj)
+        elif isinstance(obj, np.floating):
+            val = float(obj)
+            return val if np.isfinite(val) else None
+        elif isinstance(obj, np.str_):
+            return str(obj)
+        elif isinstance(obj, np.bytes_):
+            return obj.decode("utf-8", errors="replace")
+        elif isinstance(obj, np.generic):
+            return _to_jsonable(obj.item())
+        elif isinstance(obj, float):
+            return obj if np.isfinite(obj) else None
         elif isinstance(obj, dict):
             return {k: _to_jsonable(v) for k, v in obj.items()}
         elif isinstance(obj, (list, tuple)):

@@ -9,8 +9,9 @@ from jaxfne.emitters import simulate_multi_area_izhikevich
 
 def test_multi_area_emitter_spike_bounds():
     """Test that spikes are binary [0, 1]."""
+    rng = np.random.default_rng(1)
     neurons = MockNeuronsDataFrame(n=20)
-    positions = np.random.randn(20, 3).astype(np.float32)
+    positions = rng.standard_normal((20, 3)).astype(np.float32)
     W = np.eye(20, dtype=np.float32) * 0.1
 
     spikes, _ = simulate_multi_area_izhikevich(
@@ -22,9 +23,10 @@ def test_multi_area_emitter_spike_bounds():
 
 def test_multi_area_emitter_population_firing_rate():
     """Test that population firing rate is within bounds (including silence)."""
+    rng = np.random.default_rng(2)
     neurons = MockNeuronsDataFrame(n=50)
-    positions = np.random.randn(50, 3).astype(np.float32)
-    W = np.random.randn(50, 50).astype(np.float32) * 0.1
+    positions = rng.standard_normal((50, 3)).astype(np.float32)
+    W = rng.standard_normal((50, 50)).astype(np.float32) * 0.1
 
     dt_ms = 0.1
     n_steps = 1000
@@ -40,8 +42,9 @@ def test_multi_area_emitter_population_firing_rate():
 
 def test_multi_area_emitter_voltage_bounds():
     """Test that voltages are within reasonable bounds."""
+    rng = np.random.default_rng(3)
     neurons = MockNeuronsDataFrame(n=20)
-    positions = np.random.randn(20, 3).astype(np.float32)
+    positions = rng.standard_normal((20, 3)).astype(np.float32)
     W = np.eye(20, dtype=np.float32) * 0.05
 
     _, voltages = simulate_multi_area_izhikevich(
@@ -58,9 +61,10 @@ def test_multi_area_emitter_voltage_bounds():
 
 def test_multi_area_emitter_deterministic_from_seed():
     """Test that same seed produces same output."""
+    rng = np.random.default_rng(4)
     neurons = MockNeuronsDataFrame(n=20)
-    positions = np.random.randn(20, 3).astype(np.float32)
-    W = np.random.randn(20, 20).astype(np.float32) * 0.05
+    positions = rng.standard_normal((20, 3)).astype(np.float32)
+    W = rng.standard_normal((20, 20)).astype(np.float32) * 0.05
 
     spikes1, voltages1 = simulate_multi_area_izhikevich(
         neurons, positions, W, n_steps=100, seed=42
@@ -75,8 +79,9 @@ def test_multi_area_emitter_deterministic_from_seed():
 
 def test_multi_area_emitter_control_drive_scale():
     """Test that drive_scale control parameter affects firing rate."""
+    rng = np.random.default_rng(5)
     neurons = MockNeuronsDataFrame(n=30)
-    positions = np.random.randn(30, 3).astype(np.float32)
+    positions = rng.standard_normal((30, 3)).astype(np.float32)
     W = np.zeros((30, 30), dtype=np.float32)
 
     control_low = {"drive_scale": 0.5}

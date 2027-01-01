@@ -7,12 +7,64 @@ Outputs are handled as a structured simulation proxy (amplitude_claim_allowed=Fa
 from __future__ import annotations
 
 import functools
+import math
 from dataclasses import dataclass
 from typing import Any
 import jax
 import numpy as np
 
 from jaxfne.analysis.metrics import _validate_bin_steps
+
+
+def _validate_finite_real(value: Any, name: str) -> float:
+    """Validate and coerce a real finite scalar, rejecting bool/complex/bytes/str."""
+    if isinstance(value, (bool, np.bool_, str, bytes, bytearray, complex, np.complexfloating)):
+        raise ValueError(f"{name} must be a finite real number; got {value!r}")
+    if isinstance(value, (np.ndarray, np.generic, jax.Array)):
+        if getattr(value, "ndim", 0) != 0 or value.dtype.kind not in ("i", "u", "f"):
+            raise ValueError(f"{name} must be a finite real scalar; got {value!r}")
+        value = value.item()
+    if isinstance(value, (bool, np.bool_, complex, np.complexfloating)):
+        raise ValueError(f"{name} must be a finite real number; got {value!r}")
+    try:
+        out = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite real number; got {value!r}") from exc
+    if not math.isfinite(out):
+        raise ValueError(f"{name} must be finite; got {value!r}")
+    return out
+
+
+def _validate_positive_real(value: Any, name: str) -> float:
+    """Validate and coerce a strictly positive finite real scalar."""
+    out = _validate_finite_real(value, name)
+    if out <= 0.0:
+        raise ValueError(f"{name} must be positive and finite; got {value!r}")
+    return out
+
+
+def _safe_scale(arr: Any) -> float:
+    """Return a positive finite std scale for stacked trace plotting, or 1.0."""
+    arr_np = np.asarray(arr)
+    finite = arr_np[np.isfinite(arr_np)]
+    if finite.size == 0:
+        return 1.0
+    scale = float(np.std(finite))
+    if not math.isfinite(scale) or scale <= 0.0:
+        return 1.0
+    return scale
+
+
+def _safe_abs_max(arr: Any, floor: float = 1e-12) -> float:
+    """Return max absolute value over finite entries, floored, or 1.0 if none finite."""
+    arr_np = np.asarray(arr)
+    finite = arr_np[np.isfinite(arr_np)]
+    if finite.size == 0:
+        return 1.0
+    peak = float(np.max(np.abs(finite)))
+    if not math.isfinite(peak):
+        return 1.0
+    return peak if peak >= floor else floor
 
 
 @dataclass(frozen=True)
@@ -127,20 +179,29 @@ def binned_population_rate_hz(
     arr = np.asarray(spikes)
     if arr.ndim != 2:
         raise ValueError(f"binned_population_rate_hz expects (n_steps, n_units), got {arr.shape}")
-    if not np.isfinite(dt_ms) or dt_ms <= 0:
-        raise ValueError(f"dt_ms must be positive, got {dt_ms!r}")
-    if not np.isfinite(bin_ms) or bin_ms <= 0:
-        raise ValueError(f"bin_ms must be positive, got {bin_ms!r}")
-    n_steps = arr.shape[0]
+    dt_ms_f = _validate_positive_real(dt_ms, "dt_ms")
+    bin_ms_f = _validate_positive_real(bin_ms, "bin_ms")
+    n_steps, n_units = arr.shape
     # The time grid is float32, so dt read back from it carries ~1e-8 relative error.
-    bin_steps = _validate_bin_steps(bin_ms, dt_ms, name="bin_ms", rel_tol=1e-6)
+    bin_steps = _validate_bin_steps(bin_ms_f, dt_ms_f, name="bin_ms", rel_tol=1e-6)
+    out_dtype = np.dtype(arr.dtype) if np.issubdtype(arr.dtype, np.floating) else np.dtype(np.float64)
+    if n_steps == 0 or n_units == 0:
+        return np.empty(0, dtype=out_dtype), np.empty(0, dtype=out_dtype)
     n_bins = n_steps // bin_steps
+    inv_dt_s = out_dtype.type(1000.0 / dt_ms_f)
     if n_bins == 0:
-        return np.array([0.0]), np.array([float(arr.mean()) * (1000.0 / dt_ms)])
+        mean_val = arr.mean(dtype=out_dtype)
+        return (
+            np.array([0.5 * n_steps * dt_ms_f], dtype=out_dtype),
+            np.array([mean_val * inv_dt_s], dtype=out_dtype),
+        )
     trimmed = arr[: n_bins * bin_steps]
-    per_bin = trimmed.reshape(n_bins, bin_steps, -1).mean(axis=(1, 2))
-    rate_hz = per_bin * (1000.0 / dt_ms)
-    centers_ms = (np.arange(n_bins) + 0.5) * bin_steps * dt_ms
+    per_bin = trimmed.reshape(n_bins, bin_steps, -1).mean(axis=(1, 2), dtype=out_dtype)
+    rate_hz = per_bin * inv_dt_s
+    centers_ms = (
+        (np.arange(n_bins, dtype=out_dtype) + out_dtype.type(0.5))
+        * out_dtype.type(bin_steps * dt_ms_f)
+    )
     return centers_ms, rate_hz
 
 
@@ -181,16 +242,33 @@ def welch_psd(
     from scipy import signal as _signal
 
     arr = np.asarray(x)
+    if arr.ndim < 1:
+        raise ValueError(f"welch_psd requires at least a 1D array, got shape {arr.shape}")
     if arr.shape[0] < 1:
         raise ValueError("welch_psd needs at least one sample along axis 0")
-    seg = int(min(nperseg, arr.shape[0]))
+    fs_hz_f = _validate_positive_real(fs_hz, "fs_hz")
+    if (
+        isinstance(nperseg, (bool, np.bool_))
+        or (isinstance(nperseg, (np.ndarray, np.generic, jax.Array)) and nperseg.dtype.kind == "b")
+        or not isinstance(nperseg, (int, np.integer))
+    ):
+        raise ValueError(f"nperseg must be a positive integer; got {nperseg!r}")
+    nperseg_i = int(nperseg)
+    if nperseg_i < 1:
+        raise ValueError(f"nperseg must be >= 1; got {nperseg!r}")
+    freq_max_f: float | None = None
+    if freq_max_hz is not None:
+        freq_max_f = _validate_finite_real(freq_max_hz, "freq_max_hz")
+        if freq_max_f < 0.0:
+            raise ValueError(f"freq_max_hz must be non-negative; got {freq_max_hz!r}")
+    seg = min(nperseg_i, int(arr.shape[0]))
     psd = _jnwb_compute_psd() if arr.dtype == np.float64 and seg >= 2 else None
     if psd is not None and np.all(np.isfinite(arr)):
-        freqs, pxx = psd(arr, float(fs_hz), axis=0, nperseg=seg)
+        freqs, pxx = psd(arr, fs_hz_f, axis=0, nperseg=seg)
     else:
-        freqs, pxx = _signal.welch(arr, fs=float(fs_hz), axis=0, nperseg=seg)
-    if freq_max_hz is not None:
-        keep = freqs <= freq_max_hz
+        freqs, pxx = _signal.welch(arr, fs=fs_hz_f, axis=0, nperseg=seg)
+    if freq_max_f is not None:
+        keep = freqs <= freq_max_f
         freqs, pxx = freqs[keep], pxx[keep]
     return freqs, pxx
 
@@ -204,9 +282,20 @@ def inband_power_mean(pxx: np.ndarray, freqs: np.ndarray, lo_hz: float, hi_hz: f
     """
     pxx = np.asarray(pxx)
     freqs = np.asarray(freqs)
-    mask = (freqs >= lo_hz) & (freqs <= hi_hz)
+    lo_f = _validate_finite_real(lo_hz, "lo_hz")
+    hi_f = _validate_finite_real(hi_hz, "hi_hz")
+    if lo_f > hi_f:
+        raise ValueError(f"lo_hz ({lo_f}) must be <= hi_hz ({hi_f})")
+    if freqs.ndim != 1:
+        raise ValueError(f"freqs must be 1D, got shape {freqs.shape}")
+    if pxx.ndim < 1 or pxx.shape[0] != freqs.shape[0]:
+        raise ValueError(
+            f"pxx axis 0 ({pxx.shape[0] if pxx.ndim >= 1 else None}) must match freqs ({freqs.shape[0]})"
+        )
+    out_dtype = np.dtype(pxx.dtype) if np.issubdtype(pxx.dtype, np.floating) else np.dtype(np.float64)
+    mask = (freqs >= lo_f) & (freqs <= hi_f)
     if not np.any(mask):
-        return np.zeros(pxx.shape[1:]) if pxx.ndim > 1 else np.float64(0.0)
+        return np.zeros(pxx.shape[1:], dtype=out_dtype) if pxx.ndim > 1 else out_dtype.type(0.0)
     return np.mean(pxx[mask], axis=0)
 
 

@@ -16,6 +16,7 @@ Exit codes:
 import argparse
 import hashlib
 import json
+import math
 import pathlib
 import sys
 
@@ -59,8 +60,92 @@ def compute_sha256(file_path: pathlib.Path) -> str:
     return sha256_hash.hexdigest()
 
 
+def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    obj: dict = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"Duplicate JSON key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _reject_json_constant(token: str) -> None:
+    raise ValueError(f"Non-standard JSON constant not allowed: {token}")
+
+
+def _load_json_dict(path: pathlib.Path, label: str) -> dict:
+    json_str = path.read_text(encoding="utf-8")
+    try:
+        data = json.loads(
+            json_str,
+            object_pairs_hook=_no_duplicate_keys,
+            parse_constant=_reject_json_constant,
+        )
+    except json.JSONDecodeError as e:
+        raise ValueError(f"Invalid JSON in {label}: {e}") from e
+    if not isinstance(data, dict):
+        raise ValueError(f"Expected JSON object in {label}, got {type(data).__name__}")
+    return data
+
+
+def _require_contained_dir(path: pathlib.Path, root: pathlib.Path, label: str) -> pathlib.Path:
+    resolved_root = root.resolve()
+    resolved = path.resolve()
+    if not resolved.is_relative_to(resolved_root):
+        raise ValueError(f"{label} escapes root {resolved_root}: {path}")
+    if not resolved.is_dir():
+        raise ValueError(f"{label} does not exist or is not a directory: {path}")
+    return resolved
+
+
+def _require_contained_file(path: pathlib.Path, root: pathlib.Path, label: str) -> pathlib.Path:
+    resolved_root = root.resolve()
+    resolved = path.resolve()
+    if not resolved.is_relative_to(resolved_root):
+        raise ValueError(f"{label} escapes output directory {resolved_root}: {path}")
+    if not resolved.is_file():
+        raise ValueError(f"Missing or non-file {label}: {path}")
+    return resolved
+
+
+def _is_finite_real(value: object) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except (OverflowError, ValueError):
+        return False
+
+
+def _check_amplitude_flags(data: dict, label: str, *, require_present: bool, status_checks: dict | None = None) -> None:
+    has_cal = "physical_amplitude_calibrated" in data
+    has_legacy = "amplitude_status" in data
+    if require_present and not has_cal and not has_legacy:
+        raise ValueError(
+            f"{label} must declare physical_amplitude_calibrated=False or legacy amplitude_status=False"
+        )
+    if has_cal:
+        if status_checks is not None:
+            status_checks["physical_amplitude_calibrated"] = data["physical_amplitude_calibrated"]
+        if data["physical_amplitude_calibrated"] is not False:
+            raise ValueError(
+                f"physical_amplitude_calibrated in {label} must be False, got {data['physical_amplitude_calibrated']!r}"
+            )
+    if has_legacy:
+        if status_checks is not None:
+            status_checks["amplitude_status"] = data["amplitude_status"]
+        if data["amplitude_status"] is not False:
+            raise ValueError(
+                f"amplitude_status in {label} must be False, got {data['amplitude_status']!r}"
+            )
+
+
 def validate_tutorial_output(
-    output_dir: pathlib.Path, tutorial_key: str, tutorial_info: dict, require_interactive: bool = False
+    output_dir: pathlib.Path,
+    tutorial_key: str,
+    tutorial_info: dict,
+    require_interactive: bool = False,
+    output_root: pathlib.Path | None = None,
 ) -> dict:
     """
     Validate a single tutorial output directory.
@@ -83,176 +168,139 @@ def validate_tutorial_output(
         "errors": [],
     }
 
-    if not output_dir.exists():
-        raise ValueError(f"Output directory does not exist: {output_dir}")
+    containment_root = output_root if output_root is not None else output_dir
+    _require_contained_dir(output_dir, containment_root, "Output directory")
 
     # === Contract file validation ===
     for contract_file in CONTRACT_FILES:
         file_path = output_dir / contract_file
         result["contract_files"][contract_file] = {"exists": False, "valid": False}
 
-        if not file_path.exists():
-            result["errors"].append(f"Missing contract file: {contract_file}")
-            raise ValueError(f"Missing contract file: {contract_file}")
+        try:
+            _require_contained_file(file_path, output_dir, contract_file)
+        except ValueError as e:
+            result["errors"].append(str(e))
+            raise
 
         result["contract_files"][contract_file]["exists"] = True
 
         # Validate JSON structure
-        try:
-            json_str = file_path.read_text()
+        data = _load_json_dict(file_path, contract_file)
+        result["contract_files"][contract_file]["valid"] = True
 
-            # Check for non-JSON-safe values
-            if "NaN" in json_str or "Infinity" in json_str or "-Infinity" in json_str:
-                raise ValueError(f"JSON contains non-safe values (NaN/Inf): {contract_file}")
+        # Extract status checks from manifest and validation_report
+        if contract_file == "manifest.json":
+            # the legacy name is read only from receipts that predate claim_level
+            claim_key = "claim_level" if "claim_level" in data else "model_status"
+            if claim_key in data:
+                result["status_checks"][claim_key] = data[claim_key]
+                if data[claim_key] != "computational_scaffold":
+                    raise ValueError(
+                        f"Invalid {claim_key} in manifest.json: {data[claim_key]} "
+                        f"(expected: computational_scaffold)"
+                    )
 
-            data = json.loads(json_str)
-            result["contract_files"][contract_file]["valid"] = True
+            _check_amplitude_flags(
+                data, "manifest.json", require_present=False, status_checks=result["status_checks"]
+            )
 
-            # Extract status checks from manifest and validation_report
-            if contract_file == "manifest.json":
-                # the legacy name is read only from receipts that predate claim_level
-                claim_key = "claim_level" if "claim_level" in data else "model_status"
-                if claim_key in data:
-                    result["status_checks"][claim_key] = data[claim_key]
-                    if data[claim_key] != "computational_scaffold":
-                        raise ValueError(
-                            f"Invalid {claim_key} in manifest.json: {data[claim_key]} "
-                            f"(expected: computational_scaffold)"
-                        )
+            field_key = "field_claim_level" if "field_claim_level" in data else "field_model_status"
+            if field_key in data:
+                result["status_checks"][field_key] = data[field_key]
+                if data[field_key] != "proxy_readout":
+                    raise ValueError(
+                        f"Invalid {field_key} in manifest: {data[field_key]} "
+                        f"(expected: proxy_readout)"
+                    )
 
-                if "amplitude_status" in data:
-                    result["status_checks"]["amplitude_status"] = data[
-                        "amplitude_status"
-                    ]
-                    if data["amplitude_status"] is not False:
-                        raise ValueError(
-                            f"amplitude_status in manifest must be False, "
-                            f"got {data['amplitude_status']}"
-                        )
+        if contract_file == "validation_report.json":
+            claim_key = "claim_level" if "claim_level" in data else "model_status"
+            if claim_key in data:
+                if data[claim_key] != "computational_scaffold":
+                    raise ValueError(
+                        f"Invalid {claim_key} in validation_report.json: {data[claim_key]}"
+                    )
+            _check_amplitude_flags(data, "validation_report.json", require_present=False)
 
-                field_key = "field_claim_level" if "field_claim_level" in data else "field_model_status"
-                if field_key in data:
-                    result["status_checks"][field_key] = data[field_key]
-                    if data[field_key] != "proxy_readout":
-                        raise ValueError(
-                            f"Invalid {field_key} in manifest: {data[field_key]} "
-                            f"(expected: proxy_readout)"
-                        )
+        # Extract metrics
+        if contract_file == "metrics.json":
+            for key, value in data.items():
+                if isinstance(value, bool):
+                    continue
+                if isinstance(value, (int, float)):
+                    if not _is_finite_real(value):
+                        raise ValueError(f"Metric value is not finite: {key}={value}")
+                    result["metrics"][key] = value
 
-            if contract_file == "validation_report.json":
-                claim_key = "claim_level" if "claim_level" in data else "model_status"
-                if claim_key in data:
-                    if data[claim_key] != "computational_scaffold":
-                        raise ValueError(
-                            f"Invalid {claim_key} in validation_report.json: {data[claim_key]}"
-                        )
-                if "amplitude_status" in data:
-                    if data["amplitude_status"] is not False:
-                        raise ValueError(
-                            "amplitude_status in validation_report must be False"
-                        )
-
-            # Extract metrics
-            if contract_file == "metrics.json":
-                for key, value in data.items():
-                    if isinstance(value, (int, float)):
-                        if value == 0 and "spike_rate" in key:
-                            result["metrics"][key] = value
-                            # Note: spike_rate of 0 is allowed in some conditions (e.g., single neuron)
-                        elif isinstance(value, float) and not (-1e10 < value < 1e10):
-                            raise ValueError(f"Metric value out of expected range: {key}={value}")
-                        result["metrics"][key] = value
-
-            # Extract probe report operators
-            if contract_file == "probe_report.json":
-                expected_operators = ["spk", "vm", "source", "lfp_proxy", "csd_proxy", "eeg_proxy", "meg_proxy", "emm_proxy"]
-                for op_name in expected_operators:
-                    if op_name in data:
-                        result["probe_report"][op_name] = {
-                            "present": True,
-                            "has_operator_status": "operator_status" in data[op_name],
-                        }
-
-        except json.JSONDecodeError as e:
-            raise ValueError(f"Invalid JSON in {contract_file}: {e}")
-        except Exception as e:
-            raise ValueError(f"Error parsing {contract_file}: {e}")
+        # Extract probe report operators
+        if contract_file == "probe_report.json":
+            expected_operators = ["spk", "vm", "source", "lfp_proxy", "csd_proxy", "eeg_proxy", "meg_proxy", "emm_proxy"]
+            for op_name in expected_operators:
+                if op_name in data:
+                    result["probe_report"][op_name] = {
+                        "present": True,
+                        "has_operator_status": isinstance(data[op_name], dict) and "operator_status" in data[op_name],
+                    }
 
     # === Source data validation ===
-    source_data_path = output_dir / "figures" / "source_data.json"
-    if not source_data_path.exists():
-        raise ValueError(f"Missing source_data.json in figures/ directory: {output_dir}")
+    figures_dir = _require_contained_dir(output_dir / "figures", output_dir, "figures/ directory")
+    source_data_path = _require_contained_file(
+        figures_dir / "source_data.json", output_dir, "figures/source_data.json"
+    )
+    source_data = _load_json_dict(source_data_path, "source_data.json")
 
-    try:
-        source_data_str = source_data_path.read_text()
-        if "NaN" in source_data_str or "Infinity" in source_data_str:
-            raise ValueError("source_data.json contains non-safe values (NaN/Inf)")
-        source_data = json.loads(source_data_str)
+    # Validate status checks in source data
+    source_claim = source_data.get("claim_level", source_data.get("model_status"))
+    if source_claim != "computational_scaffold":
+        raise ValueError(f"source_data.json claim_level must be computational_scaffold, got {source_claim}")
+    _check_amplitude_flags(source_data, "source_data.json", require_present=True)
 
-        # Validate status checks in source data
-        source_claim = source_data.get("claim_level", source_data.get("model_status"))
-        if source_claim != "computational_scaffold":
-            raise ValueError(f"source_data.json claim_level must be computational_scaffold, got {source_claim}")
-        if source_data.get("amplitude_status") is not False:
-            raise ValueError("source_data.json amplitude_status must be False")
-
-        # Validate source data kind and arrays
-        source_data_kind = source_data.get("source_data_kind")
-        if source_data_kind == "spike_events":
-            time_ms = source_data.get("time_ms", [])
-            unit_id = source_data.get("unit_id", [])
-            if not isinstance(time_ms, list) or not isinstance(unit_id, list):
-                raise ValueError("source_data.json spike_events: time_ms and unit_id must be lists")
-            if len(time_ms) == 0 or len(unit_id) == 0:
-                raise ValueError("source_data.json spike_events: arrays must be non-empty")
-            if len(time_ms) != len(unit_id):
-                raise ValueError(f"source_data.json spike_events: time_ms and unit_id length mismatch ({len(time_ms)} vs {len(unit_id)})")
-            # Verify finite values
-            if not all(isinstance(t, (int, float)) and -1e10 < float(t) < 1e10 for t in time_ms):
-                raise ValueError("source_data.json spike_events: time_ms contains non-finite values")
-            if not all(isinstance(u, (int, float)) for u in unit_id):
-                raise ValueError("source_data.json spike_events: unit_id contains non-numeric values")
-            result["source_data"] = {
-                "kind": "spike_events",
-                "event_count": len(time_ms),
-                "unique_units": len(set(int(u) for u in unit_id)),
-            }
-        elif source_data_kind == "spectrolaminar_profile":
-            alpha_beta = source_data.get("alpha_beta_profile", [])
-            gamma = source_data.get("gamma_profile", [])
-            layers = source_data.get("layers_or_depths", [])
-            if not all(isinstance(p, list) for p in [alpha_beta, gamma, layers]):
-                raise ValueError("source_data.json spectrolaminar_profile: profiles must be lists")
-            if len(alpha_beta) == 0 or len(gamma) == 0 or len(layers) == 0:
-                raise ValueError("source_data.json spectrolaminar_profile: arrays must be non-empty")
-            if not (len(alpha_beta) == len(gamma) == len(layers)):
-                raise ValueError("source_data.json spectrolaminar_profile: profile length mismatch")
-            # Verify finite values
-            if not all(isinstance(v, (int, float)) and -1e10 < float(v) < 1e10 for v in alpha_beta + gamma):
-                raise ValueError("source_data.json spectrolaminar_profile: non-finite values")
-            result["source_data"] = {
-                "kind": "spectrolaminar_profile",
-                "profile_length": len(alpha_beta),
-                "alpha_dynamic_range": float(max(alpha_beta)) - float(min(alpha_beta)) if alpha_beta else 0,
-                "gamma_dynamic_range": float(max(gamma)) - float(min(gamma)) if gamma else 0,
-            }
-    except json.JSONDecodeError as e:
-        raise ValueError(f"Invalid JSON in source_data.json: {e}")
+    # Validate source data kind and arrays
+    source_data_kind = source_data.get("source_data_kind")
+    if source_data_kind == "spike_events":
+        time_ms = source_data.get("time_ms", [])
+        unit_id = source_data.get("unit_id", [])
+        if not isinstance(time_ms, list) or not isinstance(unit_id, list):
+            raise ValueError("source_data.json spike_events: time_ms and unit_id must be lists")
+        if len(time_ms) == 0 or len(unit_id) == 0:
+            raise ValueError("source_data.json spike_events: arrays must be non-empty")
+        if len(time_ms) != len(unit_id):
+            raise ValueError(f"source_data.json spike_events: time_ms and unit_id length mismatch ({len(time_ms)} vs {len(unit_id)})")
+        # Verify finite non-bool numeric values
+        if not all(_is_finite_real(t) for t in time_ms):
+            raise ValueError("source_data.json spike_events: time_ms contains non-finite values")
+        if not all(_is_finite_real(u) for u in unit_id):
+            raise ValueError("source_data.json spike_events: unit_id contains non-numeric or non-finite values")
+        result["source_data"] = {
+            "kind": "spike_events",
+            "event_count": len(time_ms),
+            "unique_units": len(set(int(u) for u in unit_id)),
+        }
+    elif source_data_kind == "spectrolaminar_profile":
+        alpha_beta = source_data.get("alpha_beta_profile", [])
+        gamma = source_data.get("gamma_profile", [])
+        layers = source_data.get("layers_or_depths", [])
+        if not all(isinstance(p, list) for p in [alpha_beta, gamma, layers]):
+            raise ValueError("source_data.json spectrolaminar_profile: profiles must be lists")
+        if len(alpha_beta) == 0 or len(gamma) == 0 or len(layers) == 0:
+            raise ValueError("source_data.json spectrolaminar_profile: arrays must be non-empty")
+        if not (len(alpha_beta) == len(gamma) == len(layers)):
+            raise ValueError("source_data.json spectrolaminar_profile: profile length mismatch")
+        # Verify finite non-bool numeric values
+        if not all(_is_finite_real(v) for v in alpha_beta + gamma):
+            raise ValueError("source_data.json spectrolaminar_profile: non-finite values")
+        result["source_data"] = {
+            "kind": "spectrolaminar_profile",
+            "profile_length": len(alpha_beta),
+            "alpha_dynamic_range": float(max(alpha_beta)) - float(min(alpha_beta)) if alpha_beta else 0,
+            "gamma_dynamic_range": float(max(gamma)) - float(min(gamma)) if gamma else 0,
+        }
 
     # === Figure validation ===
-    figures_dir = output_dir / "figures"
-    if not figures_dir.exists():
-        raise ValueError(f"Missing figures/ directory: {output_dir}")
-
-    # Load asset_hashes for comparison
-    asset_hashes_path = output_dir / "asset_hashes.json"
-    try:
-        asset_hashes_str = asset_hashes_path.read_text()
-        if "NaN" in asset_hashes_str or "Infinity" in asset_hashes_str:
-            raise ValueError("asset_hashes.json contains non-safe values")
-        asset_hashes = json.loads(asset_hashes_str)
-    except json.JSONDecodeError as e:
-        raise ValueError(f"Invalid JSON in asset_hashes.json: {e}")
+    asset_hashes_path = _require_contained_file(
+        output_dir / "asset_hashes.json", output_dir, "asset_hashes.json"
+    )
+    asset_hashes = _load_json_dict(asset_hashes_path, "asset_hashes.json")
 
     # Validate each expected figure
     for figure_name in tutorial_info["expected_figures"]:
@@ -265,8 +313,7 @@ def validate_tutorial_output(
             "hash_match": False,
         }
 
-        if not figure_path.exists():
-            raise ValueError(f"Missing figure: {figure_path}")
+        _require_contained_file(figure_path, output_dir, f"figure {figure_name}")
 
         result["figures"][figure_name]["exists"] = True
 
@@ -329,8 +376,7 @@ def validate_tutorial_output(
             html_path = figures_dir / html_filename
             result["interactive"]["expected_html"] = html_filename
 
-            if not html_path.exists():
-                raise ValueError(f"Interactive HTML missing: {html_filename}")
+            _require_contained_file(html_path, output_dir, f"Interactive HTML {html_filename}")
 
             result["interactive"]["exists"] = True
 
@@ -408,6 +454,7 @@ def main():
                 tutorial_key,
                 tutorial_info,
                 require_interactive=args.require_interactive,
+                output_root=output_root,
             )
             all_results["tutorials"].append(result)
         except ValueError as e:
@@ -436,7 +483,7 @@ def main():
 
     # Print JSON report
     print("\n=== JSON Report ===")
-    print(json.dumps(all_results, indent=2))
+    print(json.dumps(all_results, indent=2, allow_nan=False))
 
     # Return appropriate exit code
     if all_results["status"] == "invalid":

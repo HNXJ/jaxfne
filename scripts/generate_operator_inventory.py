@@ -17,29 +17,74 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import collections.abc
+import contextlib
 import inspect
 import json
+import os
+import tempfile
 import types
 import typing
 
 import jaxfne as jtfne
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+if "site-packages" in (getattr(sys.modules["jaxfne"], "__file__", None) or ""):
+    raise RuntimeError(
+        "P-025: expected the repo jaxfne on sys.path, not site-packages"
+    )
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+CONTRACT_PATH = ROOT_DIR / "artifacts" / "assurance" / "api_contracts" / "public_surface_contract_v0413.json"
 OUTPUT_PATH = ROOT_DIR / "docs" / "_generated" / "operator_inventory.md"
 
 
-def _load_public_tiers() -> tuple[set[str], set[str]]:
+def _reject_non_finite_constant(token: str):
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    obj: dict = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _load_json_strict(path: Path) -> object:
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
+def _atomic_write_bytes(path: Path, payload: bytes) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write symlink: {path}")
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     try:
-        data = json.loads((ROOT_DIR / "artifacts" / "assurance" / "api_contracts" / "public_surface_contract_v0413.json").read_text(encoding="utf-8"))
-        public = set(data.get("public_exports", []))
-        compat = set(data.get("compatibility_deprecations", {}).keys())
-        return public, compat
-    except Exception:
-        return set(), set()
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
+
+
+def _load_public_tiers() -> tuple[set[str], set[str]]:
+    data = _load_json_strict(CONTRACT_PATH)
+    if not isinstance(data, dict):
+        raise ValueError(f"{CONTRACT_PATH}: contract root must be a JSON object")
+    public_raw = data.get("public_exports")
+    if not isinstance(public_raw, list) or not all(isinstance(x, str) for x in public_raw):
+        raise ValueError(f"{CONTRACT_PATH}: 'public_exports' must be a list of strings")
+    compat_raw = data.get("compatibility_deprecations")
+    if not isinstance(compat_raw, dict) or not all(isinstance(k, str) for k in compat_raw):
+        raise ValueError(f"{CONTRACT_PATH}: 'compatibility_deprecations' must be a JSON object with string keys")
+    return set(public_raw), set(compat_raw.keys())
 
 
 class _Ann:
@@ -170,7 +215,7 @@ def main() -> None:
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     text = "\n".join(lines) + "\n"
     eol = b"\r\n" if OUTPUT_PATH.exists() and b"\r\n" in OUTPUT_PATH.read_bytes() else b"\n"  # keep CRLF on Linux
-    OUTPUT_PATH.write_bytes(text.encode("utf-8").replace(b"\n", eol))
+    _atomic_write_bytes(OUTPUT_PATH, text.encode("utf-8").replace(b"\n", eol))
     print(f"Wrote {OUTPUT_PATH.relative_to(ROOT_DIR)} ({len(jtfne.__all__)} exports)")
 
 

@@ -13,6 +13,9 @@ import numpy as np
 
 from .core import (
     FigureResult,
+    _safe_abs_max,
+    _safe_scale,
+    _validate_positive_real,
     binned_population_rate_hz,
     get_time_ms as _get_time_ms,
     prepare_static_plot_matrix,
@@ -104,20 +107,19 @@ def rate(signals: Any, **kwargs: Any) -> Any:
     import matplotlib.pyplot as plt
 
     dt_ms = kwargs.pop("dt_ms", None)
-    bin_ms = float(kwargs.pop("bin_ms", 10.0))
-    fig = plt.figure(**kwargs)
-    ax = fig.add_subplot(111)
+    bin_ms = kwargs.pop("bin_ms", 10.0)
 
     if hasattr(signals, "spikes"):
         spikes = prepare_static_plot_matrix(signals.spikes)
         if dt_ms is None:
-            dt_ms = float(signals.metadata.get("dt_ms", 0.1))
+            meta = getattr(signals, "metadata", {})
+            dt_ms = meta.get("dt_ms", 0.1) if isinstance(meta, dict) else 0.1
         t0, xlabel = _time_origin_and_label(signals, spikes.shape[0])
     elif isinstance(signals, dict) and "spikes" in signals:
         spikes = prepare_static_plot_matrix(signals["spikes"])
         if dt_ms is None:
             meta = signals.get("metadata", {})
-            dt_ms = float(meta.get("dt_ms", 0.1)) if isinstance(meta, dict) else 0.1
+            dt_ms = meta.get("dt_ms", 0.1) if isinstance(meta, dict) else 0.1
         t0, xlabel = _time_origin_and_label(signals, spikes.shape[0])
     else:
         spikes = prepare_static_plot_matrix(signals)
@@ -125,7 +127,9 @@ def rate(signals: Any, **kwargs: Any) -> Any:
             dt_ms = 0.1
         t0, xlabel = 0.0, "Time step index"
 
-    centers_ms, rate_hz = binned_population_rate_hz(spikes, float(dt_ms), bin_ms)
+    centers_ms, rate_hz = binned_population_rate_hz(spikes, dt_ms, bin_ms)
+    fig = plt.figure(**kwargs)
+    ax = fig.add_subplot(111)
     ax.plot(centers_ms + t0, rate_hz, c="#f03e3e", lw=1.5)
     ax.set_title("Simulated Population Mean Rate Proxy", fontsize=12, fontweight="bold")
     ax.set_xlabel(xlabel)
@@ -240,9 +244,6 @@ def csd(signals: Any, **kwargs: Any) -> Any:
     import matplotlib.pyplot as plt
 
     kwargs.pop("dt_ms", None)  # heatmap uses time_ms; accept dt_ms for API parity
-    fig = plt.figure(**kwargs)
-    ax = fig.add_subplot(111)
-
     if hasattr(signals, "field") and signals.field is not None:
         csd_data = prepare_static_plot_matrix(signals.field.csd_proxy)
         time_ms = _get_time_ms(signals, csd_data.shape[0])
@@ -257,6 +258,12 @@ def csd(signals: Any, **kwargs: Any) -> Any:
     else:
         csd_data = prepare_static_plot_matrix(signals)
         time_ms = np.arange(csd_data.shape[0])
+
+    if csd_data.size == 0 or not np.all(np.isfinite(csd_data)):
+        raise ValueError("csd_proxy must be non-empty and finite")
+
+    fig = plt.figure(**kwargs)
+    ax = fig.add_subplot(111)
 
     csd_max = float(np.max(np.abs(csd_data)))
     vmin = -csd_max if csd_max > 0 else -1.0
@@ -309,7 +316,7 @@ def lfp_traces(signals: Any, **kwargs: Any) -> Any:
 
     n_contacts = min(max_contacts, data.shape[1] if data.ndim > 1 else 1)
     arr = data if data.ndim > 1 else data[:, None]
-    scale = np.nanstd(arr[:, :n_contacts]) or 1.0
+    scale = _safe_scale(arr[:, :n_contacts])
     for contact in range(n_contacts):
         ax.plot(time_ms, arr[:, contact] / scale + contact, label=f"contact {contact}")
     ax.set_title("LFP-like contact traces")
@@ -343,7 +350,7 @@ def csd_traces(signals: Any, **kwargs: Any) -> Any:
 
     n_contacts = min(max_contacts, data.shape[1] if data.ndim > 1 else 1)
     arr = data if data.ndim > 1 else data[:, None]
-    scale = np.nanstd(arr[:, :n_contacts]) or 1.0
+    scale = _safe_scale(arr[:, :n_contacts])
     for contact in range(n_contacts):
         ax.plot(time_ms, arr[:, contact] / scale + contact, label=f"contact {contact}")
     ax.set_title("CSD-like contact traces")
@@ -388,7 +395,7 @@ def eeg(signals: Any, **kwargs: Any) -> Any:
     ax = fig.add_subplot(111)
     y = _linear_proxy_from_sources(signals, n_channels=n_channels, phase=0.0)
     time_ms = _get_time_ms(signals, y.shape[0])
-    scale = np.nanstd(y) or 1.0
+    scale = _safe_scale(y)
     for ch in range(y.shape[1]):
         ax.plot(time_ms, y[:, ch] / scale + ch, label=f"EEG-proxy {ch}")
     ax.set_title("EEG-proxy linear readout")
@@ -409,7 +416,7 @@ def meg(signals: Any, **kwargs: Any) -> Any:
     ax = fig.add_subplot(111)
     y = _linear_proxy_from_sources(signals, n_channels=n_channels, phase=np.pi / 4.0)
     time_ms = _get_time_ms(signals, y.shape[0])
-    scale = np.nanstd(y) or 1.0
+    scale = _safe_scale(y)
     for ch in range(y.shape[1]):
         ax.plot(time_ms, y[:, ch] / scale + ch, label=f"MEG-proxy {ch}")
     ax.set_title("MEG-proxy linear readout")
@@ -442,10 +449,16 @@ def emm(signals: Any, **kwargs: Any) -> Any:
     if src is None:
         raise ValueError("No sources data found for EMM proxy calculation.")
 
-    try:
-        lfp_raw = getattr(signals.field, "lfp_proxy", None)
-    except AttributeError:
-        lfp_raw = signals.get("lfp_proxy") if isinstance(signals, dict) else None
+    field_obj = getattr(signals, "field", None)
+    if field_obj is None and isinstance(signals, dict):
+        field_obj = signals.get("field")
+    lfp_raw = None
+    if field_obj is not None:
+        lfp_raw = getattr(field_obj, "lfp_proxy", None)
+        if lfp_raw is None and isinstance(field_obj, dict):
+            lfp_raw = field_obj.get("lfp_proxy")
+    elif isinstance(signals, dict):
+        lfp_raw = signals.get("lfp_proxy")
     lfp_arr = prepare_static_plot_matrix(lfp_raw)
 
     rate_val = np.mean(spikes, axis=1)
@@ -453,7 +466,7 @@ def emm(signals: Any, **kwargs: Any) -> Any:
     if lfp_arr is not None:
         cost = cost + np.mean(lfp_arr * lfp_arr, axis=1)
 
-    cost = cost / max(float(np.nanmax(np.abs(cost))), 1e-12)
+    cost = cost / _safe_abs_max(cost)
     time_ms = _get_time_ms(signals, cost.shape[0])
 
     ax.plot(time_ms, cost)
@@ -473,6 +486,17 @@ def summary(signals: Any, **kwargs: Any) -> Any:
     import matplotlib.pyplot as plt
 
     dt_ms = kwargs.pop("dt_ms", None)
+    if dt_ms is None:
+        meta = (
+            getattr(signals, "metadata", {})
+            if not isinstance(signals, dict)
+            else signals.get("metadata", {})
+        )
+        dt_ms_raw = meta.get("dt_ms", 0.1) if isinstance(meta, dict) else 0.1
+    else:
+        dt_ms_raw = dt_ms
+    dt_ms = _validate_positive_real(dt_ms_raw, "dt_ms")
+
     fig = plt.figure(figsize=(12, 8), **kwargs)
 
     # 3 Panels
@@ -497,14 +521,6 @@ def summary(signals: Any, **kwargs: Any) -> Any:
     if time_ms is None:
         time_ms = np.arange(spikes.shape[0])
 
-    if dt_ms is None:
-        meta = (
-            getattr(signals, "metadata", {})
-            if not isinstance(signals, dict)
-            else signals.get("metadata", {})
-        )
-        dt_ms = float(meta.get("dt_ms", 0.1)) if isinstance(meta, dict) else 0.1
-
     t_idx, n_idx = np.where(spikes > 0)
     ax1.scatter(time_ms[t_idx], n_idx, s=1, c="#228be6", marker="|")
     ax1.set_title("Raster")
@@ -524,7 +540,13 @@ def summary(signals: Any, **kwargs: Any) -> Any:
 
     lfp_data = prepare_static_plot_matrix(lfp_raw)
 
-    if lfp_data is not None and np.all(np.isfinite(lfp_data)):
+    if lfp_data is None:
+        ax2.text(0.5, 0.5, "LFP field not available", ha="center")
+    elif lfp_data.ndim != 2 or lfp_data.size == 0:
+        ax2.text(0.5, 0.5, "LFP field invalid shape or empty", ha="center")
+    elif not np.all(np.isfinite(lfp_data)):
+        ax2.text(0.5, 0.5, "LFP field contains non-finite values", ha="center")
+    else:
         ax2.imshow(
             lfp_data.T,
             cmap="viridis",
@@ -532,8 +554,6 @@ def summary(signals: Any, **kwargs: Any) -> Any:
             extent=[time_ms[0], time_ms[-1], lfp_data.shape[1], 0],
         )
         ax2.set_title("LFP Heatmap")
-    else:
-        ax2.text(0.5, 0.5, "LFP field not available", ha="center")
 
     mean_rate = np.mean(spikes, axis=1) * (1000.0 / dt_ms)
     ax3.plot(time_ms, mean_rate, c="#f03e3e")

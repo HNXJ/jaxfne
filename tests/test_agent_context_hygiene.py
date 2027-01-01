@@ -99,7 +99,7 @@ class TestAgentContextHygiene:
         """Assert .claude/ directory is not tracked by git."""
         import subprocess
 
-        result = subprocess.run(["git", "ls-files", ".claude"], capture_output=True, text=True)
+        result = subprocess.run(["git", "ls-files", ".claude"], capture_output=True, text=True, timeout=120)
 
         # Should return empty (no tracked .claude files)
         assert result.stdout.strip() == "", ".claude/ files are tracked (should be ignored)"
@@ -478,6 +478,7 @@ class TestRepositoryStructure:
             capture_output=True,
             text=True,
             check=False,
+            timeout=120,
         )
         assert result.returncode == 0, (
             f"report_hygiene_check failed\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"

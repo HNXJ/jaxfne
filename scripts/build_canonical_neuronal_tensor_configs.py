@@ -28,9 +28,11 @@ from jaxfne import (  # noqa: E402
     save_neuronal_tensor, load_neuronal_tensor, construct_neuronal_tensor,
 )
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+_jaxfne_file = getattr(sys.modules["jaxfne"], "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, not site-packages ({_jaxfne_file!r})"
+    )
 
 
 def default_column() -> NeuronalTensor:

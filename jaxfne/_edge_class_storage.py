@@ -10,6 +10,7 @@ when the expanded view is **derivable**, not merely correlated.
 from __future__ import annotations
 
 from dataclasses import replace
+import numbers
 from typing import Any, Mapping
 
 import jax.numpy as jnp
@@ -41,6 +42,29 @@ def attribute_cardinality(array: Any) -> dict[str, Any]:
     }
 
 
+def _coerce_real_scalar(value: Any, name: str) -> float:
+    """Strictly convert a non-bool real scalar to float, raising ValueError otherwise."""
+    if isinstance(value, (bool, np.bool_, complex, np.complexfloating, str, bytes, bytearray)):
+        raise ValueError(f"{name} must be a real scalar; got {value!r}")
+    if hasattr(value, "ndim") and value.ndim != 0:
+        raise ValueError(f"{name} must be a scalar (ndim == 0); got shape {getattr(value, 'shape', None)}")
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None and (
+        np.issubdtype(dtype, np.bool_)
+        or np.issubdtype(dtype, np.complexfloating)
+        or dtype == np.object_
+        or np.issubdtype(dtype, np.str_)
+        or np.issubdtype(dtype, np.bytes_)
+    ):
+        raise ValueError(f"{name} must be a real scalar; got dtype {dtype}")
+    if dtype is None and not isinstance(value, numbers.Real):
+        raise ValueError(f"{name} must be a real scalar; got {type(value).__name__}")
+    try:
+        return float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} could not be converted to a finite real float") from exc
+
+
 def build_declared_mechanism_weight_magnitude_table(
     metadata: Mapping[str, Any],
 ) -> np.ndarray | None:
@@ -66,7 +90,7 @@ def build_declared_mechanism_weight_magnitude_table(
         w_spec = rule.get("weight")
         if w_spec is None:
             return None
-        mag = float(abs(w_spec))
+        mag = abs(_coerce_real_scalar(w_spec, "rule.weight"))
         if not np.isfinite(mag):
             return None
         idx = name_to_idx[str(mech)]
@@ -92,7 +116,7 @@ def build_declared_scalar_weight_magnitude(metadata: Mapping[str, Any]) -> float
         w_spec = rule.get("weight")
         if w_spec is None:
             return None
-        mag = float(abs(w_spec))
+        mag = abs(_coerce_real_scalar(w_spec, "rule.weight"))
         if not np.isfinite(mag):
             return None
         magnitudes.append(mag)
@@ -117,7 +141,7 @@ def build_declared_mechanism_tau_table(metadata: Mapping[str, Any]) -> np.ndarra
         tau = params.get("tau_ms", m.get("tau_ms"))
         if tau is None:
             return None
-        tau_f = float(tau)
+        tau_f = _coerce_real_scalar(tau, "mechanism.tau_ms")
         if m.get("name") == INSTANTANEOUS_MECHANISM and tau_f == 0.0:
             taus.append(0.0)  # P-051: the tau -> 0 limit, the one declared zero
             continue
@@ -136,6 +160,13 @@ def audit_edge_list_storage(
     delay_resolved = np.asarray(resolve_edge_delay_steps(edges))
     if edges.weight_storage == "per_edge":
         weight_resolved = np.asarray(edges.weight)
+    elif edges.weight_storage == "sign_from_receptor":
+        if edges.weight_magnitude is None:
+            weight_resolved = None
+        else:
+            weight_resolved = np.asarray(
+                resolve_edge_weight(edges, edges.weight.dtype)
+            )
     elif presynaptic_sign is not None:
         weight_resolved = np.asarray(
             resolve_edge_weight(
@@ -145,11 +176,15 @@ def audit_edge_list_storage(
             )
         )
     else:
-        weight_resolved = np.asarray(edges.weight)
+        weight_resolved = None
     redundancy = {
         "pre": attribute_cardinality(edges.pre),
         "post": attribute_cardinality(edges.post),
-        "weight": attribute_cardinality(weight_resolved),
+        "weight": (
+            attribute_cardinality(weight_resolved)
+            if weight_resolved is not None
+            else None
+        ),
         "receptor_index": attribute_cardinality(ri_resolved),
         "tau_ms": attribute_cardinality(tau_resolved),
         "delay_steps": attribute_cardinality(delay_resolved),
@@ -162,8 +197,9 @@ def audit_edge_list_storage(
         "receptor_index_storage": edges.receptor_index_storage,
         "weight_storage": edges.weight_storage,
         "weight_magnitude": (
-            float(np.asarray(edges.weight_magnitude))
-            if edges.weight_magnitude is not None and np.asarray(edges.weight_magnitude).size
+            float(np.asarray(edges.weight_magnitude).item())
+            if edges.weight_magnitude is not None
+            and np.asarray(edges.weight_magnitude).size == 1
             else None
         ),
         "mechanism_weight_magnitude_table": (
@@ -202,6 +238,21 @@ def _resolved_weight_numpy(
     )
 
 
+def _expected_weight_for_storage(edges: EdgeList, expected: np.ndarray) -> np.ndarray:
+    if edges.weight_storage == "per_edge":
+        is_f32 = getattr(edges.weight, "dtype", None) == np.float32
+    else:
+        arr = (
+            edges.mechanism_weight_magnitude_table
+            if edges.mechanism_weight_magnitude_table is not None
+            else edges.weight_magnitude
+        )
+        is_f32 = arr is not None and getattr(arr, "dtype", None) == np.float32
+    if is_f32:
+        return np.asarray(expected, dtype=np.float32).astype(np.float64)
+    return np.asarray(expected, dtype=np.float64)
+
+
 def weight_matches_sign_receptor_magnitude(
     edges: EdgeList,
     magnitude: float | None = None,
@@ -212,6 +263,21 @@ def weight_matches_sign_receptor_magnitude(
     if edges.n_edges == 0:
         return True
     if edges.weight_storage == "sign_from_receptor":
+        if edges.weight_magnitude is None:
+            return False
+        stored_arr = np.asarray(edges.weight_magnitude, dtype=np.float64)
+        if stored_arr.size != 1:
+            return False
+        stored_mag = float(stored_arr.item())
+        if not np.isfinite(stored_mag):
+            return False
+        if magnitude is not None:
+            ref_mag = float(magnitude)
+            if not np.isfinite(ref_mag):
+                return False
+            actual_cmp = _expected_weight_for_storage(edges, np.asarray(stored_mag, dtype=np.float64))
+            ref_cmp = _expected_weight_for_storage(edges, np.asarray(ref_mag, dtype=np.float64))
+            return bool(np.array_equal(actual_cmp, ref_cmp))
         return True
     if edges.weight_storage == "magnitude_times_presynaptic_sign":
         return False
@@ -237,7 +303,68 @@ def weight_matches_presynaptic_sign_magnitude(
     if edges.n_edges == 0:
         return True
     if edges.weight_storage == "magnitude_times_presynaptic_sign":
-        return True
+        if edges.mechanism_weight_magnitude_table is not None:
+            actual = np.asarray(edges.mechanism_weight_magnitude_table, dtype=np.float64)
+            if actual.size == 0 or not np.all(np.isfinite(actual)):
+                return False
+            ri = np.asarray(resolve_receptor_index(edges), dtype=np.int64)
+            if ri.min() < 0 or ri.max() >= actual.size:
+                return False
+            if mechanism_weight_magnitude_table is not None:
+                ref = np.asarray(mechanism_weight_magnitude_table, dtype=np.float64)
+                if actual.shape != ref.shape or not np.all(np.isfinite(ref)):
+                    return False
+                return bool(
+                    np.array_equal(
+                        _expected_weight_for_storage(edges, actual),
+                        _expected_weight_for_storage(edges, ref),
+                    )
+                )
+            if magnitude is not None:
+                ref_mag = float(magnitude)
+                if not np.isfinite(ref_mag):
+                    return False
+                expected_used = np.full((ri.size,), ref_mag, dtype=np.float64)
+                return bool(
+                    np.array_equal(
+                        _expected_weight_for_storage(edges, actual[ri]),
+                        _expected_weight_for_storage(edges, expected_used),
+                    )
+                )
+            return True
+        if edges.weight_magnitude is not None:
+            actual_arr = np.asarray(edges.weight_magnitude, dtype=np.float64)
+            if actual_arr.size != 1:
+                return False
+            actual_mag = float(actual_arr.item())
+            if not np.isfinite(actual_mag):
+                return False
+            if mechanism_weight_magnitude_table is not None:
+                ref = np.asarray(mechanism_weight_magnitude_table, dtype=np.float64)
+                if ref.size == 0 or not np.all(np.isfinite(ref)):
+                    return False
+                ri = np.asarray(resolve_receptor_index(edges), dtype=np.int64)
+                if ri.min() < 0 or ri.max() >= ref.size:
+                    return False
+                actual_used = np.full((ri.size,), actual_mag, dtype=np.float64)
+                return bool(
+                    np.array_equal(
+                        _expected_weight_for_storage(edges, actual_used),
+                        _expected_weight_for_storage(edges, ref[ri]),
+                    )
+                )
+            if magnitude is not None:
+                ref_mag = float(magnitude)
+                if not np.isfinite(ref_mag):
+                    return False
+                return bool(
+                    np.array_equal(
+                        _expected_weight_for_storage(edges, np.asarray(actual_mag, dtype=np.float64)),
+                        _expected_weight_for_storage(edges, np.asarray(ref_mag, dtype=np.float64)),
+                    )
+                )
+            return True
+        return False
     pre = np.asarray(edges.pre, dtype=np.int64)
     w = _resolved_weight_numpy(edges, presynaptic_sign)
     sign_pre = np.asarray(presynaptic_sign, dtype=np.float64)[pre]
@@ -249,11 +376,18 @@ def weight_matches_presynaptic_sign_magnitude(
         expected = table[ri] * sign_pre
     else:
         if magnitude is None:
-            ratios = w / np.where(sign_pre == 0, 1.0, sign_pre)
-            mags = np.unique(np.abs(ratios))
-            if mags.size != 1:
+            zero_mask = sign_pre == 0
+            if not np.all(w[zero_mask] == 0):
                 return False
-            magnitude = float(mags[0])
+            nz = ~zero_mask
+            if not np.any(nz):
+                magnitude = 0.0
+            else:
+                ratios = w[nz] / sign_pre[nz]
+                mags = np.unique(np.abs(ratios))
+                if mags.size != 1:
+                    return False
+                magnitude = float(mags[0])
         expected = float(magnitude) * sign_pre
     return bool(np.allclose(w, expected))
 
@@ -299,21 +433,35 @@ def tau_ms_matches_declared_mechanism_table(
     """True when tau is exactly ``table[receptor_index]`` for every edge."""
     if edges.n_edges == 0:
         return True
-    if mechanism_tau_table is None or mechanism_tau_table.size == 0:
+    if mechanism_tau_table is None:
+        return False
+    ref = np.asarray(mechanism_tau_table, dtype=np.float64)
+    if ref.size == 0:
         return False
     if edges.tau_storage == "from_mechanism_table":
-        return True
+        edge_tbl = edges.mechanism_tau_table
+        if edge_tbl is None or np.asarray(edge_tbl).size == 0:
+            return False
+        actual = np.asarray(edge_tbl, dtype=np.float64)
+        if actual.shape != ref.shape:
+            return False
+        actual_cmp = _expected_tau_for_storage(edges, actual)
+        ref_cmp = _expected_tau_for_storage(edges, ref)
+        if not np.array_equal(actual_cmp, ref_cmp):
+            return False
+        ri = np.asarray(resolve_receptor_index(edges), dtype=np.int64)
+        return bool(ri.min() >= 0 and ri.max() < ref.size)
     ri = np.asarray(resolve_receptor_index(edges), dtype=np.int64)
-    if ri.min() < 0 or ri.max() >= mechanism_tau_table.size:
+    if ri.min() < 0 or ri.max() >= ref.size:
         return False
     tau = _resolved_tau_f64(edges)
-    expected = _expected_tau_for_storage(edges, np.asarray(mechanism_tau_table[ri], dtype=np.float64))
+    expected = _expected_tau_for_storage(edges, np.asarray(ref[ri], dtype=np.float64))
     return bool(np.array_equal(tau, expected))
 
 
 def delay_steps_are_uniform_zero(edges: EdgeList) -> bool:
     if edges.delay_storage == "uniform_zero":
-        return True
+        return int(edges.uniform_delay_steps) == 0
     if edges.n_edges == 0:
         return True
     ds = np.asarray(resolve_edge_delay_steps(edges), dtype=np.int32)
@@ -401,6 +549,7 @@ def try_compact_edge_list_class_storage(
         else edges
     )
     jdtype = work.weight.dtype
+    tau_dtype = work.tau_ms.dtype
     kwargs: dict[str, Any] = {}
 
     if presynaptic_sign is not None and weight_matches_presynaptic_sign_magnitude(
@@ -422,8 +571,12 @@ def try_compact_edge_list_class_storage(
                 w = np.asarray(work.weight, dtype=np.float64)
                 pre = np.asarray(work.pre, dtype=np.int64)
                 sign_pre = np.asarray(presynaptic_sign, dtype=np.float64)[pre]
-                ratios = w / np.where(sign_pre == 0, 1.0, sign_pre)
-                mag = float(np.unique(np.abs(ratios))[0])
+                nz = sign_pre != 0
+                if not np.any(nz):
+                    mag = 0.0
+                else:
+                    ratios = w[nz] / sign_pre[nz]
+                    mag = float(np.unique(np.abs(ratios))[0])
             kwargs["weight_magnitude"] = jnp.asarray(mag, dtype=jdtype)
             kwargs["mechanism_weight_magnitude_table"] = None
     elif weight_matches_sign_receptor_magnitude(
@@ -445,12 +598,14 @@ def try_compact_edge_list_class_storage(
 
     if tau_ms_matches_sign_receptor_table(work):
         kwargs["tau_storage"] = "sign_from_receptor"
-        kwargs["tau_ms"] = jnp.zeros((0,), dtype=jdtype)
+        kwargs["tau_ms"] = jnp.zeros((0,), dtype=tau_dtype)
         kwargs["mechanism_tau_table"] = None
     elif tau_ms_matches_declared_mechanism_table(work, declared_mechanism_tau_table):
         kwargs["tau_storage"] = "from_mechanism_table"
-        kwargs["tau_ms"] = jnp.zeros((0,), dtype=jdtype)
-        kwargs["mechanism_tau_table"] = jnp.asarray(declared_mechanism_tau_table, dtype=jdtype)
+        kwargs["tau_ms"] = jnp.zeros((0,), dtype=tau_dtype)
+        kwargs["mechanism_tau_table"] = jnp.asarray(
+            declared_mechanism_tau_table, dtype=tau_dtype
+        )
 
     compacted = replace(work, **kwargs) if kwargs else work
     return try_compact_receptor_index_storage(compacted)

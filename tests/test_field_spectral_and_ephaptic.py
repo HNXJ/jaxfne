@@ -2063,3 +2063,72 @@ def test_a_list_holding_a_tracer_is_traced_as_a_whole():
     two = jnp.array([1.0, 1.0])
     out = jax.jit(lambda i: planar_ephaptic_coupling_matrix(e, [i, 1], two, 1.0))(5)
     assert np.all(np.isnan(np.asarray(out)[0])) and np.all(np.isfinite(np.asarray(out)[1]))
+
+
+def test_complex_polarity_is_rejected():
+    K = jnp.ones((2, 1, 1, 1), dtype=jnp.complex64)
+    I_sp = jnp.ones((2, 2, 1, 1), dtype=jnp.complex64)
+    bad_pol = np.array([1.0 + 0.5j, -1.0], dtype=np.complex64)
+    with pytest.raises(ValueError, match="polarity"):
+        decompose_population_pair_cross_spectra(K, I_sp, polarity=bad_pol)
+    with pytest.raises(ValueError, match="polarity"):
+        jax.jit(lambda src: decompose_population_pair_cross_spectra(K, src, polarity=bad_pol))(I_sp)
+    with pytest.raises(ValueError, match="polarity"):
+        jax.jit(decompose_population_pair_cross_spectra)(K, I_sp, bad_pol)
+
+
+def test_classify_pair_cancellation_rejects_nonfinite_and_bool():
+    for bad in (float("inf"), float("-inf"), 10**400, -(10**400)):
+        for position in range(5):
+            args = [-1.0, -1.0, -1.0, 0.5, 0.5]
+            args[position] = bad
+            with pytest.raises(ValueError, match="finite"):
+                classify_pair_cancellation(*args)
+    with pytest.raises(ValueError, match="finite"):
+        classify_pair_cancellation(-1.0, float("inf"), float("-inf"), 0.5, 0.5)
+    for bad_bool in (True, False, np.bool_(True), np.array(False), jnp.asarray(True)):
+        for position in range(5):
+            args = [-1.0, -1.0, -1.0, 0.5, 0.5]
+            args[position] = bad_bool
+            with pytest.raises(ValueError, match="bool"):
+                classify_pair_cancellation(*args)
+
+
+@pytest.mark.parametrize("dtype", [jnp.float16, jnp.bfloat16])
+def test_field_spectral_promotes_low_precision_floats_to_float32(dtype):
+    rng = np.random.default_rng(505)
+
+    def low(a):
+        return jnp.asarray(a, dtype=dtype)
+
+    phi = low(rng.uniform(-300.0, 300.0, (3, 2, 2, 2, 2, 2)))
+    out4 = decompose_extracellular_power_4comp(phi)
+    assert out4["P_total"].dtype == jnp.float32
+    assert np.all(np.isfinite(np.asarray(out4["P_total"])))
+    want4 = decompose_extracellular_power_4comp(phi.astype(jnp.float32))
+    np.testing.assert_allclose(np.asarray(out4["P_total"]), np.asarray(want4["P_total"]), rtol=1e-5)
+
+    K = low(rng.standard_normal((2, 2, 2, 3)))
+    I4 = low(rng.standard_normal((3, 2, 2, 3)))
+    out_pair = decompose_population_pair_cross_spectra(K, I4)
+    assert out_pair["P_total"].dtype == jnp.float32
+    assert out_pair["H_pq"].dtype == jnp.float32
+
+    I3 = low(rng.uniform(-300.0, 300.0, (3, 3, 2)))
+    out_endo = endogenous_cross_covariance_metrics(I3)
+    assert out_endo["P_sum"].dtype == jnp.float32
+    assert np.all(np.isfinite(np.asarray(out_endo["P_sum"])))
+
+    G = low(rng.standard_normal((2, 2)))
+    B = low(rng.standard_normal((2, 2)))
+    S = low(rng.standard_normal((2, 2, 2)))
+    out_obs = spectral_field_observation(G, B, S)
+    assert out_obs["P_phi"].dtype == jnp.float32
+    assert out_obs["S_phi"].dtype == jnp.complex64
+
+    layers = jnp.ones((1, 2), dtype=jnp.float32)
+    bands = jnp.ones((1, 2), dtype=jnp.float32)
+    out_ratio = fs.cross_to_self_power_ratio(phi, layers, bands)
+    assert out_ratio["M"].dtype == jnp.float32
+    assert out_ratio["P_self"].dtype == jnp.float32
+    assert np.all(np.isfinite(np.asarray(out_ratio["P_self"])))

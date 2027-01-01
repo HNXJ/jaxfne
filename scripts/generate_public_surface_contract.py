@@ -33,9 +33,11 @@ if str(ROOT) not in sys.path:
 from jaxfne.public_surface import public_surface_summary  # noqa: E402
 from scripts._eol import write_text_keep_eol  # noqa: E402
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+_jaxfne_file = getattr(sys.modules["jaxfne"], "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, not site-packages ({_jaxfne_file!r})"
+    )
 
 OUT = ROOT / "artifacts" / "assurance" / "api_contracts" / "public_surface_contract_v0413.json"
 

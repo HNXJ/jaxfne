@@ -73,7 +73,8 @@ class TestMeanPairwiseSpikeCorrelation:
 
     def test_json_safe_output(self):
         """Output must be JSON-safe float."""
-        spikes = np.random.rand(10, 100) > 0.8
+        rng = np.random.default_rng(1)
+        spikes = rng.random((10, 100)) > 0.8
         result = mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1)
         assert isinstance(result, (int, float))
         assert np.isfinite(result)
@@ -87,7 +88,8 @@ class TestMeanPairwiseSpikeCorrelation:
 
     def test_single_neuron(self):
         """Single neuron is undefined (no pairs) -> NaN."""
-        spikes = np.random.rand(1, 100) > 0.8
+        rng = np.random.default_rng(2)
+        spikes = rng.random((1, 100)) > 0.8
         assert np.isnan(mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1))
 
     def test_no_variance(self):
@@ -105,28 +107,31 @@ class TestMeanPairwiseSpikeCorrelation:
 
     def test_uncorrelated_spikes(self):
         """Random independent spikes return correlation near 0.0."""
-        np.random.seed(42)
-        spikes = np.random.rand(20, 1000) > 0.8
+        rng = np.random.default_rng(42)
+        spikes = rng.random((20, 1000)) > 0.8
         result = mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1)
         assert -0.3 < result < 0.3  # Should be near 0
 
     def test_min_neurons_filter(self):
         """Only neurons with variance should be included."""
+        rng = np.random.default_rng(3)
         spikes = np.zeros((10, 100))
-        spikes[0:5, :] = np.random.rand(5, 100) > 0.5  # Only 5 active
+        spikes[0:5, :] = rng.random((5, 100)) > 0.5  # Only 5 active
         result = mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1, min_neurons=3)
         assert np.isfinite(result)
 
     def test_range_output(self):
         """Output must be in [-1, 1]."""
+        rng = np.random.default_rng(4)
         for _ in range(5):
-            spikes = np.random.rand(10, 1000) > 0.8
+            spikes = rng.random((10, 1000)) > 0.8
             result = mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1)
             assert -1.0 <= result <= 1.0
 
     def test_nan_handling(self):
         """NaN values should be handled gracefully."""
-        spikes = np.random.rand(10, 100) > 0.8
+        rng = np.random.default_rng(5)
+        spikes = rng.random((10, 100)) > 0.8
         spikes = spikes.astype(float)
         spikes[0, :5] = np.nan
         result = mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1)
@@ -134,14 +139,16 @@ class TestMeanPairwiseSpikeCorrelation:
 
     def test_continuous_spike_proxy(self):
         """Continuous values in [0,1] should work."""
-        spikes = np.random.rand(10, 100)  # [0,1] values
+        rng = np.random.default_rng(6)
+        spikes = rng.random((10, 100))  # [0,1] values
         result = mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1)
         assert isinstance(result, (int, float))
         assert np.isfinite(result)
 
     def test_short_timeseries(self):
         """Very short timeseries is undefined (fewer than 2 bins) -> NaN."""
-        spikes = np.random.rand(10, 1)
+        rng = np.random.default_rng(7)
+        spikes = rng.random((10, 1))
         assert np.isnan(mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1))
 
 
@@ -150,7 +157,8 @@ class TestBurstIndex:
 
     def test_json_safe_output(self):
         """Output must be JSON-safe float in [0,1]."""
-        spikes = np.random.rand(20, 1000) > 0.8
+        rng = np.random.default_rng(8)
+        spikes = rng.random((20, 1000)) > 0.8
         result = burst_index(spikes, bin_ms=10, dt_ms=0.1)
         assert isinstance(result, (int, float))
         assert 0.0 <= result <= 1.0
@@ -174,14 +182,16 @@ class TestBurstIndex:
 
     def test_threshold_parameter(self):
         """Different thresholds should give different results."""
-        spikes = np.random.rand(20, 1000) > 0.7
+        rng = np.random.default_rng(9)
+        spikes = rng.random((20, 1000)) > 0.7
         bi_50 = burst_index(spikes, bin_ms=10, dt_ms=0.1, active_fraction_threshold=0.5)
         bi_80 = burst_index(spikes, bin_ms=10, dt_ms=0.1, active_fraction_threshold=0.8)
         assert bi_50 >= bi_80  # Higher threshold = lower burst index
 
     def test_invalid_dt(self):
         """Invalid dt_ms should raise ValueError."""
-        spikes = np.random.rand(20, 1000)
+        rng = np.random.default_rng(10)
+        spikes = rng.random((20, 1000))
         with pytest.raises(ValueError):
             burst_index(spikes, bin_ms=10, dt_ms=0)
         with pytest.raises(ValueError):
@@ -189,7 +199,8 @@ class TestBurstIndex:
 
     def test_invalid_threshold(self):
         """Invalid threshold should raise ValueError."""
-        spikes = np.random.rand(20, 1000)
+        rng = np.random.default_rng(11)
+        spikes = rng.random((20, 1000))
         with pytest.raises(ValueError):
             burst_index(spikes, bin_ms=10, dt_ms=0.1, active_fraction_threshold=-0.1)
         with pytest.raises(ValueError):
@@ -197,14 +208,16 @@ class TestBurstIndex:
 
     def test_range_output(self):
         """Output must be in [0, 1]."""
+        rng = np.random.default_rng(12)
         for _ in range(5):
-            spikes = np.random.rand(20, 1000) > 0.8
+            spikes = rng.random((20, 1000)) > 0.8
             result = burst_index(spikes, bin_ms=10, dt_ms=0.1)
             assert 0.0 <= result <= 1.0
 
     def test_nan_handling(self):
         """NaN spikes should be treated as 0 (not firing)."""
-        spikes = np.random.rand(20, 1000) > 0.8
+        rng = np.random.default_rng(13)
+        spikes = rng.random((20, 1000)) > 0.8
         spikes = spikes.astype(float)
         spikes[:5, :] = np.nan
         result = burst_index(spikes, bin_ms=10, dt_ms=0.1)
@@ -226,7 +239,8 @@ class TestFanoFactor:
 
     def test_json_safe_output(self):
         """Output must be JSON-safe float."""
-        spikes = np.random.rand(20, 10000) > 0.9
+        rng = np.random.default_rng(14)
+        spikes = rng.random((20, 10000)) > 0.9
         result = fano_factor(spikes, bin_size_ms=10, dt_ms=0.1)
         assert isinstance(result, (int, float))
         assert np.isfinite(result)
@@ -244,9 +258,9 @@ class TestFanoFactor:
 
     def test_poisson_like_spikes(self):
         """Poisson-like spike train should have Fano ≈ 1.0."""
-        np.random.seed(42)
+        rng = np.random.default_rng(42)
         # Poisson spike train: FF should be close to 1
-        spikes = np.random.poisson(lam=0.05, size=(20, 10000))
+        spikes = rng.poisson(lam=0.05, size=(20, 10000))
         result = fano_factor(spikes, bin_size_ms=10, dt_ms=0.1)
         # Poisson has FF ≈ 1, but binning may shift it
         assert 0.5 < result < 2.0
@@ -265,7 +279,8 @@ class TestFanoFactor:
 
     def test_invalid_bin_size(self):
         """Invalid bin_size_ms should raise ValueError."""
-        spikes = np.random.rand(20, 1000)
+        rng = np.random.default_rng(15)
+        spikes = rng.random((20, 1000))
         with pytest.raises(ValueError):
             fano_factor(spikes, bin_size_ms=0, dt_ms=0.1)
         with pytest.raises(ValueError):
@@ -273,7 +288,8 @@ class TestFanoFactor:
 
     def test_invalid_dt(self):
         """Invalid dt_ms should raise ValueError."""
-        spikes = np.random.rand(20, 1000)
+        rng = np.random.default_rng(16)
+        spikes = rng.random((20, 1000))
         with pytest.raises(ValueError):
             fano_factor(spikes, bin_size_ms=10, dt_ms=0)
         with pytest.raises(ValueError):
@@ -281,7 +297,8 @@ class TestFanoFactor:
 
     def test_nan_handling(self):
         """NaN spike counts should be treated as 0."""
-        spikes = np.random.rand(20, 1000) > 0.9
+        rng = np.random.default_rng(17)
+        spikes = rng.random((20, 1000)) > 0.9
         spikes = spikes.astype(float)
         spikes[:5, :] = np.nan
         result = fano_factor(spikes, bin_size_ms=10, dt_ms=0.1)
@@ -289,21 +306,24 @@ class TestFanoFactor:
 
     def test_range_output(self):
         """Output should be positive."""
+        rng = np.random.default_rng(18)
         for _ in range(5):
-            spikes = np.random.rand(20, 1000) > 0.9
+            spikes = rng.random((20, 1000)) > 0.9
             result = fano_factor(spikes, bin_size_ms=10, dt_ms=0.1)
             assert result >= 0.0
 
     def test_varying_bin_sizes(self):
         """Different bin sizes should all produce finite results."""
-        spikes = np.random.rand(20, 10000) > 0.9
+        rng = np.random.default_rng(19)
+        spikes = rng.random((20, 10000)) > 0.9
         for bin_ms in [1, 5, 10, 20, 50]:
             result = fano_factor(spikes, bin_size_ms=bin_ms, dt_ms=0.1)
             assert np.isfinite(result)
 
     def test_large_bin_exceeding_duration(self):
         """Bin size larger than array gives zero full bins -> NaN."""
-        spikes = np.random.rand(20, 100) > 0.9
+        rng = np.random.default_rng(20)
+        spikes = rng.random((20, 100)) > 0.9
         result = fano_factor(spikes, bin_size_ms=1000, dt_ms=0.1)
         assert np.isnan(result)
 
@@ -313,7 +333,8 @@ class TestFleissKappaBinary:
 
     def test_json_safe_output(self):
         """Output must be JSON-safe float in [-1, 1]."""
-        spikes = np.random.rand(30, 10000) > 0.8
+        rng = np.random.default_rng(21)
+        spikes = rng.random((30, 10000)) > 0.8
         result = fleiss_kappa_binary(spikes, bin_ms=1, dt_ms=0.1)
         assert isinstance(result, (int, float))
         assert -1.0 <= result <= 1.0
@@ -326,7 +347,8 @@ class TestFleissKappaBinary:
 
     def test_single_neuron(self):
         """Single neuron is undefined (need >= 2) -> NaN."""
-        spikes = np.random.rand(1, 1000) > 0.8
+        rng = np.random.default_rng(22)
+        spikes = rng.random((1, 1000)) > 0.8
         assert np.isnan(fleiss_kappa_binary(spikes, bin_ms=10, dt_ms=0.1))
 
     def test_high_agreement(self):
@@ -355,8 +377,8 @@ class TestFleissKappaBinary:
 
     def test_dense_saturation_is_nan(self):
         """Independent dense spikes saturate every bin -> NaN (undefined)."""
-        np.random.seed(42)
-        spikes = np.random.rand(30, 10000) > 0.5
+        rng = np.random.default_rng(42)
+        spikes = rng.random((30, 10000)) > 0.5
         result = fleiss_kappa_binary(spikes, bin_ms=10, dt_ms=0.1)
         assert np.isnan(result)
 
@@ -372,7 +394,8 @@ class TestFleissKappaBinary:
 
     def test_invalid_dt(self):
         """Invalid dt_ms should raise ValueError."""
-        spikes = np.random.rand(30, 1000)
+        rng = np.random.default_rng(23)
+        spikes = rng.random((30, 1000))
         with pytest.raises(ValueError):
             fleiss_kappa_binary(spikes, bin_ms=10, dt_ms=0)
         with pytest.raises(ValueError):
@@ -380,7 +403,8 @@ class TestFleissKappaBinary:
 
     def test_nan_handling(self):
         """NaN spikes should be treated as 0 (not firing)."""
-        spikes = np.random.rand(30, 1000) > 0.8
+        rng = np.random.default_rng(24)
+        spikes = rng.random((30, 1000)) > 0.8
         spikes = spikes.astype(float)
         spikes[:10, :] = np.nan
         result = fleiss_kappa_binary(spikes, bin_ms=1, dt_ms=0.1)
@@ -388,8 +412,9 @@ class TestFleissKappaBinary:
 
     def test_range_output(self):
         """Output must be in [-1, 1]."""
+        rng = np.random.default_rng(25)
         for _ in range(5):
-            spikes = np.random.rand(30, 1000) > 0.8
+            spikes = rng.random((30, 1000)) > 0.8
             result = fleiss_kappa_binary(spikes, bin_ms=1, dt_ms=0.1)
             assert -1.0 <= result <= 1.0
 
@@ -412,7 +437,8 @@ class TestFleissKappaBinary:
 
     def test_all_active_input_is_nan(self):
         """Continuous (0, 1) values binarize to all-active -> NaN."""
-        spikes = np.random.rand(30, 1000)  # [0,1]
+        rng = np.random.default_rng(26)
+        spikes = rng.random((30, 1000))  # [0,1]
         result = fleiss_kappa_binary(spikes, bin_ms=10, dt_ms=0.1)
         assert np.isnan(result)
 
@@ -457,14 +483,16 @@ class TestCrossMetricConsistency:
 
     def test_identical_metrics_on_same_input(self):
         """Repeated calls with same input should give identical results."""
-        spikes = np.random.rand(20, 1000) > 0.8
+        rng = np.random.default_rng(27)
+        spikes = rng.random((20, 1000)) > 0.8
         c1 = mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1)
         c2 = mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1)
         assert c1 == c2
 
     def test_deterministic_output_all_metrics(self):
         """All metrics should be deterministic."""
-        spikes = np.random.rand(30, 5000) > 0.8
+        rng = np.random.default_rng(28)
+        spikes = rng.random((30, 5000)) > 0.8
         for _ in range(3):
             c = mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1)
             b = burst_index(spikes, bin_ms=10, dt_ms=0.1)
@@ -477,7 +505,8 @@ class TestCrossMetricConsistency:
 
     def test_all_metrics_produce_json_safe_output(self):
         """All metrics must be JSON-serializable."""
-        spikes = np.random.rand(30, 5000) > 0.8
+        rng = np.random.default_rng(29)
+        spikes = rng.random((30, 5000)) > 0.8
         c = mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1)
         b = burst_index(spikes, bin_ms=10, dt_ms=0.1)
         f = fano_factor(spikes, bin_size_ms=10, dt_ms=0.1)
@@ -517,7 +546,8 @@ class TestEdgeCases:
     def test_all_metrics_with_large_arrays(self):
         """All metrics should handle large arrays efficiently."""
         # 1000 neurons, 100k timesteps
-        spikes = np.random.rand(100, 10000) > 0.95
+        rng = np.random.default_rng(30)
+        spikes = rng.random((100, 10000)) > 0.95
         c = mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1)
         b = burst_index(spikes, bin_ms=10, dt_ms=0.1)
         f = fano_factor(spikes, bin_size_ms=10, dt_ms=0.1)
@@ -527,7 +557,8 @@ class TestEdgeCases:
 
     def test_all_metrics_with_extreme_sparsity(self):
         """All metrics should handle very sparse spikes."""
-        spikes = np.random.rand(100, 100000) > 0.99
+        rng = np.random.default_rng(31)
+        spikes = rng.random((100, 100000)) > 0.99
         c = mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1)
         b = burst_index(spikes, bin_ms=10, dt_ms=0.1)
         f = fano_factor(spikes, bin_size_ms=10, dt_ms=0.1)
@@ -540,7 +571,8 @@ class TestUndefinedIsNaN:
     """Undefined inputs return NaN; defined zeros stay 0.0 (2026-10-13)."""
 
     def test_correlation_fewer_than_two_bins_is_nan(self):
-        spikes = np.random.rand(4, 1)
+        rng = np.random.default_rng(32)
+        spikes = rng.random((4, 1))
         assert np.isnan(mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1))
 
     def test_correlation_too_few_variance_rows_is_nan(self):
@@ -563,7 +595,8 @@ class TestUndefinedIsNaN:
         assert mean_pairwise_spike_correlation(spikes, bin_ms=1, dt_ms=1) == pytest.approx(-1.0)
 
     def test_burst_zero_full_bins_is_nan(self):
-        spikes = np.random.rand(4, 3)
+        rng = np.random.default_rng(33)
+        spikes = rng.random((4, 3))
         assert np.isnan(burst_index(spikes, bin_ms=100.0, dt_ms=1.0))
 
     def test_burst_defined_zero_stays_zero(self):
@@ -571,7 +604,8 @@ class TestUndefinedIsNaN:
         assert burst_index(spikes, bin_ms=1, dt_ms=1) == 0.0
 
     def test_fano_zero_full_bins_is_nan(self):
-        spikes = np.random.rand(4, 3)
+        rng = np.random.default_rng(34)
+        spikes = rng.random((4, 3))
         assert np.isnan(fano_factor(spikes, bin_size_ms=100.0, dt_ms=1.0))
 
     def test_fano_no_positive_mean_is_nan(self):
@@ -589,7 +623,8 @@ class TestUndefinedIsNaN:
         assert np.isnan(fleiss_kappa_binary(spikes, bin_ms=1, dt_ms=1))
 
     def test_kappa_single_neuron_is_nan(self):
-        spikes = np.random.rand(1, 100) > 0.5
+        rng = np.random.default_rng(35)
+        spikes = rng.random((1, 100)) > 0.5
         assert np.isnan(fleiss_kappa_binary(spikes, bin_ms=1, dt_ms=1))
 
     def test_zero_full_bins_is_nan(self):

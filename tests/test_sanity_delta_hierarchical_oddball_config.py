@@ -60,7 +60,7 @@ class TestSanityDeltaConfigFactory:
 
     def test_five_areas_validation(self):
         """Test that 5 areas are required."""
-        with pytest.raises(AssertionError):
+        with pytest.raises(ValueError):
             jtfne.SanityDeltaConfig.hierarchical_global_local_oddball(
                 areas=("V1", "V4", "MT")
             )

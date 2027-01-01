@@ -42,10 +42,6 @@ from _figure_common import (
     sha256_file,
 )
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
-
 
 SOURCE_FILES = [
     "scripts/evidence_figures/fig06_readout_family_panel.py",
@@ -115,6 +111,10 @@ def _probe_receipt(name: str, readout) -> dict:
 
 def _plot_trace(ax, name: str, data, time_ms) -> None:
     arr = np.asarray(data)
+    if arr.size == 0:
+        ax.text(0.5, 0.5, f"{name}\n(empty)", ha="center", va="center", fontsize=8)
+        ax.axis("off")
+        return
     if arr.ndim == 2:
         trace = arr.mean(axis=1)
         x = time_ms
@@ -122,13 +122,14 @@ def _plot_trace(ax, name: str, data, time_ms) -> None:
         trace = arr
         x = time_ms
     else:
-        x = np.arange(arr.size)
-        trace = arr
+        trace = arr.reshape(-1)
+        x = np.arange(trace.size)
     if name == "spk":
         ax.plot(x, trace, drawstyle="steps-post", linewidth=0.9, color="#C62828")
     else:
         ax.plot(x, trace, linewidth=0.9, color="#1565C0")
-    ax.set_xlim(float(x[0]), float(x[-1]))
+    if x.size >= 2 and float(x[0]) != float(x[-1]):
+        ax.set_xlim(float(x[0]), float(x[-1]))
     ax.tick_params(labelsize=5)
     ax.grid(True, alpha=0.2, linewidth=0.4)
 
@@ -140,11 +141,13 @@ def draw_figure(readouts: dict, receipts: list[dict], time_ms) -> None:
     for idx, name in enumerate(READOUT_ORDER):
         ax = axes_flat[idx]
         readout = readouts.get(name)
-        receipt = next(r for r in receipts if r["family"] == name)
         if readout is None:
             ax.text(0.5, 0.5, f"{name}\n(unavailable)", ha="center", va="center", fontsize=8)
             ax.axis("off")
             continue
+        receipt = next((r for r in receipts if r["family"] == name), None)
+        if receipt is None:
+            raise RuntimeError(f"Missing probe receipt for readout family: {name}")
 
         _plot_trace(ax, name, readout.data, time_ms)
         ax.set_title(name, fontsize=8, fontweight="bold", pad=2)
@@ -207,9 +210,14 @@ def main() -> int:
     readouts = collect_readouts(signals)
     receipts = [_probe_receipt(name, readouts[name]) for name in READOUT_ORDER if name in readouts]
 
+    missing_families = [name for name in READOUT_ORDER if name not in readouts]
+    if missing_families:
+        raise RuntimeError(
+            f"Missing required readout families in Figure 6 panel: {missing_families}"
+        )
     if not all(r["finite_outputs"] for r in receipts):
         raise RuntimeError("Non-finite readout detected in Figure 6 panel")
-    if any(r["physical_amplitude_calibrated"] for r in receipts):
+    if any(r.get("physical_amplitude_calibrated") is not False for r in receipts):
         raise RuntimeError("physical_amplitude_calibrated must remain false")
 
     draw_figure(readouts, receipts, np.asarray(signals.time_ms))

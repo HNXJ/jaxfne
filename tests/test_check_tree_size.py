@@ -196,3 +196,57 @@ def test_duplicate_path_fails(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "run", fake_run)
     with pytest.raises(RuntimeError, match="duplicate path"):
         tracked_sizes(repo)
+
+
+def test_empty_repo_fails_closed(tmp_path):
+    from scripts.check_tree_size import tracked_sizes
+
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=str(empty), check=True)
+    with pytest.raises(RuntimeError, match="no tracked files"):
+        tracked_sizes(empty)
+
+
+def test_non_blob_object_type_fails(tmp_path, monkeypatch):
+    from scripts.check_tree_size import tracked_sizes
+
+    repo = _three_files(tmp_path / "nonblob")
+
+    def rewrite(out: str) -> str:
+        lines = out.splitlines()
+        oid, _kind, size = lines[0].split()
+        lines[0] = f"{oid} commit {size}"
+        return "\n".join(lines) + "\n"
+
+    _rewrite_batch(monkeypatch, rewrite)
+    with pytest.raises(RuntimeError, match="malformed"):
+        tracked_sizes(repo)
+
+
+def test_allowlist_validation_rejects_corrupt_keys_and_types(tmp_path, monkeypatch):
+    from scripts import check_tree_size as cts
+
+    repo = _make_repo(tmp_path / "allow", {"a.txt": b"x" * 10})
+    bad_allow = tmp_path / "allowlist.json"
+    monkeypatch.setattr(cts, "ALLOWLIST_PATH", bad_allow)
+
+    for payload in (
+        '{"cap_bytes": 1, "cap_bytes": 2, "budget_bytes": 100}',
+        '{"cap_bytes": NaN, "budget_bytes": 100}',
+        '{"cap_bytes": Infinity, "budget_bytes": 100}',
+        '[]',
+    ):
+        bad_allow.write_text(payload, encoding="utf-8")
+        with pytest.raises(RuntimeError):
+            cts.load_allowlist()
+
+    for allow in (
+        _allow(cap_bytes=True),
+        _allow(cap_bytes=-1),
+        _allow(budget_bytes=False),
+        _allow(budget_files=True),
+        _allow(files={"a.txt": -5}),
+    ):
+        with pytest.raises(ValueError):
+            check_tree(repo, allow)

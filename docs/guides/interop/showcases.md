@@ -275,7 +275,9 @@ emitter -> (source_scale gain tensor) -> source
 
 ```python
 nt = model.neuron_table()
-tau_s = jtfne.cable_filter_tau(nt["cell_type"], nt["z"])   # depth/cell-type-graded tau
+cell_type = [row["cell_type"] for row in nt]
+depth_z = [row["z"] for row in nt]
+tau_s = jtfne.cable_filter_tau(cell_type, depth_z)   # depth/cell-type-graded tau
 sources_filt = jtfne.cable_filter_sources(sig.sources, tau_s, dt_ms=0.5, order=2)
 fo = jtfne.project_laminar_sources(sources_filt, positions, n_contacts=32)
 ```

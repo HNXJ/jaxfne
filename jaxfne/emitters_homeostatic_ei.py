@@ -44,6 +44,7 @@ from typing import Any, Callable
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 
 # ---------------------------------------------------------------------------
@@ -58,6 +59,49 @@ import jax.numpy as jnp
 # Each rule is a plain JAX-traceable function -- pure, no side effects, no
 # reliance on Python-level state beyond its own closed-over defaults.
 # ---------------------------------------------------------------------------
+
+
+def _check_finite_bounds(
+    name: str, lo: Any, hi: Any, *, dtype: Any = None,
+) -> None:
+    """Validate concrete lo/hi are finite, lo < hi, and hi - lo is finite."""
+    if isinstance(lo, jax.core.Tracer) or isinstance(hi, jax.core.Tracer):
+        return
+    if isinstance(lo, (bool, np.bool_, str)) or isinstance(hi, (bool, np.bool_, str)):
+        raise ValueError(f"{name} requires numeric bounds, got ({lo!r}, {hi!r})")
+    lo_a = np.asarray(lo)
+    hi_a = np.asarray(hi)
+    if dtype is not None:
+        np_dt = np.dtype(dtype)
+        lo_a = lo_a.astype(np_dt)
+        hi_a = hi_a.astype(np_dt)
+    elif not (np.issubdtype(lo_a.dtype, np.floating) and np.issubdtype(hi_a.dtype, np.floating)):
+        lo_a = lo_a.astype(np.float64)
+        hi_a = hi_a.astype(np.float64)
+    diff = hi_a - lo_a
+    if not (
+        bool(np.all(np.isfinite(lo_a)))
+        and bool(np.all(np.isfinite(hi_a)))
+        and bool(np.all(np.isfinite(diff)))
+    ):
+        raise ValueError(f"{name} requires finite lo, hi, and hi - lo")
+    if not bool(np.all(lo_a < hi_a)):
+        raise ValueError(f"{name} requires lo < hi")
+
+
+def _check_positive_finite(name: str, value: Any, *, dtype: Any = None) -> None:
+    """Validate concrete value is finite and strictly > 0."""
+    if isinstance(value, jax.core.Tracer):
+        return
+    if isinstance(value, (bool, np.bool_, str)):
+        raise ValueError(f"{name} requires a finite positive number, got {value!r}")
+    arr = np.asarray(value)
+    if dtype is not None:
+        arr = arr.astype(np.dtype(dtype))
+    elif not np.issubdtype(arr.dtype, np.floating):
+        arr = arr.astype(np.float64)
+    if not bool(np.all(np.isfinite(arr))) or not bool(np.all(arr > 0)):
+        raise ValueError(f"{name} requires finite values > 0, got {value!r}")
 
 
 def _soft_bound(v: jax.Array, lo: jax.Array, hi: jax.Array) -> jax.Array:
@@ -77,6 +121,7 @@ def _soft_bound(v: jax.Array, lo: jax.Array, hi: jax.Array) -> jax.Array:
     applied to the post-step value cannot produce a non-finite result from
     any finite input, independent of step size, N, or gain.
     """
+    _check_finite_bounds("_soft_bound", lo, hi)
     mid = (lo + hi) / 2.0
     half = (hi - lo) / 2.0
     return mid + half * jnp.tanh((v - mid) / half)
@@ -271,12 +316,16 @@ def _homeostasis_cubic_penalty_coupled(x: jax.Array, H: jax.Array, is_e: jax.Arr
     restoring = -dK * (H - baseline) ** 3 / (H + baseline)
 
     is_e_f = is_e.astype(H.dtype)
-    n_e = jnp.maximum(jnp.sum(is_e_f), 1.0)
-    n_i = jnp.maximum(jnp.sum(1.0 - is_e_f), 1.0)
+    count_e = jnp.sum(is_e_f)
+    count_i = jnp.sum(1.0 - is_e_f)
+    has_both = (count_e > 0) & (count_i > 0)
+    n_e = jnp.maximum(count_e, 1.0)
+    n_i = jnp.maximum(count_i, 1.0)
     mean_x_e = jnp.sum(jnp.where(is_e, x, 0.0)) / n_e
     mean_x_i = jnp.sum(jnp.where(is_e, 0.0, x)) / n_i
     cross_gain = jnp.asarray(_CUBIC_PENALTY_CROSS_GAIN, dtype=H.dtype)
-    cross = jnp.where(is_e, -cross_gain * (mean_x_i - 1.0), cross_gain * (mean_x_e - 1.0))
+    raw_cross = jnp.where(is_e, -cross_gain * (mean_x_i - 1.0), cross_gain * (mean_x_e - 1.0))
+    cross = jnp.where(has_both, raw_cross, jnp.zeros_like(H))
 
     return activity_drain + restoring + cross
 
@@ -495,6 +544,139 @@ def make_minimal_ei_params(
         "freeze_G", "freeze_H", "dtype", "bound_mode",
     ),
 )
+def _simulate_homeostatic_ei_jit(
+    params: HomeostaticEIParams,
+    n_steps: int,
+    dt_ms: float,
+    key: jax.Array,
+    *,
+    activation_rule: str | Callable = "linear",
+    conductance_rule: str | Callable = "hebbian",
+    homeostasis_rule: str | Callable = "linear",
+    drive_schedule: jax.Array | None = None,
+    noise_scale: float = 0.5,
+    freeze_G: bool = False,
+    freeze_H: bool = False,
+    dtype: str = "float32",
+    bound_mode: str = "minimal",
+) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array, jax.Array, dict[str, Any]]:
+    _n0 = params.x0.shape[0]
+    _hist_mb = (n_steps * _n0 * _n0 * (8 if jnp.dtype(dtype) == jnp.float64 else 4)) / 1e6
+    if _hist_mb >= 500:
+        import warnings as _warnings
+        _warnings.warn(
+            f"homeostatic_ei G_history at N={_n0}, n_steps={n_steps} materializes a "
+            f"dense (n_steps, N, N) array (~{_hist_mb:.0f} MB) -- this emitter's "
+            f"conductance matrix has no sparse variant. Reduce n_steps or N, or discard "
+            f"G_history downstream if only the final state is needed.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+
+    act_fn = _resolve_rule(activation_rule, ACTIVATION_RULES, "activation")
+    cond_fn = _resolve_rule(conductance_rule, CONDUCTANCE_RULES, "conductance")
+    homeo_fn = _resolve_rule(homeostasis_rule, HOMEOSTASIS_RULES, "homeostasis")
+
+    jnp_dtype = jnp.dtype(dtype)
+    n = params.x0.shape[0]
+    x0 = jnp.asarray(params.x0, dtype=jnp_dtype)
+    G0 = jnp.asarray(params.G0, dtype=jnp_dtype)
+    H0 = jnp.asarray(params.H0, dtype=jnp_dtype)
+    drive = jnp.asarray(params.drive, dtype=jnp_dtype)
+    dt_x = jnp.asarray(dt_ms, dtype=jnp_dtype) / jnp.asarray(params.tau_x_ms, dtype=jnp_dtype)
+    dt_G = jnp.asarray(dt_ms, dtype=jnp_dtype) / jnp.asarray(params.tau_G_ms, dtype=jnp_dtype)
+    dt_H = jnp.asarray(dt_ms, dtype=jnp_dtype) / jnp.asarray(params.tau_H_ms, dtype=jnp_dtype)
+    G_min = jnp.asarray(params.G_min, dtype=jnp_dtype)
+    G_max = jnp.asarray(params.G_max, dtype=jnp_dtype)
+    H_min = jnp.asarray(params.H_min, dtype=jnp_dtype)
+    H_max = jnp.asarray(params.H_max, dtype=jnp_dtype)
+    x_min = jnp.asarray(params.x_min, dtype=jnp_dtype)
+    x_max = jnp.asarray(params.x_max, dtype=jnp_dtype)
+    # labels is static aux data (a Python tuple), so this is a trace-time
+    # constant, not a traced computation.
+    is_e = jnp.array([lbl == "E" for lbl in params.labels])
+
+    if drive_schedule is None:
+        xs = jnp.zeros((n_steps,) + x0.shape, dtype=jnp_dtype)
+    else:
+        xs = jnp.asarray(drive_schedule, dtype=jnp_dtype)
+
+    def _unravel(state_flat):
+        x = state_flat[:n]
+        G = state_flat[n:n + n * n].reshape(n, n)
+        H = state_flat[n + n * n:n + n * n + n]
+        return x, G, H
+
+    def _ravel(x, G, H):
+        return jnp.concatenate([x.ravel(), G.ravel(), H.ravel()])
+
+    def step(carry, xs_t):
+        state, rng = carry
+        x, G, H = _unravel(state)
+        rng, nkey = jax.random.split(rng)
+        # Euler-Maruyama scaling: noise enters additively into `u`, which is
+        # itself multiplied by dt_x inside dx (see every ACTIVATION_RULES
+        # entry -- u is always a plain additive term). For the net
+        # contribution to x_next to equal the correct diffusion term
+        # `noise_scale * sqrt(dt_x) * randn()` (not `noise_scale * dt_x *
+        # randn()`, which is what a plain `noise_scale * randn()` here would
+        # give after the dt_x multiply), the pre-multiply draw must be scaled
+        # by `1/sqrt(dt_x)`. Without this, the simulated process's stationary
+        # statistics depend on the arbitrary choice of dt_ms rather than
+        # converging to a fixed continuous-time SDE.
+        noise_std = jnp.asarray(noise_scale, dtype=jnp_dtype) / jnp.sqrt(dt_x)
+        noise = noise_std * jax.random.normal(nkey, shape=x.shape, dtype=jnp_dtype)
+        u = drive + xs_t + noise
+
+        dx = act_fn(x, G, u)
+        x_raw = x + dt_x * dx
+
+        # freeze_G/freeze_H are static Python bools (closed over at trace
+        # time, not traced arrays) -- bypass both the rule call and bounding
+        # so frozen variables remain exactly unchanged.
+        if freeze_G:
+            G_next = G
+        else:
+            dG = cond_fn(x, H, G, is_e)
+            G_raw = G + dt_G * dG
+            G_next = _soft_bound(G_raw, G_min, G_max) if bound_mode == "stable" else jnp.clip(G_raw, G_min, G_max)
+
+        if freeze_H:
+            H_next = H
+        else:
+            dH = homeo_fn(x, H, is_e)
+            H_raw = H + dt_H * dH
+            H_next = _soft_bound(H_raw, H_min, H_max) if bound_mode == "stable" else jnp.clip(H_raw, H_min, H_max)
+
+        x_next = _soft_bound(x_raw, x_min, x_max) if bound_mode == "stable" else x_raw
+
+        new_carry = (_ravel(x_next, G_next, H_next), rng)
+        outputs = (x_next, G_next, H_next)
+        return new_carry, outputs
+
+    init_carry = (_ravel(x0, G0, H0), key)
+    final_carry, (x_hist, G_hist, H_hist) = jax.lax.scan(step, init_carry, xs, length=n_steps)
+
+    source_scale = jnp.asarray(params.source_scale, dtype=jnp_dtype)
+    voltages = x_hist
+    # Edge-triggered: a spike fires only on the rising zero-crossing
+    # (previous state <= 0, current state > 0), not for every step x stays
+    # positive -- makes `spikes` a genuine countable pulse train (a per-second
+    # rate is meaningful), matching the convention every other emitter's
+    # spikes output follows.
+    x_prev = jnp.concatenate([x0[None, :], x_hist[:-1]], axis=0)
+    spikes = ((x_hist > 0.0) & (x_prev <= 0.0)).astype(jnp_dtype)
+    sources = x_hist * source_scale[None, :]
+
+    x_final, G_final, H_final = _unravel(final_carry[0])
+    all_finite = jnp.all(jnp.isfinite(x_hist)) & jnp.all(jnp.isfinite(G_hist)) & jnp.all(jnp.isfinite(H_hist))
+    diagnostics = {
+        "error": jnp.logical_not(all_finite),
+        "final_state": {"x": x_final, "G": G_final, "H": H_final},
+    }
+    return voltages, spikes, sources, G_hist, H_hist, diagnostics
+
+
 def simulate_homeostatic_ei(
     params: HomeostaticEIParams,
     n_steps: int,
@@ -510,7 +692,7 @@ def simulate_homeostatic_ei(
     freeze_H: bool = False,
     dtype: str = "float32",
     bound_mode: str = "minimal",
-) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array, dict[str, Any]]:
+) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array, jax.Array, dict[str, Any]]:
     """Run the minimal homeostatic E/I circuit for ``n_steps``.
 
     Three explicit, separately staged updates per step (never fused into one
@@ -602,32 +784,13 @@ def simulate_homeostatic_ei(
     """
     if bound_mode not in ("minimal", "stable"):
         raise ValueError(f"unknown bound_mode {bound_mode!r}; expected 'minimal' or 'stable'")
+    if isinstance(n_steps, (bool, np.bool_)) or not isinstance(n_steps, (int, np.integer)) or int(n_steps) < 1:
+        raise ValueError(f"simulate_homeostatic_ei needs an integer n_steps >= 1; got {n_steps!r}")
+    n_steps_i = int(n_steps)
 
-    # Transparency: G is an explicit dense (N,N) conductance matrix by design (this
-    # emitter has no sparse variant, unlike the Izhikevich/edge-list path in
-    # jaxfne._construct_population), and every step's full G is retained in the
-    # returned G_history -- (n_steps, N, N). That is O(n_steps * N^2) memory, not just
-    # O(N^2), and it is not a broadcast_to laziness artifact: G is a real carried scan
-    # array from step 0, verified via direct measurement (N=1000, 50 steps ->
-    # G_history.nbytes = 2.0e8, matching n_steps*N*N*4 bytes exactly). Warn once at
-    # trace time when this would be large (Phase 3 0.4.8-0.4.48 roadmap; closes
-    # plans::homeostatic-ei-g0-broadcast-per-step-realization-risk).
-    _n0 = params.x0.shape[0]
-    _hist_mb = (n_steps * _n0 * _n0 * (8 if jnp.dtype(dtype) == jnp.float64 else 4)) / 1e6
-    if _hist_mb >= 500:
-        import warnings as _warnings
-        _warnings.warn(
-            f"homeostatic_ei G_history at N={_n0}, n_steps={n_steps} materializes a "
-            f"dense (n_steps, N, N) array (~{_hist_mb:.0f} MB) -- this emitter's "
-            f"conductance matrix has no sparse variant. Reduce n_steps or N, or discard "
-            f"G_history downstream if only the final state is needed.",
-            RuntimeWarning,
-            stacklevel=2,
-        )
-
-    act_fn = _resolve_rule(activation_rule, ACTIVATION_RULES, "activation")
-    cond_fn = _resolve_rule(conductance_rule, CONDUCTANCE_RULES, "conductance")
-    homeo_fn = _resolve_rule(homeostasis_rule, HOMEOSTASIS_RULES, "homeostasis")
+    _resolve_rule(activation_rule, ACTIVATION_RULES, "activation")
+    _resolve_rule(conductance_rule, CONDUCTANCE_RULES, "conductance")
+    _resolve_rule(homeostasis_rule, HOMEOSTASIS_RULES, "homeostasis")
 
     if not callable(conductance_rule) and not callable(homeostasis_rule):
         # A pairing is only exercised when both axes actually run; a frozen
@@ -636,104 +799,51 @@ def simulate_homeostatic_ei(
         if not freeze_G and not freeze_H:
             _assert_measured_rule_pair(conductance_rule, homeostasis_rule)
 
+    n = int(params.x0.shape[0])
+    if len(params.labels) != n:
+        raise ValueError(
+            f"simulate_homeostatic_ei needs len(params.labels) == N ({n}); "
+            f"got {len(params.labels)}"
+        )
+    if drive_schedule is not None:
+        sched_shape = tuple(drive_schedule.shape)
+        if sched_shape != (n_steps_i, n):
+            raise ValueError(
+                f"simulate_homeostatic_ei drive_schedule has shape {sched_shape}; "
+                f"expected ({n_steps_i}, {n})"
+            )
+
     jnp_dtype = jnp.dtype(dtype)
-    n = params.x0.shape[0]
-    x0 = jnp.asarray(params.x0, dtype=jnp_dtype)
-    G0 = jnp.asarray(params.G0, dtype=jnp_dtype)
-    H0 = jnp.asarray(params.H0, dtype=jnp_dtype)
-    drive = jnp.asarray(params.drive, dtype=jnp_dtype)
-    dt_x = jnp.asarray(dt_ms, dtype=jnp_dtype) / jnp.asarray(params.tau_x_ms, dtype=jnp_dtype)
-    dt_G = jnp.asarray(dt_ms, dtype=jnp_dtype) / jnp.asarray(params.tau_G_ms, dtype=jnp_dtype)
-    dt_H = jnp.asarray(dt_ms, dtype=jnp_dtype) / jnp.asarray(params.tau_H_ms, dtype=jnp_dtype)
-    G_min = jnp.asarray(params.G_min, dtype=jnp_dtype)
-    G_max = jnp.asarray(params.G_max, dtype=jnp_dtype)
-    H_min = jnp.asarray(params.H_min, dtype=jnp_dtype)
-    H_max = jnp.asarray(params.H_max, dtype=jnp_dtype)
-    x_min = jnp.asarray(params.x_min, dtype=jnp_dtype)
-    x_max = jnp.asarray(params.x_max, dtype=jnp_dtype)
-    # labels is static aux data (a Python tuple), so this is a trace-time
-    # constant, not a traced computation.
-    is_e = jnp.array([lbl == "E" for lbl in params.labels])
+    _check_positive_finite("dt_ms", dt_ms, dtype=jnp_dtype)
+    _check_positive_finite("tau_x_ms", params.tau_x_ms, dtype=jnp_dtype)
+    _check_positive_finite("tau_G_ms", params.tau_G_ms, dtype=jnp_dtype)
+    _check_positive_finite("tau_H_ms", params.tau_H_ms, dtype=jnp_dtype)
+    if not isinstance(dt_ms, jax.core.Tracer) and not isinstance(params.tau_x_ms, jax.core.Tracer):
+        dt_x_chk = np.asarray(dt_ms, dtype=jnp_dtype) / np.asarray(params.tau_x_ms, dtype=jnp_dtype)
+        if not bool(np.all(np.isfinite(dt_x_chk))) or not bool(np.all(dt_x_chk > 0)):
+            raise ValueError("dt_ms / tau_x_ms underflowed or became non-finite in compute dtype")
+    _check_finite_bounds("G bounds", params.G_min, params.G_max, dtype=jnp_dtype)
+    _check_finite_bounds("H bounds", params.H_min, params.H_max, dtype=jnp_dtype)
+    _check_finite_bounds("x bounds", params.x_min, params.x_max, dtype=jnp_dtype)
+    if (
+        not freeze_H
+        and isinstance(homeostasis_rule, str)
+        and homeostasis_rule in ("cubic_penalty", "cubic_penalty_coupled")
+    ):
+        _check_positive_finite("H_min", params.H_min, dtype=jnp_dtype)
 
-    if drive_schedule is None:
-        xs = jnp.zeros((n_steps,) + x0.shape, dtype=jnp_dtype)
-    else:
-        xs = jnp.asarray(drive_schedule, dtype=jnp_dtype)
-
-    def _unravel(state_flat):
-        x = state_flat[:n]
-        G = state_flat[n:n + n * n].reshape(n, n)
-        H = state_flat[n + n * n:n + n * n + n]
-        return x, G, H
-
-    def _ravel(x, G, H):
-        return jnp.concatenate([x.ravel(), G.ravel(), H.ravel()])
-
-    def step(carry, xs_t):
-        state, rng = carry
-        x, G, H = _unravel(state)
-        rng, nkey = jax.random.split(rng)
-        # Euler-Maruyama scaling: noise enters additively into `u`, which is
-        # itself multiplied by dt_x inside dx (see every ACTIVATION_RULES
-        # entry -- u is always a plain additive term). For the net
-        # contribution to x_next to equal the correct diffusion term
-        # `noise_scale * sqrt(dt_x) * randn()` (not `noise_scale * dt_x *
-        # randn()`, which is what a plain `noise_scale * randn()` here would
-        # give after the dt_x multiply), the pre-multiply draw must be scaled
-        # by `1/sqrt(dt_x)`. Without this, the simulated process's stationary
-        # statistics depend on the arbitrary choice of dt_ms rather than
-        # converging to a fixed continuous-time SDE.
-        noise_std = jnp.asarray(noise_scale, dtype=jnp_dtype) / jnp.sqrt(dt_x)
-        noise = noise_std * jax.random.normal(nkey, shape=x.shape, dtype=jnp_dtype)
-        u = drive + xs_t + noise
-
-        dx = act_fn(x, G, u)
-        x_raw = x + dt_x * dx
-
-        dG_raw_val = cond_fn(x, H, G, is_e)
-        # freeze_G/freeze_H are static Python bools (closed over at trace
-        # time, not traced arrays) -- a plain Python branch removes the
-        # unused side entirely from the compiled graph, instead of tracing
-        # both sides of a jnp.where every step for a condition already known
-        # before tracing starts.
-        dG = jnp.zeros_like(dG_raw_val) if freeze_G else dG_raw_val
-        G_raw = G + dt_G * dG
-
-        dH_raw_val = homeo_fn(x, H, is_e)
-        dH = jnp.zeros_like(dH_raw_val) if freeze_H else dH_raw_val
-        H_raw = H + dt_H * dH
-
-        if bound_mode == "stable":
-            x_next = _soft_bound(x_raw, x_min, x_max)
-            G_next = _soft_bound(G_raw, G_min, G_max)
-            H_next = _soft_bound(H_raw, H_min, H_max)
-        else:
-            x_next = x_raw
-            G_next = jnp.clip(G_raw, G_min, G_max)
-            H_next = jnp.clip(H_raw, H_min, H_max)
-
-        new_carry = (_ravel(x_next, G_next, H_next), rng)
-        outputs = (x_next, G_next, H_next)
-        return new_carry, outputs
-
-    init_carry = (_ravel(x0, G0, H0), key)
-    final_carry, (x_hist, G_hist, H_hist) = jax.lax.scan(step, init_carry, xs, length=n_steps)
-
-    source_scale = jnp.asarray(params.source_scale, dtype=jnp_dtype)
-    voltages = x_hist
-    # Edge-triggered: a spike fires only on the rising zero-crossing
-    # (previous state <= 0, current state > 0), not for every step x stays
-    # positive -- makes `spikes` a genuine countable pulse train (a per-second
-    # rate is meaningful), matching the convention every other emitter's
-    # spikes output follows.
-    x_prev = jnp.concatenate([x0[None, :], x_hist[:-1]], axis=0)
-    spikes = ((x_hist > 0.0) & (x_prev <= 0.0)).astype(jnp_dtype)
-    sources = x_hist * source_scale[None, :]
-
-    x_final, G_final, H_final = _unravel(final_carry[0])
-    all_finite = jnp.all(jnp.isfinite(x_hist)) & jnp.all(jnp.isfinite(G_hist)) & jnp.all(jnp.isfinite(H_hist))
-    diagnostics = {
-        "error": jnp.logical_not(all_finite),
-        "final_state": {"x": x_final, "G": G_final, "H": H_final},
-    }
-    return voltages, spikes, sources, G_hist, H_hist, diagnostics
+    return _simulate_homeostatic_ei_jit(
+        params,
+        n_steps_i,
+        dt_ms,
+        key,
+        activation_rule=activation_rule,
+        conductance_rule=conductance_rule,
+        homeostasis_rule=homeostasis_rule,
+        drive_schedule=drive_schedule,
+        noise_scale=noise_scale,
+        freeze_G=freeze_G,
+        freeze_H=freeze_H,
+        dtype=dtype,
+        bound_mode=bound_mode,
+    )

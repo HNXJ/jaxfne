@@ -34,6 +34,27 @@ GINI_TARGET = 0.25
 DEGREE_BAND_TOLERANCE = 0.7  # band is [log2N*(1-t), log2N*(1+t)]
 
 
+def _reject_non_finite_constant(token: str):
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    obj: dict = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _loads_json_strict(text: str) -> object:
+    return json.loads(
+        text,
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
 def load_nodes(lab_dir: Path) -> tuple[dict, list[str]]:
     """Every *.json in .lab that actually carries an `id` is a node. Anything else
     (suggestions.json, and whatever else the toolchain drops there) is skipped and
@@ -45,15 +66,16 @@ def load_nodes(lab_dir: Path) -> tuple[dict, list[str]]:
     bundle = lab_dir / "bundle.json"
     if bundle.is_file():
         try:
-            files = json.loads(bundle.read_text(encoding="utf-8"))["files"]
+            bundle_doc = _loads_json_strict(bundle.read_text(encoding="utf-8"))
+            files = bundle_doc["files"]
             items = sorted(files.items())
         except (ValueError, OSError, KeyError, AttributeError, TypeError) as exc:
             return {}, [f"bundle.json (unreadable: {type(exc).__name__})"]
         nodes, skipped = {}, []
         for name, text in items:
             try:
-                data = json.loads(text)
-            except (json.JSONDecodeError, AttributeError, TypeError) as exc:
+                data = _loads_json_strict(text)
+            except (ValueError, AttributeError, TypeError) as exc:
                 skipped.append(f"{name} (unreadable: {type(exc).__name__})")
                 continue
             if isinstance(data, dict) and "id" in data:
@@ -64,7 +86,7 @@ def load_nodes(lab_dir: Path) -> tuple[dict, list[str]]:
     nodes, skipped = {}, []
     for path in sorted(lab_dir.glob("*.json")):
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = _loads_json_strict(path.read_text(encoding="utf-8"))
         except (ValueError, OSError) as exc:  # JSONDecodeError and UnicodeDecodeError are ValueErrors
             skipped.append(f"{path.name} (unreadable: {type(exc).__name__})")
             continue
@@ -288,7 +310,7 @@ def main() -> int:
         print(report["error"], file=sys.stderr)
         return 2
 
-    print(json.dumps(report, indent=2) if args.json else render(report))
+    print(json.dumps(report, indent=2, allow_nan=False) if args.json else render(report))
 
     if args.gate:
         failures = gate_failures(report)

@@ -26,9 +26,11 @@ import matplotlib.pyplot as plt  # noqa: E402
 import jaxfne as jtfne  # noqa: E402
 from jaxfne.jdna import develop, load_canonical_pseudogenome  # noqa: E402
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+_jaxfne_file = getattr(sys.modules["jaxfne"], "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, not site-packages ({_jaxfne_file!r})"
+    )
 
 FIG_DIR = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "figures"
 FIG_DIR.mkdir(parents=True, exist_ok=True)

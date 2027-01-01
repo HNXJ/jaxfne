@@ -16,7 +16,8 @@ class TestKappaSynchrony:
         n_steps = 100
         n_neurons = 10
         # Random independent spikes [T, N]
-        spikes = np.random.rand(n_steps, n_neurons) > 0.9  # ~10% fire rate
+        rng = np.random.default_rng(0)
+        spikes = rng.random((n_steps, n_neurons)) > 0.9  # ~10% fire rate
 
         kappa = jtfne.kappa_synchrony(spikes, dt_ms=0.1)
         assert isinstance(kappa, float)

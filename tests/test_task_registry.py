@@ -294,3 +294,69 @@ def test_register_refuses_non_int_sizes(sandbox, field, value):
 def test_register_refuses_non_real_gamma(sandbox, gamma):
     with pytest.raises(ValueError, match="gamma"):
         register_task(_desc(name="toy_gamma_type", gamma=gamma), _ToyTask)
+
+
+def test_register_refuses_gamma_overflow_non_bool_has_q_star_and_non_callable_factory(sandbox):
+    import jax.numpy as jnp
+
+    with pytest.raises(ValueError, match="gamma"):
+        register_task(_desc(name="toy_gamma_big", gamma=10**400), _ToyTask)
+    with pytest.raises(ValueError, match="gamma"):
+        register_task(_desc(name="toy_gamma_neg_big", gamma=-(10**400)), _ToyTask)
+    for bad_flag in (1, 0, "true", None, np.bool_(True), jnp.bool_(True)):
+        with pytest.raises(ValueError, match="has_q_star"):
+            register_task(_desc(name="toy_flag", has_q_star=bad_flag), _ToyTask)
+    for bad_factory in (None, 123, "factory"):
+        with pytest.raises(ValueError, match="callable"):
+            register_task(_desc(name="toy_factory"), bad_factory)
+
+
+@pytest.mark.parametrize("make_fn,n_states", [(make_chain5, 5), (make_corridor7, 7)])
+def test_task_step_validates_strict_non_bool_int_state_and_action(make_fn, n_states):
+    import jax.numpy as jnp
+
+    task = make_fn()
+    bad_ints = [
+        True,
+        False,
+        np.bool_(True),
+        jnp.bool_(True),
+        np.array(True),
+        np.array([1]),
+        1.0,
+        10**400,
+        1 + 2j,
+        "1",
+        b"12",
+        bytearray(b"12"),
+        np.array("1"),
+        np.array(b"1"),
+        np.array(1, dtype=object),
+        -1,
+        n_states,
+    ]
+    for bad in bad_ints:
+        with pytest.raises(ValueError):
+            task.step(bad, 0)
+    bad_actions = [
+        True,
+        False,
+        np.bool_(False),
+        jnp.bool_(False),
+        np.array(True),
+        np.array([0]),
+        0.0,
+        10**400,
+        1 + 2j,
+        "0",
+        b"12",
+        bytearray(b"12"),
+        np.array("0"),
+        np.array(b"0"),
+        np.array(0, dtype=object),
+        -1,
+        2,
+    ]
+    for bad in bad_actions:
+        with pytest.raises(ValueError):
+            task.step(1, bad)

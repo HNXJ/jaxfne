@@ -29,6 +29,7 @@ from .rubric import (  # noqa: E402
     RubricCheck,
     check_canonical_api,
     check_verification_integrity,
+    finite_min_above,
 )
 
 
@@ -182,7 +183,7 @@ def run_r05_vogels_2011(
         convergence_checks=[
             RubricCheck(
                 "multiseed_homeostasis",
-                all(d > 2.5 for d in drop_ratios) and len({round(r, 3) for r in r_earlies}) >= 2,
+                finite_min_above(drop_ratios, 2.5) and len({round(r, 3) for r in r_earlies}) >= 2,
                 drop_ratios,
                 "drop ratio > 2.5x & distinct seed rates across 3 seeds",
                 "ratio",
@@ -190,7 +191,7 @@ def run_r05_vogels_2011(
             RubricCheck("dt_halving_stability", dt_ok, (r_earlies[0], r_late_dt25), "dt=0.25 suppresses rate < 0.5*early", "Hz"),
         ],
         target_checks=[
-            RubricCheck("rate_suppression_drop", min(drop_ratios) > 2.5, drop_ratios, "early/late > 2.5x", "ratio"),
+            RubricCheck("rate_suppression_drop", finite_min_above(drop_ratios, 2.5), drop_ratios, "early/late > 2.5x", "ratio"),
             RubricCheck("ie_weight_potentiation", w_grew, [float(r[2][-1] / r[2][0]) for r in runs_pos], "w_final > 1.5 * w_init", "ratio"),
         ],
         control_checks=[
@@ -260,7 +261,7 @@ def run_r06_brunel_2000(
         p = dataclasses.replace(p, tau_syn_ms=jnp.zeros((n_tot,), jnp.float64 if dtype_str == "float64" else jnp.float32))
         jdtype = jnp.float64 if dtype_str == "float64" else jnp.float32
         out = simulate_lif_edge(
-            p,
+            p.to_lif_params(),
             n_steps=n_steps,
             dt_ms=dt_ms,
             edge_pre=jnp.asarray(pre_a, jnp.int32),

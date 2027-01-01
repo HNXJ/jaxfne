@@ -92,3 +92,83 @@ def test_non_sha_is_refused_before_clearing(tmp_path, monkeypatch, bad_sha):
     with pytest.raises(SystemExit, match="not a full commit SHA"):
         parity.fetch_ci_junit(bad_sha, dest)
     assert keep.read_text(encoding="utf-8") == STALE_PAYLOAD
+
+
+def _write_minimal_rc(att: Path) -> None:
+    att.mkdir(parents=True, exist_ok=True)
+    xml = '<?xml version="1.0" ?><testsuites><testsuite><testcase classname="a" name="t1"/></testsuite></testsuites>'
+    for name in parity.RC_JUNIT:
+        (att / name).write_text(xml, encoding="utf-8")
+
+
+def test_main_refuses_empty_ci_junit_flag_without_falling_back_to_fetch(tmp_path, monkeypatch):
+    att = tmp_path / "att"
+    _write_minimal_rc(att)
+    monkeypatch.setattr(parity, "ATTESTATIONS", att)
+    monkeypatch.setattr(
+        parity,
+        "fetch_ci_junit",
+        lambda *a, **k: pytest.fail("fetch_ci_junit must not be called when --ci-junit is passed empty"),
+    )
+    with pytest.raises(SystemExit):
+        parity.main(["--ci-junit", "--sha", NEW_SHA, "--out", str(tmp_path / "out.json")])
+
+
+@pytest.mark.parametrize("bad_sha", ["not-hex!", "zzzzzzz", "abc", "../" + "a" * 37])
+def test_main_refuses_non_hex_sha(tmp_path, monkeypatch, bad_sha):
+    att = tmp_path / "att"
+    _write_minimal_rc(att)
+    monkeypatch.setattr(parity, "ATTESTATIONS", att)
+    ci = tmp_path / "ci.xml"
+    ci.write_text(
+        '<?xml version="1.0" ?><testsuites><testsuite><testcase classname="a" name="t1"/></testsuite></testsuites>',
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit, match="sha|SHA"):
+        parity.main(["--ci-junit", str(ci), "--sha", bad_sha, "--out", str(tmp_path / "out.json")])
+
+
+def test_main_keys_reports_by_unique_path(tmp_path, monkeypatch):
+    import json
+
+    att = tmp_path / "att"
+    _write_minimal_rc(att)
+    monkeypatch.setattr(parity, "ATTESTATIONS", att)
+    xml = '<?xml version="1.0" ?><testsuites><testsuite><testcase classname="a" name="t1"/></testsuite></testsuites>'
+    ci1 = tmp_path / "d1" / "ci.xml"
+    ci2 = tmp_path / "d2" / "ci.xml"
+    ci1.parent.mkdir()
+    ci2.parent.mkdir()
+    ci1.write_text(xml, encoding="utf-8")
+    ci2.write_text(xml, encoding="utf-8")
+    out = tmp_path / "out.json"
+    assert parity.main(["--ci-junit", str(ci1), str(ci2), "--sha", NEW_SHA, "--out", str(out)]) == 0
+    doc = json.loads(out.read_text(encoding="utf-8"))
+    assert set(doc["comparisons"]) == {str(ci1), str(ci2)}
+
+
+def test_main_refuses_zero_count_comparison(tmp_path, monkeypatch):
+    att = tmp_path / "att"
+    _write_minimal_rc(att)
+    monkeypatch.setattr(parity, "ATTESTATIONS", att)
+    ci = tmp_path / "ci.xml"
+    ci.write_text(
+        '<?xml version="1.0" ?><testsuites><testsuite><testcase classname="a" name="t1"/></testsuite></testsuites>',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        parity,
+        "compare",
+        lambda *a, **k: {
+            "rc_count": 0,
+            "ci_count": 1,
+            "rc_only": [],
+            "ci_only": [],
+            "outcome_differences": [],
+            "unjustified_differences": [],
+            "failures_or_errors": [],
+            "pass": True,
+        },
+    )
+    with pytest.raises(SystemExit, match="[Ee]mpty"):
+        parity.main(["--ci-junit", str(ci), "--sha", NEW_SHA, "--out", str(tmp_path / "out.json")])

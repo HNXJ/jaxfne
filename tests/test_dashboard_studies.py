@@ -110,3 +110,10 @@ def test_committed_data_holds_studies_equal_to_a_fresh_parse():
     fresh = mod.parse_studies(REFERENCES.read_text(encoding="utf-8"))
     assert "studies" in data, "replications.json has no studies key"
     assert data["studies"] == fresh
+
+
+def test_degenerate_pipe_separator_row_raises():
+    mod = load_generator()
+    bad = study_table(["Not started."] * 40).replace("|---|---|---|", "||||")
+    with pytest.raises(mod.BuildError, match="no header"):
+        mod.parse_studies(bad)

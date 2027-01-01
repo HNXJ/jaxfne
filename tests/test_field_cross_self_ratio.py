@@ -290,3 +290,95 @@ def test_a_traced_negative_weight_is_not_dropped():
     layers[0, first] = -0.5
     got = jax.jit(cross_to_self_power_ratio)(phi, layers, np.asarray(BANDS, dtype=np.float32))["M"]
     np.testing.assert_allclose(np.asarray(got), _reference(phi, layers, BANDS)["M"], rtol=1e-4)
+
+
+def test_complex_weights_are_rejected_before_casting():
+    phi = jnp.asarray(_phi(np.random.default_rng(12), dtype=np.complex64))
+    c_layers = LAYERS.astype(np.complex64) + 1j * 0.5
+    c_bands = BANDS.astype(np.complex64) + 1j * 0.5
+    for name, kw in (
+        ("layer_masks", dict(phi_contrib=phi, layer_masks=c_layers, band_masks=BANDS)),
+        ("band_masks", dict(phi_contrib=phi, layer_masks=LAYERS, band_masks=c_bands)),
+    ):
+        with pytest.raises(ValueError, match=name):
+            cross_to_self_power_ratio(**kw)
+        with pytest.raises(ValueError, match=name):
+            jax.jit(lambda p, kw=kw: cross_to_self_power_ratio(**{**kw, "phi_contrib": p})["M"])(phi)
+        with pytest.raises(ValueError, match=name):
+            jax.jit(cross_to_self_power_ratio)(**kw)
+
+
+def test_float64_weights_out_of_target_float32_range_are_rejected_under_x64():
+    with jax.enable_x64():
+        phi = jnp.asarray(_phi(np.random.default_rng(13), dtype=np.complex64))
+        ok_l = LAYERS.astype(np.float64)
+        ok_b = BANDS.astype(np.float64)
+
+        overflow_l = ok_l.copy()
+        overflow_l[0, 0] = 1e100
+        underflow_empty_l = ok_l.copy()
+        underflow_empty_l[0] = 0.0
+        underflow_empty_l[0, 0] = 1e-50
+        underflow_neg_l = ok_l.copy()
+        underflow_neg_l[0, 0] = -1e-50
+
+        overflow_b = ok_b.copy()
+        overflow_b[0, 0] = 1e100
+        underflow_empty_b = ok_b.copy()
+        underflow_empty_b[0] = 0.0
+        underflow_empty_b[0, 0] = 1e-50
+
+        for name, l_mask, b_mask in (
+            ("layer_masks", overflow_l, ok_b),
+            ("layer_masks", underflow_empty_l, ok_b),
+            ("layer_masks", underflow_neg_l, ok_b),
+            ("band_masks", ok_l, overflow_b),
+            ("band_masks", ok_l, underflow_empty_b),
+        ):
+            with pytest.raises(ValueError, match=name):
+                cross_to_self_power_ratio(phi, l_mask, b_mask)
+            with pytest.raises(ValueError, match=name):
+                jax.jit(lambda p, lm=l_mask, bm=b_mask: cross_to_self_power_ratio(p, lm, bm)["M"])(phi)
+
+
+def test_float64_tiny_negative_weight_rejected_under_x64_false():
+    phi = jnp.asarray(_phi(np.random.default_rng(13), dtype=np.complex64))
+    ok_l = LAYERS.astype(np.float64)
+    ok_b = BANDS.astype(np.float64)
+    underflow_neg_l = ok_l.copy()
+    underflow_neg_l[0, 0] = -1e-50
+    underflow_neg_b = ok_b.copy()
+    underflow_neg_b[0, 0] = -1e-50
+    with jax.enable_x64(False):
+        for name, l_mask, b_mask in (
+            ("layer_masks", underflow_neg_l, ok_b),
+            ("band_masks", ok_l, underflow_neg_b),
+        ):
+            with pytest.raises(ValueError, match=name):
+                cross_to_self_power_ratio(phi, l_mask, b_mask)
+            with pytest.raises(ValueError, match=name):
+                jax.jit(lambda p, lm=l_mask, bm=b_mask: cross_to_self_power_ratio(p, lm, bm)["M"])(phi)
+
+
+def test_traced_nan_in_unselected_channel_or_frequency_does_not_poison_other_outputs():
+    phi_base = jnp.asarray(_phi(np.random.default_rng(14), dtype=np.complex64))
+    phi_bad_c = phi_base.at[:, :, :, 0, :, :].set(jnp.nan)
+    ref = cross_to_self_power_ratio(phi_base, LAYERS, BANDS)
+    got_c = jax.jit(cross_to_self_power_ratio)(phi_bad_c, LAYERS.astype(np.float32), BANDS.astype(np.float32))
+    assert np.all(np.isnan(np.asarray(got_c["M"][0])))
+    for key in ("M", "P_self", "P_cross"):
+        np.testing.assert_allclose(np.asarray(got_c[key][1:]), np.asarray(ref[key][1:]), rtol=1e-5)
+
+    phi_bad_f = phi_base.at[:, :, :, :, 0, :].set(jnp.nan)
+    got_f = jax.jit(cross_to_self_power_ratio)(phi_bad_f, LAYERS.astype(np.float32), BANDS.astype(np.float32))
+    assert np.all(np.isnan(np.asarray(got_f["M"][:, 0])))
+    for key in ("M", "P_self", "P_cross"):
+        np.testing.assert_allclose(np.asarray(got_f[key][:, 1:]), np.asarray(ref[key][:, 1:]), rtol=1e-5)
+
+    def loss_layer1(re_part):
+        out = cross_to_self_power_ratio(re_part + 1j * jnp.asarray(phi_base.imag), LAYERS, BANDS)
+        return jnp.sum(out["M"][1:])
+
+    g = jax.jit(jax.grad(loss_layer1))(jnp.asarray(phi_bad_c.real))
+    # Channels 0 and 1 belong to layer 0 (which contains NaN); layers 1 and 2 are channels 2..8.
+    assert np.all(np.isfinite(np.asarray(g[:, :, :, 2:])))

@@ -27,9 +27,10 @@ from jaxfne.io import json_safe
 from jaxfne.vis.evidence_export import save_matplotlib_evidence_figure
 from scripts._eol import write_text_keep_eol  # noqa: E402
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+if "site-packages" in (getattr(sys.modules["jaxfne"], "__file__", None) or ""):
+    raise RuntimeError(
+        "P-025: expected the repo jaxfne on sys.path, not site-packages"
+    )
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "artifacts" / "etudes" / "heterogeneous_emitters"
@@ -52,7 +53,13 @@ FI_SCORE_MS = 300.0
 
 
 def _git_head() -> str:
-    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    return subprocess.check_output(
+        ["git", "rev-parse", "HEAD"],
+        cwd=ROOT,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    ).strip()
 
 
 def _sha256_bytes(data: bytes) -> str:

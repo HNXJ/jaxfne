@@ -143,9 +143,48 @@ def test_report_is_a_frozen_numpy_dataclass():
         ({"observables": [_product], "noise_sigma": np.ones(3)}, "noise_sigma"),
         ({"observables": [lambda th: jnp.log(th[0] * 0.0)], "theta": np.array([1.0, 1.0])}, "finite"),
         ({"observables": [_product], "rank_tol": -1.0}, "rank_tol"),
+        ({"observables": [_product], "noise_sigma": True}, "noise_sigma"),
+        ({"observables": [_product], "noise_sigma": np.bool_(True)}, "noise_sigma"),
+        ({"observables": [_product], "noise_sigma": np.ones(7, dtype=bool)}, "noise_sigma"),
+        ({"observables": [_product], "noise_sigma": "1.0"}, "noise_sigma"),
+        ({"observables": [_product], "noise_sigma": 1.0 + 0j}, "noise_sigma"),
+        ({"observables": [_product], "noise_sigma": np.full(7, 1.0 + 0j)}, "noise_sigma"),
+        ({"observables": [_product], "noise_sigma": 10**400}, "noise_sigma"),
+        ({"observables": [_product], "rank_tol": True}, "rank_tol"),
+        ({"observables": [_product], "rank_tol": np.bool_(False)}, "rank_tol"),
+        ({"observables": [_product], "rank_tol": np.array(True)}, "rank_tol"),
+        ({"observables": [_product], "rank_tol": np.array([0.1])}, "rank_tol"),
+        ({"observables": [_product], "rank_tol": np.array([0.1, 0.2])}, "rank_tol"),
+        ({"observables": [_product], "rank_tol": 1.0 + 0j}, "rank_tol"),
+        ({"observables": [_product], "rank_tol": "0.1"}, "rank_tol"),
+        ({"observables": [_product], "rank_tol": 10**400}, "rank_tol"),
+        ({"observables": [_product], "rank_tol": np.nan}, "rank_tol"),
+        ({"observables": [_product], "rank_tol": np.inf}, "rank_tol"),
+        ({"observables": [lambda th: th > 0.0], "theta": np.array([1.0, 1.0])}, "inexact real values"),
+        (
+            {"observables": [lambda th: jnp.floor(th).astype(jnp.int32)], "theta": np.array([1.0, 1.0])},
+            "inexact real values",
+        ),
     ],
 )
 def test_bad_inputs_are_refused_by_name(kwargs, match):
     kw = {"theta": np.array([0.3, -0.2]), **kwargs}
     with pytest.raises(ValueError, match=match):
         fisher_report(kw.pop("observables"), kw.pop("theta"), **kw)
+
+
+def test_protocol_gain_caps_overflow_to_finite_max():
+    theta = np.zeros(2)
+    with jax.enable_x64():
+        single = fisher_report([lambda th: 0.0 * th], theta)
+        multi = fisher_report([lambda th: 10.0 * th], theta)
+    g = protocol_gain(single, multi)
+    assert np.isfinite(g["sv_min_gain"])
+    assert g["sv_min_gain"] == float(np.finfo(float).max)
+
+
+def test_whitened_jacobian_refuses_bad_sigma_and_non_inexact_observable():
+    with pytest.raises(ValueError, match="noise_sigma"):
+        whitened_jacobian(_product, np.array([0.3, -0.2]), noise_sigma=True)
+    with pytest.raises(ValueError, match="inexact real values"):
+        whitened_jacobian(lambda th: th > 0.0, np.array([1.0, 1.0]))

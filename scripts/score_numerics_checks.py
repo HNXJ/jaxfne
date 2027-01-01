@@ -42,9 +42,11 @@ import jaxfne as jtfne
 from jaxfne._model import _model_with_scalar_parameter
 from scripts import _score_common
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+_jaxfne_file = getattr(sys.modules["jaxfne"], "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, not site-packages ({_jaxfne_file!r})"
+    )
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "artifacts" / "etudes" / "core_checks" / "numerics"
@@ -66,11 +68,28 @@ TOLERANCES = {
 
 
 def _row(error, tolerance, reference, passed, seed=None):
+    if not (
+        _score_common._is_finite_real(error)
+        and _score_common._is_finite_real(tolerance)
+        and tolerance > 0.0
+    ):
+        raise ValueError(f"non-finite or invalid score row: error={error!r}, tolerance={tolerance!r}")
+    if not isinstance(passed, bool):
+        raise ValueError(f"pass flag must be bool, got {passed!r}")
     row = {"error": float(error), "tolerance": float(tolerance),
            "pass": bool(passed), "reference": reference}
     if seed is not None:
         row["seed"] = seed
     return row
+
+
+def _require_finite_numeric(value, name):
+    arr = np.asarray(value)
+    if arr.dtype == np.bool_ or np.issubdtype(arr.dtype, np.complexfloating):
+        raise ValueError(f"{name} must be real numeric (not bool/complex), got dtype {arr.dtype}")
+    if not np.all(np.isfinite(arr)):
+        raise ValueError(f"{name} contains non-finite values")
+    return arr
 
 
 def check_euler_scan_exponential_decay():
@@ -81,9 +100,11 @@ def check_euler_scan_exponential_decay():
     y_final, trajectory = jtfne.euler_scan(
         jnp.array(1.0), t_start=0.0, dt=0.01, n_steps=100, dydt_fn=dydt
     )
-    assert trajectory.shape == (100,), "fixture must return one state per step"
+    y_final_arr = _require_finite_numeric(y_final, "euler_scan y_final")
+    traj_arr = _require_finite_numeric(trajectory, "euler_scan trajectory")
+    assert traj_arr.shape == (100,), "fixture must return one state per step"
     expected = math.exp(-1.0)  # stdlib closed form, independent of jax
-    error = abs(float(y_final) - expected)
+    error = abs(float(y_final_arr) - expected)
     (threshold,) = TOLERANCES["euler_scan_exponential_decay"]
     return _row(error, threshold, "closed-form exponential exp(-1)", error <= threshold)
 
@@ -96,9 +117,11 @@ def check_euler_solve_ode_decay():
     y_init = np.array([1.0, 2.0])
     config = jtfne.SolverConfig(method="euler", dt=0.1)
     y_final, trajectory = jtfne.solve_ode(config, dydt_fn, jnp.asarray(y_init), 0.0, 2.0)
-    assert trajectory.shape == (20, 2), "fixture must return one state per step"
+    y_final_arr = _require_finite_numeric(y_final, "solve_ode y_final")
+    traj_arr = _require_finite_numeric(trajectory, "solve_ode trajectory")
+    assert traj_arr.shape == (20, 2), "fixture must return one state per step"
     expected = y_init * (0.9 ** 20)  # closed form of the discrete Euler iterate
-    error = float(np.abs(np.asarray(y_final, dtype=float) - expected).max())
+    error = _score_common.max_err(np.abs(np.asarray(y_final_arr, dtype=float) - expected).ravel())
     (threshold,) = TOLERANCES["euler_solve_ode_decay"]
     return _row(error, threshold, "closed-form Euler iterate y_init * 0.9**20",
                 error <= threshold)
@@ -146,9 +169,15 @@ def check_source_scale_gradient_fd():
         m2 = _model_with_scalar_parameter(model, "source_scale", s)
         return jnp.mean(jnp.abs(jnp.asarray(m2.simulate(_gradient_sim()).field.source_proxy)))
 
+    if not (_score_common._is_finite_real(h) and h > 0.0):
+        raise ValueError(f"finite-difference step h must be finite and > 0, got {h!r}")
     autodiff = float(jax.grad(scalar_loss)(jnp.asarray(s0)))
     lp = float(scalar_loss(s0 + h))
     lm = float(scalar_loss(s0 - h))
+    if not all(_score_common._is_finite_real(v) for v in (autodiff, lp, lm)):
+        raise ValueError(
+            f"source_scale_gradient_fd produced non-finite value: autodiff={autodiff!r}, lp={lp!r}, lm={lm!r}"
+        )
     fd = (lp - lm) / (2.0 * h)
     error = abs(autodiff - fd)
     (threshold,) = TOLERANCES["source_scale_gradient_fd"]

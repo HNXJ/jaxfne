@@ -15,18 +15,40 @@ import json
 
 from jaxfne.experiment_a.receipt import write_b3_bundle
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+if "site-packages" in (getattr(sys.modules["jaxfne"], "__file__", None) or ""):
+    raise RuntimeError(
+        "P-025: expected the repo jaxfne on sys.path, not site-packages"
+    )
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _reject_non_finite_constant(token: str) -> None:
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj: dict[str, object] = {}
+    for k, v in pairs:
+        if k in obj:
+            raise ValueError(f"duplicate JSON key: {k!r}")
+        obj[k] = v
+    return obj
+
+
+def _load_json_strict(path: Path) -> object:
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
 
 
 def main() -> int:
     bundle = write_b3_bundle()
     receipt = bundle["receipt"]
     verification = bundle["verification"]
-    metrics = json.loads((ROOT / receipt["metrics"]).read_text())
+    metrics = _load_json_strict(ROOT / receipt["metrics"])
     hashes_ok = all(verification["canonical_hashes"].values())
     print(
         json.dumps(

@@ -10,9 +10,71 @@ from dataclasses import dataclass
 from typing import Any, Callable, Optional
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from .base import BaseSDRState
 from .core import _leafwise_normal
+
+
+def _is_bool_scalar(value: Any) -> bool:
+    return isinstance(value, bool) or (
+        hasattr(value, "dtype") and str(value.dtype) == "bool"
+    )
+
+
+def _is_disallowed_scalar(value: Any) -> bool:
+    if _is_bool_scalar(value) or isinstance(value, (str, bytes, bytearray, complex)):
+        return True
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None and getattr(dtype, "kind", None) in ("b", "c", "U", "S", "O"):
+        return True
+    return False
+
+
+def _validate_finite_float(
+    name: str,
+    value: Any,
+    *,
+    min_value: Optional[float] = None,
+    min_exclusive: bool = False,
+    max_value: Optional[float] = None,
+    max_exclusive: bool = False,
+) -> float:
+    if _is_bool_scalar(value):
+        raise ValueError(f"{name} must be a finite real number, not bool")
+    if _is_disallowed_scalar(value):
+        raise ValueError(f"{name} must be a finite real number, got {value!r}")
+    if hasattr(value, "ndim") and value.ndim != 0:
+        raise ValueError(f"{name} must be a scalar finite real number, got shape {tuple(value.shape)}")
+    try:
+        fv = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite real number, got {value!r}") from exc
+    if not math.isfinite(fv):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    if min_value is not None and (fv <= min_value if min_exclusive else fv < min_value):
+        op = ">" if min_exclusive else ">="
+        raise ValueError(f"{name} must be {op} {min_value}, got {value!r}")
+    if max_value is not None and (fv >= max_value if max_exclusive else fv > max_value):
+        op = "<" if max_exclusive else "<="
+        raise ValueError(f"{name} must be {op} {max_value}, got {value!r}")
+    return fv
+
+
+def _validate_pos_int(name: str, value: Any) -> int:
+    if _is_bool_scalar(value):
+        raise ValueError(f"{name} must be a positive int, not bool")
+    if _is_disallowed_scalar(value):
+        raise ValueError(f"{name} must be a positive int, got {value!r}")
+    if hasattr(value, "ndim") and value.ndim != 0:
+        raise ValueError(f"{name} must be a scalar positive int, got shape {tuple(value.shape)}")
+    try:
+        iv = int(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a positive int, got {value!r}") from exc
+    if iv < 1 or iv != value:
+        raise ValueError(f"{name} must be a positive int, got {value!r}")
+    return iv
 
 
 @dataclass(frozen=True)
@@ -61,10 +123,10 @@ def mcdp_factors(v_traces, pre, post, shift_steps, smooth_k=None):
     ``v_traces`` is (time, cells) or (batch, time, cells); ``pre``/``post``
     are int edge-index arrays of equal length.
     """
-    shift = int(shift_steps)
-    if shift < 1:
-        raise ValueError("shift_steps must be >= 1, got %r" % (shift_steps,))
+    shift = _validate_pos_int("shift_steps", shift_steps)
     v = jnp.asarray(v_traces)
+    if jnp.issubdtype(v.dtype, jnp.complexfloating) or jnp.issubdtype(v.dtype, jnp.bool_):
+        raise ValueError("v_traces must have real numeric dtype, got %s" % v.dtype)
     if v.ndim not in (2, 3):
         raise ValueError(
             "v_traces must be (time, cells) or (batch, time, cells), got ndim %d"
@@ -75,8 +137,24 @@ def mcdp_factors(v_traces, pre, post, shift_steps, smooth_k=None):
         raise ValueError(
             "shift_steps %d leaves no overlap on %d time steps" % (shift, n_time)
         )
+    n_cells = v.shape[-1]
+    if n_cells == 0:
+        raise ValueError("v_traces must have at least one cell (shape[-1] > 0)")
     pre_idx = jnp.asarray(pre)
     post_idx = jnp.asarray(post)
+    if pre_idx.ndim != 1 or post_idx.ndim != 1:
+        raise ValueError(
+            "pre and post must be 1-D integer arrays, got shapes %s and %s"
+            % (tuple(pre_idx.shape), tuple(post_idx.shape))
+        )
+    if not (
+        jnp.issubdtype(pre_idx.dtype, jnp.integer)
+        and jnp.issubdtype(post_idx.dtype, jnp.integer)
+    ):
+        raise ValueError(
+            "pre and post must have integer dtype, got %s and %s"
+            % (pre_idx.dtype, post_idx.dtype)
+        )
     if pre_idx.shape != post_idx.shape:
         raise ValueError(
             "pre and post must have equal length, got %s vs %s"
@@ -84,12 +162,24 @@ def mcdp_factors(v_traces, pre, post, shift_steps, smooth_k=None):
         )
     if pre_idx.size == 0:
         raise ValueError("pre and post must be non-empty")
+    if not isinstance(pre_idx, jax.core.Tracer):
+        pre_np = np.asarray(pre_idx)
+        pre_min, pre_max = int(pre_np.min()), int(pre_np.max())
+        if pre_min < 0 or pre_max >= n_cells:
+            raise ValueError(
+                "pre indices must lie in [0, %d), got range [%d, %d]"
+                % (n_cells, pre_min, pre_max)
+            )
+    if not isinstance(post_idx, jax.core.Tracer):
+        post_np = np.asarray(post_idx)
+        post_min, post_max = int(post_np.min()), int(post_np.max())
+        if post_min < 0 or post_max >= n_cells:
+            raise ValueError(
+                "post indices must lie in [0, %d), got range [%d, %d]"
+                % (n_cells, post_min, post_max)
+            )
     if smooth_k is not None:
-        if isinstance(smooth_k, bool):
-            raise ValueError("smooth_k must be a positive int, not bool")
-        k = int(smooth_k)
-        if k < 1 or k != smooth_k:
-            raise ValueError("smooth_k must be a positive int, got %r" % (smooth_k,))
+        k = _validate_pos_int("smooth_k", smooth_k)
 
     if v.ndim == 3:
         pv = v[:, :-shift][:, :, pre_idx]
@@ -100,22 +190,33 @@ def mcdp_factors(v_traces, pre, post, shift_steps, smooth_k=None):
     # No-variance edges read 1.0 below. Peak-to-peak on the raw slices
     # detects them exactly; the demeaned sums of squares carry float
     # reduction rounding (~1e-12 on constants), so `== 0` on them misses.
-    undefined_raw = (jnp.ptp(pv, axis=-2) == 0) | (jnp.ptp(qv, axis=-2) == 0)
-    pv = pv - pv.mean(axis=-2, keepdims=True)
-    qv = qv - qv.mean(axis=-2, keepdims=True)
+    # Non-finite traces are masked to 0 before reductions so they do not
+    # poison finite edges or AD gradients.
+    pv_finite = jnp.isfinite(pv)
+    qv_finite = jnp.isfinite(qv)
+    nonfinite_raw = (~jnp.all(pv_finite, axis=-2)) | (~jnp.all(qv_finite, axis=-2))
+    safe_pv = jnp.where(pv_finite, pv, jnp.asarray(0.0, dtype=pv.dtype))
+    safe_qv = jnp.where(qv_finite, qv, jnp.asarray(0.0, dtype=qv.dtype))
+    undefined_raw = (jnp.ptp(safe_pv, axis=-2) == 0) | (jnp.ptp(safe_qv, axis=-2) == 0) | nonfinite_raw
+    pv = safe_pv - safe_pv.mean(axis=-2, keepdims=True)
+    qv = safe_qv - safe_qv.mean(axis=-2, keepdims=True)
     pre_ss = (pv ** 2).sum(axis=-2)
     post_ss = (qv ** 2).sum(axis=-2)
     num = (pv * qv).sum(axis=-2)
-    active_ss = (pre_ss > 0.0) & (post_ss > 0.0)
+    overflow_raw = (~jnp.isfinite(pre_ss)) | (~jnp.isfinite(post_ss)) | (~jnp.isfinite(num))
+    undefined_raw = undefined_raw | overflow_raw
+    active_ss = (pre_ss > 0.0) & (post_ss > 0.0) & (~overflow_raw)
     safe_pre = jnp.where(active_ss, pre_ss, jnp.asarray(1.0, dtype=pre_ss.dtype))
     safe_post = jnp.where(active_ss, post_ss, jnp.asarray(1.0, dtype=post_ss.dtype))
+    safe_num = jnp.where(active_ss, num, jnp.asarray(0.0, dtype=num.dtype))
     den = jnp.where(active_ss, jnp.sqrt(safe_pre) * jnp.sqrt(safe_post), jnp.asarray(0.0, dtype=pre_ss.dtype)) + 1e-6
-    corr = (num / den) ** 2
+    corr = (safe_num / den) ** 2
     if corr.ndim == 2:
         undefined = undefined_raw.any(axis=0)
         corr = corr.mean(axis=0)
     else:
         undefined = undefined_raw
+    undefined = undefined | (~jnp.isfinite(corr))
 
     valid = ~undefined
     if smooth_k is not None:
@@ -125,7 +226,16 @@ def mcdp_factors(v_traces, pre, post, shift_steps, smooth_k=None):
         v_mask = valid.astype(corr.dtype)
         num_c = jnp.convolve(jnp.pad(jnp.where(valid, corr, jnp.asarray(0.0, dtype=corr.dtype)), k, mode="edge"), weights, mode="valid")
         den_c = jnp.convolve(jnp.pad(v_mask, k, mode="edge"), weights, mode="valid")
-        corr = jnp.where(den_c > 0.0, num_c / jnp.maximum(den_c, jnp.asarray(1e-12, dtype=corr.dtype)), corr)
+        floor = (
+            max(1e-12, float(jnp.finfo(corr.dtype).tiny))
+            if jnp.issubdtype(corr.dtype, jnp.floating)
+            else 1e-12
+        )
+        corr = jnp.where(
+            den_c > 0.0,
+            num_c / jnp.maximum(den_c, jnp.asarray(floor, dtype=corr.dtype)),
+            corr,
+        )
     n_valid = jnp.maximum(jnp.sum(valid.astype(corr.dtype)), jnp.asarray(1.0, dtype=corr.dtype))
     corr_mean = jnp.sum(jnp.where(valid, corr, jnp.asarray(0.0, dtype=corr.dtype))) / n_valid
     diff = jnp.where(valid, corr - corr_mean, jnp.asarray(0.0, dtype=corr.dtype))
@@ -149,18 +259,27 @@ def mcdp_hdp_step(weights, mcdp, key, eta, w_max=None):
     schedule. Selection (keep the best, revert) stays with the caller.
     ``w_max=None`` clips at 0 only.
     """
-    if not math.isfinite(float(eta)) or eta < 0:
-        raise ValueError("eta must be finite and >= 0, got %r" % (eta,))
-    if w_max is not None and not (math.isfinite(float(w_max)) and float(w_max) > 0):
-        raise ValueError("w_max must be finite and positive, got %r" % (w_max,))
+    eta_f = _validate_finite_float("eta", eta, min_value=0.0)
+    w_max_f = (
+        None
+        if w_max is None
+        else _validate_finite_float("w_max", w_max, min_value=0.0, min_exclusive=True)
+    )
     w = jnp.asarray(weights)
-    m = jnp.asarray(mcdp, dtype=w.dtype)
+    if not jnp.issubdtype(w.dtype, jnp.floating):
+        raise ValueError("weights must have floating dtype, got %s" % w.dtype)
+    m = jnp.asarray(mcdp)
+    if jnp.issubdtype(m.dtype, jnp.complexfloating) or jnp.issubdtype(m.dtype, jnp.bool_):
+        raise ValueError("mcdp must have real numeric dtype, got %s" % m.dtype)
+    m = m.astype(w.dtype)
     if m.shape != w.shape:
         raise ValueError(
             "mcdp shape %s differs from weights shape %s" % (tuple(m.shape), tuple(w.shape))
         )
+    if eta_f == 0.0:
+        return jnp.clip(w, 0.0, w_max_f)
     xi = jax.random.normal(key, w.shape, dtype=w.dtype)
-    return jnp.clip(w + eta * xi * w * m, 0.0, w_max)
+    return jnp.clip(w + jnp.asarray(eta_f, dtype=w.dtype) * xi * w * m, 0.0, w_max_f)
 
 
 def step_gsdr_transform(
@@ -177,15 +296,21 @@ def step_gsdr_transform(
     (including ``deselection_counter``) is passed through unchanged, never
     read or updated. A separate, more elaborate Genetic SDR implementation
     exists at :func:`jaxfne.optim.core.gsdr_transform` -- but it is NOT what
-    ``Model.tune(optimizer="GSDR", ...)`` calls either (confirmed
-    2026-07-18: that string dispatches through ``_resolve_optimizer`` to a
-    blackbox candidate-proposal path, ``propose_blackbox_candidates``, which
-    never references ``gsdr_transform``; passing the ``gsdr_transform()``
-    object itself as ``optimizer=`` also does not work, since
-    ``_resolve_optimizer`` has no branch for a raw ``GradientTransformation``
-    and silently falls through to the same generic blackbox path instead of
-    calling its ``init``/``update``). ``gsdr_transform`` is exercised only
-    by ``tests/test_optim_tune.py`` directly, not by any confirmed
+    ``Model.tune(optimizer="GSDR", ...)`` calls either (that string dispatches
+    through ``_resolve_optimizer`` to the blackbox candidate-proposal path,
+    ``propose_blackbox_candidates``, which never references
+    ``gsdr_transform``). Passing a raw ``optax.GradientTransformation`` (any
+    object with callable ``init`` and ``update``) to ``_resolve_optimizer``
+    wraps it as ``OptimizerSpec(optimizer="optax_custom",
+    optimizer_class="differentiable", differentiability_status="not_checked",
+    surrogate_status="not_applicable", optax_transform=optimizer)`` after
+    calling ``_reject_unwired_agsdr_transform``; because
+    ``differentiability_status`` defaults to ``"not_checked"``, a bare
+    transform passed to ``Model.tune(optimizer=tx)`` is blocked until wrapped
+    in an ``OptimizerSpec`` that declares ``"differentiable"`` or
+    ``"declared_surrogate"``. ``gsdr_transform`` is exercised directly by
+    tests (such as ``tests/test_optim_tune.py`` and
+    ``tests/test_optim_transform_leaf_noise.py``), not by any confirmed
     production call path. Kept for backward
     compatibility with any caller using the lower-level
     ``step(u_t, grad_l, state, hyperparams)`` signature.
@@ -195,8 +320,25 @@ def step_gsdr_transform(
         raise ValueError(
             f"step_gsdr_transform: unknown hyperparameter(s) {unknown}; this kernel reads only ['eta']"
         )
+    if not jnp.issubdtype(u_t.dtype, jnp.floating):
+        raise ValueError(
+            f"step_gsdr_transform: u_t must have floating dtype, got {u_t.dtype}"
+        )
+    if u_t.shape != grad_l.shape:
+        raise ValueError(
+            f"step_gsdr_transform: u_t shape {tuple(u_t.shape)} != grad_l shape {tuple(grad_l.shape)}"
+        )
     target_dtype = u_t.dtype
-    eta = jnp.array(hyperparams.get("eta", 0.01), dtype=target_dtype)
+    raw_eta = hyperparams.get("eta", 0.01)
+    if isinstance(raw_eta, jax.core.Tracer):
+        if jnp.issubdtype(raw_eta.dtype, jnp.complexfloating) or jnp.issubdtype(
+            raw_eta.dtype, jnp.bool_
+        ):
+            raise ValueError(f"eta must be a finite real number, got dtype {raw_eta.dtype}")
+        eta = jnp.asarray(raw_eta, dtype=target_dtype)
+    else:
+        eta_f = _validate_finite_float("eta", raw_eta, min_value=0.0)
+        eta = jnp.asarray(eta_f, dtype=target_dtype)
     u_next = u_t - eta * grad_l
     return u_next, state
 
@@ -280,24 +422,20 @@ def gsdr_mcdp_transform(
 
     optax = require_optax()
 
-    if deselection_threshold < 1:
-        raise ValueError(
-            "deselection_threshold must be >= 1, got %r" % (deselection_threshold,)
-        )
-    n_stagnant = int(checkpoint_n)
-    if n_stagnant < 1 or n_stagnant != checkpoint_n:
-        raise ValueError("checkpoint_n must be a positive int, got %r" % (checkpoint_n,))
-    if not 0.0 <= a_init <= 1.0:
-        raise ValueError("a_init must lie in [0, 1], got %r" % (a_init,))
-    if lambda_d <= 0:
-        raise ValueError("lambda_d must be positive, got %r" % (lambda_d,))
-    if stochastic_scale < 0:
-        raise ValueError("stochastic_scale must be >= 0, got %r" % (stochastic_scale,))
-
-    if not 0.0 <= a_step <= 1.0:
-        raise ValueError("a_step must lie in [0, 1], got %r" % (a_step,))
-    if w_max is not None and float(w_max) <= 0:
-        raise ValueError("w_max must be positive, got %r" % (w_max,))
+    deselection_threshold = _validate_finite_float(
+        "deselection_threshold", deselection_threshold, min_value=1.0
+    )
+    n_stagnant = _validate_pos_int("checkpoint_n", checkpoint_n)
+    a_init = _validate_finite_float("a_init", a_init, min_value=0.0, max_value=1.0)
+    lambda_d = _validate_finite_float(
+        "lambda_d", lambda_d, min_value=0.0, min_exclusive=True
+    )
+    stochastic_scale = _validate_finite_float(
+        "stochastic_scale", stochastic_scale, min_value=0.0
+    )
+    a_step = _validate_finite_float("a_step", a_step, min_value=0.0, max_value=1.0)
+    if w_max is not None:
+        w_max = _validate_finite_float("w_max", w_max, min_value=0.0, min_exclusive=True)
     if a_rule not in ("legacy", "judged", "authors"):
         raise ValueError(
             "a_rule must be 'legacy', 'judged' or 'authors', got %r" % (a_rule,)
@@ -306,8 +444,9 @@ def gsdr_mcdp_transform(
         raise ValueError(
             "lambda_schedule must be 'constant' or 'authors', got %r" % (lambda_schedule,)
         )
-    if lambda_tau <= 0:
-        raise ValueError("lambda_tau must be positive, got %r" % (lambda_tau,))
+    lambda_tau = _validate_finite_float(
+        "lambda_tau", lambda_tau, min_value=0.0, min_exclusive=True
+    )
 
     if inner_optimizer is None:
         inner_optimizer = optax.sgd(learning_rate=0.1, momentum=0.4)
@@ -357,7 +496,13 @@ def gsdr_mcdp_transform(
         gsdr_state, inner_state = state
         template = params if params is not None else grads
         if mcdp is None:
-            return jax.tree_util.tree_map(jnp.zeros_like, template), state
+            return (
+                jax.tree_util.tree_map(
+                    lambda x: jnp.zeros_like(x) if hasattr(x, "dtype") else x,
+                    template,
+                ),
+                state,
+            )
 
         inner_state_before = inner_state
         inner_updates, inner_state = inner_optimizer.update(grads, inner_state, params)
@@ -373,17 +518,33 @@ def gsdr_mcdp_transform(
             scaled = noise
         factors = _broadcast_mcdp(inner_updates, mcdp)
         delta = jax.tree_util.tree_map(
-            lambda s, f: stochastic_scale * s * f if hasattr(s, "dtype") else s,
+            lambda s, f: (
+                jnp.where(stochastic_scale == 0.0, jnp.zeros_like(s), stochastic_scale * s * f)
+                if hasattr(s, "dtype")
+                else s
+            ),
             scaled,
             factors,
         )
 
-        finite = loss is not None and bool(
-            jnp.all(jnp.isfinite(jnp.asarray(float(loss))))
-        )
-        improves = finite and (loss < gsdr_state.best_loss)
+        loss_f: Optional[float] = None
+        if loss is not None:
+            if _is_disallowed_scalar(loss):
+                raise ValueError("loss must be a real scalar or None, got %r" % (loss,))
+            if hasattr(loss, "ndim") and loss.ndim != 0:
+                raise ValueError(
+                    "loss must be a real scalar or None, got shape %s" % (tuple(loss.shape),)
+                )
+            try:
+                loss_f = float(loss)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError("loss must be a real scalar or None, got %r" % (loss,)) from exc
+            finite = math.isfinite(loss_f)
+        else:
+            finite = False
+        improves = finite and (loss_f < gsdr_state.best_loss)
         accepted = gsdr_state.a
-        if a_dynamic and loss is not None:
+        if a_dynamic and finite:
             # Keep the walked `a` only when the step improved: accept the
             # previously proposed `a` on improvement, else revert to the
             # accepted one; then propose a new walk step. a_rule "authors"
@@ -399,7 +560,7 @@ def gsdr_mcdp_transform(
             proposed = float(jnp.clip(accepted + step_walk, 0.0, 1.0))
             used_a = accepted if a_rule == "legacy" else proposed
         else:
-            proposed = accepted
+            proposed = gsdr_state.a_proposed
             used_a = accepted
 
         current_step = gsdr_state.step + 1
@@ -411,17 +572,26 @@ def gsdr_mcdp_transform(
         step_scale = lambda_d
         if lambda_schedule == "authors":
             since_best = current_step - last_improve
-            step_scale = lambda_d * since_best**2 * (
-                1.0 - math.exp(-since_best / lambda_tau)
+            step_scale = (
+                0.0
+                if since_best == 0
+                else lambda_d * (since_best**2 * (-math.expm1(-since_best / lambda_tau)))
             )
+            if not math.isfinite(step_scale):
+                raise ValueError(
+                    "lambda_schedule='authors' step_scale overflowed "
+                    "(lambda_d=%r, since_best=%r, lambda_tau=%r)"
+                    % (lambda_d, since_best, lambda_tau)
+                )
 
-        combined = jax.tree_util.tree_map(
-            lambda d, u: step_scale * (used_a * d + (1.0 - used_a) * u)
-            if hasattr(u, "dtype")
-            else u,
-            delta,
-            inner_updates,
-        )
+        def _mix_gsdr_leaf(d: Any, u: Any) -> Any:
+            if not hasattr(u, "dtype"):
+                return u
+            d_term = jnp.where(used_a == 0.0, jnp.zeros_like(u), used_a * d)
+            u_term = jnp.where((1.0 - used_a) == 0.0, jnp.zeros_like(u), (1.0 - used_a) * u)
+            return jnp.where(step_scale == 0.0, jnp.zeros_like(u), step_scale * (d_term + u_term))
+
+        combined = jax.tree_util.tree_map(_mix_gsdr_leaf, delta, inner_updates)
         best_inner = gsdr_state.best_inner_state
         if reset_inner_state and improves and params is not None:
             best_inner = inner_state_before
@@ -430,15 +600,22 @@ def gsdr_mcdp_transform(
         new_best_param = gsdr_state.best_param
         stagnant = gsdr_state.stagnant
         reset_counter = gsdr_state.reset_counter
-        if loss is not None and params is not None:
-            new_best_loss = loss if improves else gsdr_state.best_loss
+        if loss_f is not None and params is not None:
+            new_best_loss = loss_f if improves else gsdr_state.best_loss
             new_best_param = params if improves else gsdr_state.best_param
             stagnant = 0 if improves else gsdr_state.stagnant + 1
             best_l = float(gsdr_state.best_loss)
-            loss_f = float(loss)
             thresh = float(deselection_threshold)
             if best_l > 0.0:
-                exceeded = loss_f > best_l * thresh
+                if math.isfinite(best_l):
+                    limit = best_l * thresh
+                    exceeded = (
+                        loss_f > limit
+                        if math.isfinite(limit)
+                        else (loss_f / thresh) > best_l
+                    )
+                else:
+                    exceeded = False
             elif best_l < 0.0:
                 exceeded = loss_f > best_l / thresh
             else:
@@ -447,7 +624,9 @@ def gsdr_mcdp_transform(
             should_reset = deselect or stagnant >= n_stagnant
             if should_reset:
                 combined = jax.tree_util.tree_map(
-                    lambda p_use, p: p_use - p, new_best_param, params
+                    lambda p_use, p: p_use - p if hasattr(p, "dtype") else p,
+                    new_best_param,
+                    params,
                 )
                 stagnant = 0
                 last_improve = current_step

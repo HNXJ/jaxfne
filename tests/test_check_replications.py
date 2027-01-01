@@ -87,6 +87,7 @@ def test_r1_missing_record_fails(tmp_path):
 
 
 def test_r1_disagreeing_segments_fails(tmp_path):
+    (tmp_path / cr.PAPERS_REL).mkdir(parents=True, exist_ok=True)
     _registry(
         tmp_path,
         [_paper("split", "P1", [
@@ -102,6 +103,7 @@ def test_r1_disagreeing_segments_fails(tmp_path):
 
 
 def test_r1_missing_folder_fails(tmp_path):
+    (tmp_path / cr.PAPERS_REL).mkdir(parents=True, exist_ok=True)
     _registry(tmp_path, [_paper("ghost", "P1", ["artifacts/etudes/ghost/x.md"])])
     assert not (tmp_path / "artifacts/etudes/papers/ghost").exists(), (
         "fixture folder must be absent"
@@ -458,6 +460,7 @@ def test_r1_no_artifacts_tries_id_prefix(tmp_path):
 
 
 def test_r1_no_artifacts_no_folder_reports(tmp_path):
+    (tmp_path / cr.PAPERS_REL).mkdir(parents=True, exist_ok=True)
     _registry(tmp_path, [_paper("ww-at01", "P3", [])])
     assert not (tmp_path / "artifacts/etudes/papers/ww-at01").exists(), (
         "neither the id nor its prefix folder may exist"
@@ -571,6 +574,7 @@ def test_e1_core_method_out_of_scope(tmp_path):
 
 
 def test_e1_no_scored_module_listed(tmp_path):
+    (tmp_path / cr.PAPERS_REL).mkdir(parents=True, exist_ok=True)
     papers = [_e1_paper("e1empty", None)]
     _registry(tmp_path, papers)
     assert "P4" not in papers[0]["stage_artifacts"], (
@@ -686,6 +690,7 @@ def test_p4_p3_paper_out_of_scope(tmp_path):
 
 
 def test_missing_allowlist_fails_check(tmp_path):
+    (tmp_path / cr.PAPERS_REL).mkdir(parents=True, exist_ok=True)
     _registry(tmp_path, [])
     assert not (tmp_path / "scripts" / "replication_known_violations.json").exists(), (
         "fixture must hold no allowlist file"
@@ -743,6 +748,7 @@ def test_new_finding_on_a_listed_path_fails_check(tmp_path):
 
 
 def test_stale_entry_fails_check(tmp_path):
+    (tmp_path / cr.PAPERS_REL).mkdir(parents=True, exist_ok=True)
     _registry(tmp_path, [])
     assert cr.collect_findings(tmp_path) == [], "fixture must be clean"
     _known(tmp_path, [_entry("R6", "artifacts/etudes/papers/gone")])
@@ -1305,3 +1311,224 @@ def test_backticked_core_symbols_resolve_at_head():
                 unresolved.append(f"{rel}: `{name}` is not defined in {path}")
     assert examined, "no `name` in `jaxfne/<path>.py` citation was examined"
     assert not unresolved, "; ".join(unresolved)
+
+
+def test_r4_rejects_traversal_absolute_nul_and_symlink_escape(tmp_path):
+    outside = tmp_path.parent / f"{tmp_path.name}_outside_p6.md"
+    outside.write_text("secret\n", encoding="utf-8")
+    try:
+        root = tmp_path / "repo"
+        paper_dir = root / "artifacts" / "etudes" / "papers" / "r4esc"
+        paper_dir.mkdir(parents=True)
+        _r4_p6_records(root, "r4esc")
+        link = paper_dir / "RESULT_P6_LINK.md"
+        link.symlink_to(outside)
+
+        for bad_path in (
+            f"../{outside.name}",
+            "artifacts/etudes/papers/r4esc/../../../../" + outside.name,
+            str(outside),
+            "artifacts/etudes/papers/r4esc/RESULT_P6.md\x00.txt",
+            "artifacts/etudes/papers/r4esc/RESULT_P6_LINK.md",
+        ):
+            papers = [_r4_paper("r4esc", "reproduced", p6=[{"label": "P6", "path": bad_path}])]
+            findings = cr.check_r4(papers, root)
+            assert any(r == "R4" for r, _, _ in findings), f"bad path {bad_path!r} must fail R4"
+    finally:
+        if outside.exists():
+            outside.unlink()
+
+
+def test_paper_name_oracle_rel_and_folder_reject_traversal(tmp_path):
+    base = tmp_path / "artifacts" / "etudes" / "papers"
+    base.mkdir(parents=True)
+    for bad in (
+        "artifacts/etudes/papers/./alpha/x.md",
+        "artifacts/etudes/papers/../alpha/x.md",
+        "artifacts/etudes/../alpha/x.md",
+        "artifacts/etudes/papers/alpha/../beta/x.md",
+        "artifacts/etudes/papers/alpha/x\x00.md",
+        "/artifacts/etudes/papers/alpha/x.md",
+    ):
+        assert cr._paper_name(bad) is None, f"_paper_name must reject {bad!r}"
+        assert cr._label_oracle_rel(bad.replace(".md", ".py")) is None, (
+            f"_label_oracle_rel must reject {bad!r}"
+        )
+    for bad_id in (".", "..", "../escape", "a/b", "a\\b", "a\x00b"):
+        assert cr.paper_folder({"id": bad_id, "stage_artifacts": {}}, tmp_path) is None, (
+            f"paper_folder must reject id {bad_id!r}"
+        )
+
+
+def test_within_root_relative_root_symlink_and_nul(tmp_path, monkeypatch):
+    root = tmp_path / "repo"
+    inside = root / "pkg" / "mod.py"
+    inside.parent.mkdir(parents=True)
+    inside.write_text("x = 1\n", encoding="utf-8")
+    outside = tmp_path / "outside.py"
+    outside.write_text("x = 2\n", encoding="utf-8")
+    link = root / "pkg" / "escape.py"
+    link.symlink_to(outside)
+
+    monkeypatch.chdir(tmp_path)
+    assert cr._within_root(inside.resolve(), Path("repo")) is True
+    assert cr._within_root(link, Path("repo")) is False
+    assert cr._within_root(Path(str(inside) + "\x00"), root) is False
+
+
+def test_paper_folders_missing_root_fails_closed(tmp_path):
+    with pytest.raises(SystemExit):
+        cr.paper_folders(tmp_path)
+
+
+def test_load_known_unreadable_fails_closed(tmp_path):
+    scripts_dir = tmp_path / "scripts"
+    scripts_dir.mkdir()
+    broken = scripts_dir / "replication_known_violations.json"
+    broken.symlink_to(tmp_path / "does_not_exist.json")
+    with pytest.raises(SystemExit):
+        cr.load_known(tmp_path)
+
+    dir_as_file = tmp_path / "as_dir.json"
+    dir_as_file.mkdir()
+    with pytest.raises(SystemExit):
+        cr.load_known(tmp_path, known_path=dir_as_file)
+
+
+def test_check_e1_and_p4_unparseable_module_emits_finding(tmp_path):
+    papers = [_e1_paper("badmod", [_e1_entry("badmod", "model", "run.py")])]
+    _write(tmp_path, "artifacts/etudes/papers/badmod/run.py", "def broken(:\n")
+    e1_findings = cr.check_e1(papers, tmp_path)
+    p4_findings = cr.check_p4(papers, tmp_path)
+    assert any(
+        r == "E1" and p == "artifacts/etudes/papers/badmod/run.py" and "does not parse" in m
+        for r, p, m in e1_findings
+    )
+    assert any(
+        r == "P4" and p == "artifacts/etudes/papers/badmod/run.py" and "does not parse" in m
+        for r, p, m in p4_findings
+    )
+
+
+def test_analysis_names_unparseable_module_fails_closed(tmp_path):
+    _write(tmp_path, "jaxfne/analysis.py", "def broken(:\n")
+    with pytest.raises(SystemExit):
+        cr.analysis_names(tmp_path)
+
+
+def test_s1_import_alias_not_erased_by_benign_scope(tmp_path):
+    _registry(tmp_path, [])
+    _write(
+        tmp_path,
+        "artifacts/etudes/papers/sp_shadow/run.py",
+        "def a():\n"
+        "    import subprocess as s\n"
+        "    s.run(['ls'])\n"
+        "def b():\n"
+        "    import json as s\n"
+        "    import subprocess\n"
+        "    subprocess.run(['git', 'rev-parse', 'HEAD'])\n",
+    )
+    _write(
+        tmp_path,
+        "artifacts/etudes/papers/run_shadow/run.py",
+        "def a():\n"
+        "    from subprocess import run as r\n"
+        "    r(['ls'])\n"
+        "def b():\n"
+        "    from json import loads as r\n"
+        "    import subprocess\n"
+        "    subprocess.run(['git', 'rev-parse', 'HEAD'])\n",
+    )
+    findings = cr.collect_findings(tmp_path)
+    assert any(
+        r == "S1" and p.endswith("sp_shadow/run.py") and "calls subprocess.run" in m
+        for r, p, m in findings
+    )
+    assert any(
+        r == "S1" and p.endswith("run_shadow/run.py") and "calls subprocess.run" in m
+        for r, p, m in findings
+    )
+
+
+@pytest.mark.parametrize("flag", ["--git-dir=/tmp/g", "--work-tree=/tmp/w"])
+def test_s1_git_dir_and_work_tree_flags_fail(tmp_path, flag):
+    _s1_must_fail(
+        tmp_path,
+        "gitflag",
+        f"import subprocess\nsubprocess.run(['git', 'rev-parse', {flag!r}, 'HEAD'])\n",
+    )
+
+
+def test_r1_directory_matching_glob_does_not_count(tmp_path):
+    folder = tmp_path / "artifacts" / "etudes" / "papers" / "dirglob"
+    _write(tmp_path, "artifacts/etudes/papers/dirglob/SOURCE_P1.md")
+    _write(tmp_path, "artifacts/etudes/papers/dirglob/PORT_SPEC.md")
+    _write(tmp_path, "artifacts/etudes/papers/dirglob/LEDGER.md")
+    (folder / "PREREG_P3_dir.md").mkdir()
+    (folder / "RESULT_P3_dir.md").mkdir()
+    (folder / "RESULT_P6_dir.md").mkdir()
+    assert "PREREG_P3*.md (or prereg/P3_*.md)" in cr._r1_missing(folder, "P3")
+    assert "RESULT_P3*.md" in cr._r1_missing(folder, "P5")
+    assert "RESULT_P6*.md" in cr._r1_missing(folder, "P6")
+
+
+def test_load_registry_non_dict_root_fails_closed(tmp_path):
+    _write(tmp_path, "dashboard/sources.json", "[]")
+    with pytest.raises(SystemExit) as exc:
+        cr.load_registry(tmp_path)
+    assert "object" in str(exc.value) or "papers" in str(exc.value)
+
+
+def test_gate_etude_no_resim_fail_closed(tmp_path, monkeypatch):
+    from scripts import gate_etude_no_resim as gn
+
+    assert "main" not in gn.SIM_ENTRY_PREFIXES
+    assert gn._is_entry("main") is True
+    assert gn._is_entry("main_helper") is False
+    assert "fi_curve" in gn.SIM_ENTRY_EXACT
+    assert "ensure_etude_receipt" in gn.SIM_ENTRY_EXACT
+
+    cases = {
+        "alias.py": "from jaxfne import construct as build_net\ndef helper():\n    return build_net()\n",
+        "getattr_sim.py": "def helper(m):\n    return getattr(m, 'simulate')()\n",
+        "subproc_alias.py": "import subprocess as sp\ndef helper():\n    return sp.run(['python', 'x.py'])\n",
+        "subproc_from.py": "from subprocess import check_output as co\ndef helper():\n    return co(['ls'])\n",
+        "subproc_shell.py": "import subprocess\ndef helper():\n    return subprocess.run(['git', 'status'], shell=True)\n",
+        "subproc_shell_var.py": "import subprocess\ndef helper(flag):\n    return subprocess.run(['git', 'status'], shell=flag)\n",
+        "subproc_shell_int.py": "import subprocess\ndef helper():\n    return subprocess.run(['git', 'status'], shell=1)\n",
+        "subproc_kwargs.py": "import subprocess\ndef helper(kw):\n    return subprocess.run(['git', 'status'], **kw)\n",
+        "transitive.py": "def outer():\n    return inner()\ndef inner():\n    return model.simulate()\n",
+        "mod_level.py": "x = model.simulate()\n",
+        "class_body.py": "class C:\n    x = model.simulate()\n",
+        "default_arg.py": "def helper(x=model.simulate()):\n    return x\n",
+    }
+    for name, src in cases.items():
+        (tmp_path / name).write_text(src, encoding="utf-8")
+        monkeypatch.setattr(gn, "ROOT", tmp_path)
+        monkeypatch.setattr(gn, "SCRIPTS", [name])
+        violations = gn.audit()
+        assert violations, f"expected violation for {name}"
+        if name == "transitive.py":
+            assert {v["function"] for v in violations} >= {"outer", "inner"}
+        # Violations must exit non-zero even without --check.
+        assert gn.main([]) == 1
+
+    # Allowed patterns: git subprocess without shell=True and if __name__ == "__main__": main().
+    ok = tmp_path / "ok.py"
+    ok.write_text(
+        "import subprocess\n"
+        "def _git_head():\n"
+        "    return subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True)\n"
+        "def _git_status():\n"
+        "    return subprocess.run(['git', 'status'], shell=False)\n"
+        "def main():\n"
+        "    return model.simulate()\n"
+        "if __name__ == '__main__':\n"
+        "    raise SystemExit(main())\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(gn, "ROOT", tmp_path)
+    monkeypatch.setattr(gn, "SCRIPTS", ["ok.py"])
+    assert gn.audit() == []
+    assert gn.main([]) == 0

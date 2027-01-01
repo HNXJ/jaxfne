@@ -9,6 +9,7 @@ bridge itself is never touched here; completion is the JDNA-side path.
 from types import SimpleNamespace
 
 import jax.numpy as jnp
+import numpy as np
 import pytest
 
 from jaxfne.jdna.completion import (
@@ -277,3 +278,135 @@ def test_atomically_dropped_statement_leaves_no_jdna_trace():
     for leaf in out_plain["positions"]:
         assert bool((out_drop["positions"][leaf]
                      == out_plain["positions"][leaf]).all())
+
+
+# --------------------------------------------------------------------------- #
+# Hardening: None ranges/geometry, float32 overflow/collapse, scalar guards
+# --------------------------------------------------------------------------- #
+
+def test_explicit_none_range_and_none_geometry_default_cleanly():
+    pos, origins = realize_geometry({"x_range": None}, 8, seed=0)
+    assert pos.shape == (8, 3)
+    assert origins["x"] == ORIGIN_DEFAULT
+    assert float(pos[:, 0].min()) >= 0.0 and float(pos[:, 0].max()) <= 1.0
+
+    prog = parse(_TFNE_GEO)
+    r = realize(tfne_resolve(prog), prog, seed=0)
+    stub = SimpleNamespace(I=r.I, s=dict(r.s, geometry=None))
+    out = complete_tfne(stub, seed=7)
+    assert sorted(out["positions"]) == ["V.A", "V.B"]
+    assert out["origins"]["V.A"]["z"] == ORIGIN_DEFAULT
+
+
+def test_simultaneous_range_and_bounds_and_bad_range_container_refused():
+    with pytest.raises(ValueError):
+        realize_geometry({"x_range": (0.0, 1.0), "x0": 0.0, "x1": 1.0}, 4, seed=0)
+    with pytest.raises(ValueError):
+        realize_geometry({"x_range": (0.0, 1.0), "x0": 0.0}, 4, seed=0)
+    for bad_range in ("01", b"01", bytearray(b"01"), {0.0, 1.0}, (0.0,), (0.0, 0.5, 1.0)):
+        with pytest.raises(ValueError):
+            realize_geometry({"x_range": bad_range}, 4, seed=0)
+
+
+def test_nonfinite_and_float32_overflow_or_collapsed_bounds_refused():
+    for bad_bounds in (
+        {"x0": float("nan"), "x1": 1.0},
+        {"x0": 0.0, "x1": float("inf")},
+        {"x0": -1e300, "x1": 1.0},
+        {"x0": -3e38, "x1": 3e38},
+        {"x0": 1.0, "x1": 1.0 + 1e-10},
+        {"x_range": (-3e38, 3e38)},
+        {"x_range": (1.0, 1.0 + 1e-10)},
+    ):
+        with pytest.raises(ValueError):
+            realize_geometry(bad_bounds, 4, seed=0)
+
+
+@pytest.mark.parametrize(
+    "bad_bound",
+    [
+        True,
+        False,
+        np.bool_(True),
+        np.array(True),
+        jnp.bool_(True),
+        [1.0, True],
+        np.array([0.0, 1.0]),
+        "12",
+        b"12",
+        bytearray(b"12"),
+        np.array("12", dtype=np.str_),
+        np.array(b"12", dtype=np.bytes_),
+        np.array(1.0, dtype=np.object_),
+        1 + 2j,
+        10**400,
+    ],
+)
+def test_realize_geometry_rejects_bad_bound_scalar_matrix(bad_bound):
+    with pytest.raises(ValueError):
+        realize_geometry({"x0": bad_bound, "x1": 2.0}, 4, seed=0)
+    with pytest.raises(ValueError):
+        realize_geometry({"x_range": (bad_bound, 2.0)}, 4, seed=0)
+
+
+@pytest.mark.parametrize(
+    "bad_int",
+    [
+        True,
+        False,
+        np.bool_(True),
+        np.array(True),
+        jnp.bool_(True),
+        [1.0, True],
+        1.0,
+        1.5,
+        "1",
+        b"12",
+        bytearray(b"12"),
+        np.array("1", dtype=np.str_),
+        np.array(b"1", dtype=np.bytes_),
+        np.array(1, dtype=np.object_),
+        1 + 2j,
+        None,
+    ],
+)
+def test_completion_rejects_bad_n_and_seed_matrix(bad_int):
+    with pytest.raises(ValueError):
+        realize_geometry({}, bad_int, seed=0)
+    with pytest.raises(ValueError):
+        realize_geometry({}, 4, seed=bad_int)
+    prog = parse(_TFNE_GEO)
+    r = realize(tfne_resolve(prog), prog, seed=0)
+    with pytest.raises(ValueError):
+        complete_tfne(r, seed=bad_int)
+
+
+def test_complete_tfne_uses_direct_split_keys():
+    import jax
+
+    prog = parse(_TFNE_GEO)
+    r = realize(tfne_resolve(prog), prog, seed=0)
+    out = complete_tfne(r, seed=7)
+    master = jax.random.PRNGKey(7)
+    key_a, key_b = jax.random.split(master, 2)
+    cols_a = [
+        jax.random.uniform(k, shape=(2,), minval=lo, maxval=hi, dtype=jnp.float32)
+        for k, (lo, hi) in zip(jax.random.split(key_a, 3), [(0.0, 1.0), (0.0, 1.0), (0.0, 0.75)])
+    ]
+    expected_a = jnp.stack(cols_a, axis=1)
+    assert bool((out["positions"]["V.A"] == expected_a).all())
+    cols_b = [
+        jax.random.uniform(k, shape=(3,), minval=0.0, maxval=1.0, dtype=jnp.float32)
+        for k in jax.random.split(key_b, 3)
+    ]
+    expected_b = jnp.stack(cols_b, axis=1)
+    assert bool((out["positions"]["V.B"] == expected_b).all())
+
+
+def test_complete_tfne_rejects_non_mapping_geometry():
+    prog = parse(_TFNE_GEO)
+    r = realize(tfne_resolve(prog), prog, seed=0)
+    stub = SimpleNamespace(I=r.I, s=dict(r.s, geometry=["not", "a", "mapping"]))
+    with pytest.raises(ValueError, match="mapping"):
+        complete_tfne(stub, seed=7)
+

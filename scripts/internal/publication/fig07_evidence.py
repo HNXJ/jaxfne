@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from .pec_protocol import _load_json_strict
 
 _REPO = Path(__file__).resolve().parents[3]
 
 
 def _load(rel: str) -> dict[str, Any]:
-    return json.loads((_REPO / rel).read_text())
+    return _load_json_strict(_REPO / rel)
 
 
 @dataclass(frozen=True)

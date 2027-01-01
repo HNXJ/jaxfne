@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
+
+from .pec_protocol import _load_json_strict
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 FIG01_SPEC_PATH = _REPO_ROOT / "artifacts" / "publication" / "fig01_grammar_spec.json"
@@ -19,15 +20,15 @@ _PANELS = frozenset({"A", "B", "C", "D", "E", "F", "banner", "legend"})
 
 
 def load_fig01_spec(path: Path | None = None) -> dict:
-    return json.loads((path or FIG01_SPEC_PATH).read_text())
+    return _load_json_strict(path or FIG01_SPEC_PATH)
 
 
 def load_fig01_semantic_audit(path: Path | None = None) -> dict:
-    return json.loads((path or FIG01_AUDIT_PATH).read_text())
+    return _load_json_strict(path or FIG01_AUDIT_PATH)
 
 
 def load_fig01_generation_receipt(path: Path | None = None) -> dict:
-    return json.loads((path or FIG01_RECEIPT_PATH).read_text())
+    return _load_json_strict(path or FIG01_RECEIPT_PATH)
 
 
 def validate_fig01_spec(spec: dict | None = None) -> None:

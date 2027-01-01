@@ -8,8 +8,10 @@ removes most of the compile time of a repeated construction. It is off unless
 from __future__ import annotations
 
 import importlib.util
+import math
 import os
 import stat
+import threading
 import warnings
 from pathlib import Path
 from typing import Any
@@ -19,6 +21,7 @@ import jax
 __all__ = ["enable_compilation_cache"]
 
 _DEFAULT_MAX_SIZE_BYTES = 2 * 1024**3
+_CACHE_CONFIG_LOCK = threading.Lock()
 
 
 def _filelock_available() -> bool:
@@ -32,9 +35,12 @@ def _default_cache_dir() -> Path:
 
 def _private_cache_dir(cache_dir: "str | os.PathLike[str] | None") -> Path:
     """Create the folder with mode 0700, or accept an existing one only the user can write to."""
-    path = (Path(cache_dir).expanduser() if cache_dir is not None else _default_cache_dir()).absolute()
+    raw = Path(cache_dir).expanduser() if cache_dir is not None else _default_cache_dir()
+    path = Path(os.path.normpath(raw.absolute()))
     missing = []
     for folder in (path, *path.parents):
+        if folder.is_symlink() and not folder.exists():
+            raise FileNotFoundError(f"compilation cache path contains a dangling symlink: {folder}")
         if folder.exists():
             break
         missing.append(folder)
@@ -118,8 +124,13 @@ def enable_compilation_cache(
     """
     if isinstance(max_size_bytes, bool) or not isinstance(max_size_bytes, int) or max_size_bytes <= 0:
         raise ValueError(f"max_size_bytes must be a positive integer, got {max_size_bytes!r}")
-    if isinstance(min_compile_time_secs, bool) or not isinstance(min_compile_time_secs, (int, float)) \
-            or not min_compile_time_secs >= 0.0 or min_compile_time_secs == float("inf"):
+    if isinstance(min_compile_time_secs, bool) or not isinstance(min_compile_time_secs, (int, float)):
+        raise ValueError(f"min_compile_time_secs must be a finite number >= 0, got {min_compile_time_secs!r}")
+    try:
+        min_compile_time = float(min_compile_time_secs)
+    except OverflowError as exc:
+        raise ValueError(f"min_compile_time_secs must be a finite number >= 0, got {min_compile_time_secs!r}") from exc
+    if not math.isfinite(min_compile_time) or min_compile_time < 0.0:
         raise ValueError(f"min_compile_time_secs must be a finite number >= 0, got {min_compile_time_secs!r}")
     if not hasattr(jax.config, "jax_compilation_cache_max_size"):
         raise RuntimeError(
@@ -131,18 +142,34 @@ def enable_compilation_cache(
             "package; install it (pip install filelock)"
         )
     path = _private_cache_dir(cache_dir)
-    jax.config.update("jax_compilation_cache_dir", str(path))
-    jax.config.update("jax_persistent_cache_min_compile_time_secs", float(min_compile_time_secs))
-    jax.config.update("jax_compilation_cache_max_size", int(max_size_bytes))
-    jax.config.update("jax_enable_compilation_cache", True)
-    # JAX opens its cache once and keeps it; reset it so a cache that was already
-    # active (an earlier call, or JAX_COMPILATION_CACHE_DIR) moves to this folder and limit.
-    from jax.experimental.compilation_cache import compilation_cache as _jax_cache
+    config_keys = (
+        "jax_compilation_cache_dir",
+        "jax_persistent_cache_min_compile_time_secs",
+        "jax_compilation_cache_max_size",
+        "jax_enable_compilation_cache",
+    )
+    with _CACHE_CONFIG_LOCK:
+        prev = {key: getattr(jax.config, key) for key in config_keys}
+        try:
+            jax.config.update("jax_compilation_cache_dir", str(path))
+            jax.config.update("jax_persistent_cache_min_compile_time_secs", min_compile_time)
+            jax.config.update("jax_compilation_cache_max_size", int(max_size_bytes))
+            jax.config.update("jax_enable_compilation_cache", True)
+            # JAX opens its cache once and keeps it; reset it so a cache that was already
+            # active (an earlier call, or JAX_COMPILATION_CACHE_DIR) moves to this folder and limit.
+            from jax.experimental.compilation_cache import compilation_cache as _jax_cache
 
-    _jax_cache.reset_cache()
+            _jax_cache.reset_cache()
+        except BaseException:
+            for key, value in prev.items():
+                try:
+                    jax.config.update(key, value)
+                except Exception:
+                    pass
+            raise
     return {
         "cache_dir": str(path),
         "max_size_bytes": int(max_size_bytes),
-        "min_compile_time_secs": float(min_compile_time_secs),
+        "min_compile_time_secs": min_compile_time,
         "status": "enabled",
     }

@@ -19,7 +19,10 @@ substitutes a default, a proxy, or a synthesized readout.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+import math
+import numbers
 from typing import Any, Callable, Optional
 
 import numpy as np
@@ -63,14 +66,14 @@ _UNITS: dict[str, Optional[str]] = {
     "V_m": "mV",
     "V_d": "mV",
     "spikes": "boolean",
-    "I_ax_solved": "nA",
-    "I_ax_raw": "nA",
-    "I_ax_active": "nA",
-    "I_reset": "nA",
+    "I_ax_solved": "pA",
+    "I_ax_raw": "pA",
+    "I_ax_active": "pA",
+    "I_reset": "pA",
     "h_trace": None,
     "w_trace": None,
     "sources": "relative",
-    "q": "relative",
+    "q": "dimensionless",
     "lfp_proxy": "relative",
     "csd_proxy": "relative",
     "phi_e_proxy": "relative",
@@ -119,16 +122,23 @@ def realize(spec: str, *, seed: Optional[int] = None) -> Any:
 
 def _checked_time(duration_ms: Any, dt_ms: Any) -> None:
     """Refuse a time grid the kernel would silently round (n_steps = round(duration / dt))."""
+    from ._runtime_config import is_finite_real_scalar, is_real_scalar
+
     for name, v in (("duration_ms", duration_ms), ("dt_ms", dt_ms)):
-        if isinstance(v, bool) or not isinstance(v, (int, float, np.integer, np.floating)):
+        if not is_real_scalar(v):
             raise TypeError(f"{name} must be a real number in ms, not {type(v).__name__}")
-        if not (np.isfinite(v) and v > 0):
+        if not is_finite_real_scalar(v) or float(v) <= 0.0:
             raise ValueError(f"{name} must be positive and finite; got {v!r}")
     ratio = float(duration_ms) / float(dt_ms)
-    if abs(ratio - round(ratio)) > 1e-9 * max(1.0, ratio):
+    if not math.isfinite(ratio):
+        raise ValueError(
+            f"duration_ms={duration_ms!r} / dt_ms={dt_ms!r} must be finite; got {ratio!r}"
+        )
+    nearest = round(ratio)
+    if abs(ratio - nearest) > 1e-9 * max(1.0, ratio):
         raise ValueError(
             f"duration_ms={duration_ms} is not a whole number of dt_ms={dt_ms} steps; "
-            f"the kernel would run {round(ratio)} steps ({round(ratio) * float(dt_ms)} ms)"
+            f"the kernel would run {nearest} steps ({nearest * float(dt_ms)} ms)"
         )
 
 
@@ -148,6 +158,9 @@ def simulate(
     from .tfne import Realization, to_configuration
 
     _checked_time(duration_ms, dt_ms)
+    if isinstance(seed, (bool, np.bool_)) or not isinstance(seed, numbers.Integral):
+        raise TypeError(f"seed must be an integer, not {type(seed).__name__}")
+    seed = int(seed)
 
     realization = configuration = None
     if isinstance(obj, Realization):
@@ -268,7 +281,7 @@ def _realized_edges(r: Any, dt_ms: float) -> tuple[Counter, Counter, Counter]:
     weights = _counter_from_triples(pre, post, w)
     mechs = Counter((int(a), int(b), str(m)) for a, b, m in zip(pre, post, names[mech_idx]))
     unique_d, inv_d = np.unique(d_ms, return_inverse=True)
-    steps_unique = np.asarray([delay_steps_from_ms(float(d), dt_ms) if d > 0 else 0 for d in unique_d], dtype=np.int64)
+    steps_unique = np.asarray([delay_steps_from_ms(float(d), dt_ms) for d in unique_d], dtype=np.int64)
     delays = _counter_from_triples(pre, post, steps_unique[inv_d])
     return weights, mechs, delays
 
@@ -362,6 +375,12 @@ def observe(run: Run, quantity: str) -> Observation:
                 level = EPISTEMIC_RELATIVE_PROXY
                 units = "relative"
                 calibration = None
+    else:
+        meta = getattr(run.signals, "metadata", None)
+        if isinstance(meta, Mapping):
+            meta_unit = meta.get(f"{key}_unit")
+            if isinstance(meta_unit, str) and meta_unit.strip():
+                units = meta_unit
     return Observation(
         quantity=key,
         values=values,

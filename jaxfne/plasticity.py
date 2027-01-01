@@ -7,6 +7,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from ._runtime_config import is_finite_real_scalar
+
 @dataclass
 class STDPPlasticityConfig:
     """Configuration class for STDP activity-dependent plasticity."""
@@ -16,6 +18,27 @@ class STDPPlasticityConfig:
     tau_minus: float = 20.0 # ms
     w_min: float = 0.0
     w_max: float = 1.5
+
+    def __post_init__(self) -> None:
+        for name in ("A_plus", "A_minus", "tau_plus", "tau_minus", "w_min", "w_max"):
+            value = getattr(self, name)
+            if not is_finite_real_scalar(value):
+                raise ValueError(
+                    f"STDPPlasticityConfig.{name} must be a finite real scalar; got {value!r}."
+                )
+        if float(self.tau_plus) <= 0.0:
+            raise ValueError(
+                f"STDPPlasticityConfig.tau_plus must be > 0; got {self.tau_plus!r}."
+            )
+        if float(self.tau_minus) <= 0.0:
+            raise ValueError(
+                f"STDPPlasticityConfig.tau_minus must be > 0; got {self.tau_minus!r}."
+            )
+        if float(self.w_min) > float(self.w_max):
+            raise ValueError(
+                f"STDPPlasticityConfig requires w_min <= w_max; "
+                f"got w_min={self.w_min!r}, w_max={self.w_max!r}."
+            )
 
 @dataclass
 class STDPState:
@@ -85,6 +108,28 @@ def stdp_weight_update(
     preservation, [w_min, w_max] clip, no self-connections. W[i, j] is
     pre-synaptic j to post-synaptic i. Both `update_stdp_weights_jax` and
     the streaming step call this; one implementation, one behavior."""
+    if W.ndim != 2 or W.shape[0] != W.shape[1]:
+        raise ValueError(
+            f"stdp_weight_update requires a square 2-D weight matrix W; got shape {W.shape}."
+        )
+    if not isinstance(w_min, jax.core.Tracer) and not isinstance(w_max, jax.core.Tracer):
+        w_min_arr = np.asarray(w_min)
+        w_max_arr = np.asarray(w_max)
+        if (
+            w_min_arr.ndim != 0
+            or w_max_arr.ndim != 0
+            or not np.issubdtype(w_min_arr.dtype, np.number)
+            or np.issubdtype(w_min_arr.dtype, np.complexfloating)
+            or not np.issubdtype(w_max_arr.dtype, np.number)
+            or np.issubdtype(w_max_arr.dtype, np.complexfloating)
+            or not np.isfinite(w_min_arr)
+            or not np.isfinite(w_max_arr)
+            or float(w_min_arr) > float(w_max_arr)
+        ):
+            raise ValueError(
+                f"stdp_weight_update requires finite real w_min <= w_max; "
+                f"got w_min={w_min!r}, w_max={w_max!r}."
+            )
     post_spike = spiked[:, None]
     pre_spike = spiked[None, :]
     dW_ltp = post_spike * trace_pre[None, :] * A_plus
@@ -93,7 +138,7 @@ def stdp_weight_update(
     update_mask = exc_mask[None, :] & (~jnp.eye(W.shape[0], dtype=bool))
     W_next = W + jnp.where(update_mask, dW, 0.0)
     W_next = jnp.where(exc_mask[None, :], jnp.clip(W_next, w_min, w_max), W_next)
-    W_next = W_next * (1.0 - jnp.eye(W.shape[0]))
+    W_next = jnp.where(jnp.eye(W.shape[0], dtype=bool), jnp.zeros((), dtype=W.dtype), W_next)
     return W_next
 
 

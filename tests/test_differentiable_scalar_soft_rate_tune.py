@@ -175,10 +175,9 @@ def test_edge_list_gampa_refuses_differentiable_loop():
 def test_concrete_edge_list_scaling_unchanged_at_asymmetric_values():
     """Concrete (non-traced) edge-list scaling keeps working at 0.7 and 1.3.
 
-    This fixture's edge_list uses compact scalar-magnitude storage
-    (``magnitude_times_presynaptic_sign`` with one ``weight_magnitude``), so
-    both parameters scale every resolved weight by the factor -- positive-only
-    gAMPA selectivity needs per-edge storage. The test pins that behavior.
+    ``synaptic_gain`` preserves compact scalar-magnitude storage and scales
+    every resolved weight by the factor. ``gAMPA`` resolves signed per-edge
+    weights before scaling so only excitatory (positive) edges change.
     """
     import numpy as np
 
@@ -198,7 +197,12 @@ def test_concrete_edge_list_scaling_unchanged_at_asymmetric_values():
             assert np.asarray(scaled.params["emitter"].W).shape == (0, 0)
             el = scaled.params["edge_list"]
             weights = np.asarray(resolve_edge_weight(el, el.weight.dtype, presynaptic_sign=sign))
-            np.testing.assert_allclose(weights, base_weights * scale, rtol=1e-6, atol=0)
+            if parameter == "synaptic_gain":
+                expected = base_weights * scale
+            else:
+                expected = np.where(base_weights > 0, base_weights * scale, base_weights)
+                np.testing.assert_array_equal(weights[base_weights < 0], base_weights[base_weights < 0])
+            np.testing.assert_allclose(weights, expected, rtol=1e-6, atol=0)
             seen[(parameter, scale)] = weights
     assert not np.array_equal(seen[("synaptic_gain", 0.7)], seen[("synaptic_gain", 1.3)])
     assert not np.array_equal(seen[("gAMPA", 0.7)], seen[("gAMPA", 1.3)])

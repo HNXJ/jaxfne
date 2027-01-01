@@ -81,6 +81,78 @@ class ParadigmCondition:
         })
 
 
+def _is_bool_like(value: Any) -> bool:
+    """Return True for Python, NumPy, or 0-d array boolean scalars."""
+    if isinstance(value, (bool, np.bool_)):
+        return True
+    return (
+        isinstance(value, (np.ndarray, jax.Array))
+        and value.ndim == 0
+        and value.dtype == np.bool_
+    )
+
+
+def _contains_bool_leaf(value: Any) -> bool:
+    """Return True if value or any leaf in nested sequences/object arrays is bool-like."""
+    if _is_bool_like(value):
+        return True
+    if isinstance(value, (np.ndarray, jax.Array)):
+        if value.dtype == np.bool_:
+            return True
+        if value.dtype == object:
+            return any(_contains_bool_leaf(item) for item in value.flat)
+        return False
+    if isinstance(value, (str, bytes)):
+        return False
+    if isinstance(value, Sequence):
+        return any(_contains_bool_leaf(item) for item in value)
+    return False
+
+
+def _require_non_bool_int(
+    value: Any,
+    label: str,
+    *,
+    min_value: Optional[int] = None,
+) -> int:
+    """Validate and convert a non-bool integer scalar."""
+    if _is_bool_like(value) or not isinstance(value, (int, np.integer)):
+        raise ValueError(f"{label} must be a non-bool integer, got {value!r}")
+    out = int(value)
+    if min_value is not None and out < min_value:
+        raise ValueError(f"{label} must be >= {min_value}, got {out}")
+    return out
+
+
+def _require_finite_float(
+    value: Any,
+    label: str,
+    *,
+    min_value: Optional[float] = None,
+    max_value: Optional[float] = None,
+    strict_min: Optional[float] = None,
+) -> float:
+    """Validate and convert a finite, non-bool real scalar."""
+    if _is_bool_like(value) or isinstance(value, (str, bytes)):
+        raise ValueError(f"{label} must be a finite real number, got {value!r}")
+    if isinstance(value, (np.ndarray, jax.Array)):
+        if value.ndim != 0 or value.dtype == np.bool_:
+            raise ValueError(f"{label} must be a finite real scalar, got {value!r}")
+    try:
+        out = float(value)
+    except (OverflowError, TypeError, ValueError):
+        raise ValueError(f"{label} must be a finite real number, got {value!r}") from None
+    if not math.isfinite(out):
+        raise ValueError(f"{label} must be finite, got {value!r}")
+    if min_value is not None and out < min_value:
+        raise ValueError(f"{label} must be >= {min_value}, got {out}")
+    if strict_min is not None and out <= strict_min:
+        raise ValueError(f"{label} must be > {strict_min}, got {out}")
+    if max_value is not None and out > max_value:
+        raise ValueError(f"{label} must be <= {max_value}, got {out}")
+    return out
+
+
 def _normalize_window_pair(value: Any, *, label: str) -> tuple[float, float]:
     """Convert a two-value window specification to a float pair."""
     if isinstance(value, Mapping):
@@ -92,7 +164,11 @@ def _normalize_window_pair(value: Any, *, label: str) -> tuple[float, float]:
     if not isinstance(value, Sequence) or len(value) != 2:
         raise ValueError(f"{label} must be a 2-tuple/list of (start_ms, end_ms)")
     start, end = value
-    return float(start), float(end)
+    start_f = _require_finite_float(start, f"{label} start")
+    end_f = _require_finite_float(end, f"{label} end")
+    if start_f > end_f:
+        raise ValueError(f"{label} window start ({start_f}) must be <= end ({end_f})")
+    return start_f, end_f
 
 
 def _summarize_presentations(presentations: Optional[Mapping[str, Any]]) -> dict[str, Any]:
@@ -131,6 +207,8 @@ def _coerce_paradigm_event(
     static_events: Optional[Mapping[str, Any]] = None,
 ) -> ParadigmEvent:
     """Coerce one event-like object into a ParadigmEvent."""
+    if isinstance(omission_tokens, (str, bytes)):
+        raise TypeError("omission_tokens must be a sequence of tokens, not a string")
     if isinstance(event, ParadigmEvent):
         return event
     if not isinstance(event, Mapping):
@@ -169,9 +247,9 @@ def _coerce_paradigm_event(
         metadata.setdefault("presentation", presentations[sequence_token])
     return ParadigmEvent(
         label=label,
-        onset_ms=float(onset_ms) if onset_ms is not None else None,
-        duration_ms=float(duration_ms) if duration_ms is not None else None,
-        code=int(event_code) if event_code is not None else None,
+        onset_ms=_require_finite_float(onset_ms, "onset_ms") if onset_ms is not None else None,
+        duration_ms=_require_finite_float(duration_ms, "duration_ms") if duration_ms is not None else None,
+        code=_require_non_bool_int(event_code, "code") if event_code is not None else None,
         stimulus=None if is_omission else (None if stimulus is None else str(stimulus)),
         is_omission=is_omission,
         metadata=metadata,
@@ -323,9 +401,22 @@ def general_sequential_oddball_paradigm(
     windows_in = event_windows if event_windows is not None else event_codes
     if windows_in is None:
         raise ValueError("general_sequential_oddball_paradigm requires event_windows or event_codes")
-    normalized_windows = {str(label): _normalize_window_pair(window, label=str(label)) for label, window in windows_in.items()}
+    normalized_windows: dict[str, tuple[float, float]] = {}
+    for label, window in windows_in.items():
+        slabel = str(label)
+        if slabel in normalized_windows:
+            raise ValueError(
+                f"general_sequential_oddball_paradigm: event_windows key {label!r} "
+                f"collides with an existing key after str(): {slabel!r}"
+            )
+        normalized_windows[slabel] = _normalize_window_pair(window, label=slabel)
 
-    seq_labels = tuple(str(x) for x in (sequence_event_labels or tuple(normalized_windows.keys())))
+    if sequence_event_labels is None:
+        seq_labels = tuple(normalized_windows.keys())
+    else:
+        if isinstance(sequence_event_labels, (str, bytes)):
+            raise TypeError("sequence_event_labels must be a sequence of labels, not a string")
+        seq_labels = tuple(str(x) for x in sequence_event_labels)
     if not seq_labels:
         raise ValueError("general_sequential_oddball_paradigm requires at least one sequence_event_label")
 
@@ -338,17 +429,23 @@ def general_sequential_oddball_paradigm(
     for spec in specs:
         cond_name = str(spec.get("name", "condition"))
         if "events" in spec and spec["events"] is not None:
-            explicit_events = tuple(
-                _coerce_paradigm_event(
-                    ev,
-                    default_window=normalized_windows.get(str(ev.get("label"))) if isinstance(ev, Mapping) else None,
-                    sequence_token=str(ev.get("stimulus")) if isinstance(ev, Mapping) and ev.get("stimulus") is not None else None,
-                    omission_tokens=omission_tokens,
-                    presentations=presentation_summaries,
-                    static_events=static_events,
+            explicit_list: list[ParadigmEvent] = []
+            for ev in spec["events"]:
+                if isinstance(ev, Mapping) and ("label" not in ev or ev["label"] is None):
+                    raise ValueError(
+                        f"condition {cond_name!r} explicit event mapping must include a 'label' key"
+                    )
+                explicit_list.append(
+                    _coerce_paradigm_event(
+                        ev,
+                        default_window=normalized_windows.get(str(ev.get("label"))) if isinstance(ev, Mapping) else None,
+                        sequence_token=str(ev.get("stimulus")) if isinstance(ev, Mapping) and ev.get("stimulus") is not None else None,
+                        omission_tokens=omission_tokens,
+                        presentations=presentation_summaries,
+                        static_events=static_events,
+                    )
                 )
-                for ev in spec["events"]
-            )
+            explicit_events = tuple(explicit_list)
             sequence = spec.get("sequence")
             if sequence is None:
                 sequence = tuple(
@@ -403,7 +500,7 @@ def general_sequential_oddball_paradigm(
     if static_events is not None:
         try:
             merged_metadata["static_events"] = json_safe(static_events)
-        except Exception:
+        except (TypeError, ValueError):
             merged_metadata["static_events"] = {str(k): repr(v) for k, v in static_events.items()}
             merged_metadata["static_events_repr_fallback"] = True
 
@@ -414,6 +511,11 @@ def general_sequential_oddball_paradigm(
             "post_event": (500.0, 1000.0),
         }
 
+    if "fx" in seq_labels:
+        raise ValueError(
+            "general_sequential_oddball_paradigm refuses sequence label 'fx': "
+            "it collides with the reserved fixation event code (10)."
+        )
     event_code_map = {
         "fx": 10,
         **{str(label): int(100 + idx) for idx, label in enumerate(seq_labels, start=1)},
@@ -603,6 +705,15 @@ def evoked_l4_drive_paradigm(
     No empirical validation against real data.
     """
     # Baseline condition: no L4 drive
+    l4_onset_ms = _require_finite_float(l4_onset_ms, "l4_onset_ms", min_value=0.0)
+    l4_duration_ms = _require_finite_float(l4_duration_ms, "l4_duration_ms", strict_min=0.0)
+    l4_amplitude = _require_finite_float(l4_amplitude, "l4_amplitude")
+    pre_stimulus_buffer_ms = _require_finite_float(
+        pre_stimulus_buffer_ms, "pre_stimulus_buffer_ms", min_value=0.0
+    )
+    post_stimulus_buffer_ms = _require_finite_float(
+        post_stimulus_buffer_ms, "post_stimulus_buffer_ms", min_value=0.0
+    )
     if pre_stimulus_buffer_ms > l4_onset_ms:
         raise ValueError(
             f"pre_stimulus_buffer_ms={pre_stimulus_buffer_ms} exceeds "
@@ -736,10 +847,29 @@ def omission_oddball_paradigm(
     import math
     from ._model import stimulus_schedule
 
+    if omission_position not in ("standard", "deviant"):
+        raise ValueError(
+            f"omission_position must be 'standard' or 'deviant', got {omission_position!r}"
+        )
+    standard_duration_ms = _require_finite_float(
+        standard_duration_ms, "standard_duration_ms", strict_min=0.0
+    )
+    deviant_duration_ms = _require_finite_float(
+        deviant_duration_ms, "deviant_duration_ms", strict_min=0.0
+    )
+    pre_stimulus_buffer_ms = _require_finite_float(
+        pre_stimulus_buffer_ms, "pre_stimulus_buffer_ms", min_value=0.0
+    )
+    post_stimulus_buffer_ms = _require_finite_float(
+        post_stimulus_buffer_ms, "post_stimulus_buffer_ms", min_value=0.0
+    )
+
     sim_default = inspect.signature(stimulus_schedule).parameters["drive_amplitude"].default
     resolved = []
     for label, value in (("standard_drive_amplitude", standard_drive_amplitude),
                          ("deviant_drive_amplitude", deviant_drive_amplitude)):
+        if value is not None and _is_bool_like(value):
+            raise ValueError(f"{label} must not be a bool, got {value!r} (P-024)")
         amp = float(sim_default if value is None else value)
         if not math.isfinite(amp):
             raise ValueError(f"{label} must be finite, got {value!r} (P-024)")
@@ -827,24 +957,41 @@ def coop_omission_oddball_paradigm(
     
     Chains standard triangular/pulse drive events and omission events continuously.
     """
-    import numpy as np
+    duration_ms = _require_finite_float(duration_ms, "duration_ms", strict_min=0.0)
+    dt_ms = _require_finite_float(dt_ms, "dt_ms", strict_min=0.0)
+    freq_hz = _require_finite_float(freq_hz, "freq_hz", strict_min=0.0)
+    omission_prob = _require_finite_float(
+        omission_prob, "omission_prob", min_value=0.0, max_value=1.0
+    )
+    standard_amplitude = _require_finite_float(standard_amplitude, "standard_amplitude")
+    pre_stimulus_buffer_ms = _require_finite_float(
+        pre_stimulus_buffer_ms, "pre_stimulus_buffer_ms", min_value=0.0
+    )
+
     rng = np.random.default_rng(seed)
-    
+
     period_ms = 1000.0 / freq_hz
+    if not math.isfinite(period_ms):
+        raise ValueError(f"freq_hz={freq_hz!r} gives non-finite period_ms={period_ms!r}")
     event_dur_ms = 50.0
-    
+    if period_ms < event_dur_ms:
+        raise ValueError(
+            f"freq_hz={freq_hz} gives period_ms={period_ms:.3f} < event_dur_ms={event_dur_ms}; "
+            "pulse events would overlap."
+        )
+
     onsets = np.arange(pre_stimulus_buffer_ms, duration_ms - period_ms, period_ms)
     events = []
-    
+
     events.append(ParadigmEvent(
         label="trial_start",
         onset_ms=0.0,
         duration_ms=pre_stimulus_buffer_ms,
         metadata={}
     ))
-    
+
     for idx, onset in enumerate(onsets):
-        is_omitted = rng.uniform() < omission_prob
+        is_omitted = bool(rng.uniform() < omission_prob)
         label = "omission" if is_omitted else f"pulse_{idx}"
         meta = {
             "drive_amplitude": 0.0 if is_omitted else standard_amplitude,
@@ -852,7 +999,7 @@ def coop_omission_oddball_paradigm(
         }
         if target_indices is not None:
             meta["target_indices"] = list(target_indices)
-            
+
         events.append(ParadigmEvent(
             label=label,
             onset_ms=float(onset),
@@ -861,13 +1008,14 @@ def coop_omission_oddball_paradigm(
             is_omission=is_omitted,
             metadata=meta
         ))
-        
+
+    has_omission = any(e.is_omission for e in events)
     coop_condition = ParadigmCondition(
         name="coop_condition",
         sequence=("pre", "coop", "post", "null"),
         events=tuple(events),
         probability=1.0,
-        omission_position="standard" if omission_prob > 0.0 else None
+        omission_position="standard" if has_omission else None
     )
     
     return Paradigm(
@@ -966,8 +1114,8 @@ class SailorWhiteNoise:
     sigma: float
 
     def __post_init__(self):
-        if not float(self.sigma) >= 0.0:
-            raise ValueError(f"SailorWhiteNoise.sigma must be >= 0, got {self.sigma}")
+        sigma = _require_finite_float(self.sigma, "SailorWhiteNoise.sigma", min_value=0.0)
+        object.__setattr__(self, "sigma", sigma)
 
     def increment(self, key, t, p, dt, n):
         del t, p
@@ -991,34 +1139,36 @@ class SailorConfig:
     disturbance: object = SailorCalm()
 
     def __post_init__(self):
-        n = int(self.n_dim)
-        if n < 1:
-            raise ValueError(f"n_dim must be >= 1, got {n}")
-        d = n if self.n_act is None else int(self.n_act)
-        if d < 1:
-            raise ValueError(f"n_act must be >= 1, got {d}")
-        if not float(self.dt) > 0.0:
-            raise ValueError(f"dt must be > 0, got {self.dt}")
-        if not float(self.damping) >= 0.0:
-            raise ValueError(f"damping must be >= 0, got {self.damping}")
-        b = (
-            jnp.eye(n, d, dtype=_SAILOR_DTYPE)
-            if self.actuator is None
-            else jnp.asarray(self.actuator, _SAILOR_DTYPE)
-        )
-        if b.shape != (n, d):
-            raise ValueError(f"actuator must have shape {(n, d)}, got {b.shape}")
-        tgt = (
-            jnp.zeros((n,), _SAILOR_DTYPE)
-            if self.target is None
-            else jnp.asarray(self.target, _SAILOR_DTYPE)
-        )
-        if tgt.shape != (n,):
-            raise ValueError(f"target must have shape {(n,)}, got {tgt.shape}")
+        n = _require_non_bool_int(self.n_dim, "n_dim", min_value=1)
+        d = n if self.n_act is None else _require_non_bool_int(self.n_act, "n_act", min_value=1)
+        dt = _require_finite_float(self.dt, "dt", strict_min=0.0)
+        damping = _require_finite_float(self.damping, "damping", min_value=0.0)
+        if self.actuator is None:
+            b = jnp.eye(n, d, dtype=_SAILOR_DTYPE)
+        else:
+            if _contains_bool_leaf(self.actuator):
+                raise ValueError("actuator must be numeric, not bool")
+            b_raw = np.asarray(self.actuator)
+            if b_raw.shape != (n, d):
+                raise ValueError(f"actuator must have shape {(n, d)}, got {b_raw.shape}")
+            b = jnp.asarray(b_raw, _SAILOR_DTYPE)
+            if not bool(np.all(np.isfinite(np.asarray(b)))):
+                raise ValueError("actuator entries must be finite")
+        if self.target is None:
+            tgt = jnp.zeros((n,), _SAILOR_DTYPE)
+        else:
+            if _contains_bool_leaf(self.target):
+                raise ValueError("target must be numeric, not bool")
+            tgt_raw = np.asarray(self.target)
+            if tgt_raw.shape != (n,):
+                raise ValueError(f"target must have shape {(n,)}, got {tgt_raw.shape}")
+            tgt = jnp.asarray(tgt_raw, _SAILOR_DTYPE)
+            if not bool(np.all(np.isfinite(np.asarray(tgt)))):
+                raise ValueError("target entries must be finite")
         object.__setattr__(self, "n_dim", n)
         object.__setattr__(self, "n_act", d)
-        object.__setattr__(self, "dt", float(self.dt))
-        object.__setattr__(self, "damping", float(self.damping))
+        object.__setattr__(self, "dt", dt)
+        object.__setattr__(self, "damping", damping)
         object.__setattr__(self, "actuator", b)
         object.__setattr__(self, "target", tgt)
 
@@ -1106,10 +1256,11 @@ def sailor_tonic_current(enc: SailorTonicEncoder, e) -> jax.Array:
 
 def sailor_decode(counts, f0: float) -> jax.Array:
     """Four-channel decoder: counts (n_+x, n_-x, n_+y, n_-y) -> ``f0 * (n_+x - n_-x, n_+y - n_-y)``."""
+    f0_val = _require_finite_float(f0, "f0")
     c = jnp.asarray(counts, _SAILOR_DTYPE)
     if c.shape != (4,):
         raise ValueError(f"counts must have shape (4,) in (+x, -x, +y, -y) order, got {c.shape}")
-    return jnp.asarray(f0, _SAILOR_DTYPE) * jnp.stack([c[0] - c[1], c[2] - c[3]])
+    return jnp.asarray(f0_val, _SAILOR_DTYPE) * jnp.stack([c[0] - c[1], c[2] - c[3]])
 
 
 def sailor_neural_rollout(
@@ -1128,6 +1279,10 @@ def sailor_neural_rollout(
     from ._model import stimulus_schedule
     from . import RuntimeConfig, Simulation
 
+    dt_ms = _require_finite_float(dt_ms, "dt_ms", strict_min=0.0)
+    control_ms = _require_finite_float(control_ms, "control_ms", strict_min=0.0)
+    f0 = _require_finite_float(f0, "f0")
+    n_intervals = _require_non_bool_int(n_intervals, "n_intervals", min_value=1)
     steps = int(round(control_ms / dt_ms))
     if steps < 1 or abs(steps * dt_ms - control_ms) > 1e-9:
         raise ValueError(f"control_ms ({control_ms}) must be a whole number of dt_ms ({dt_ms}) steps")
@@ -1135,14 +1290,19 @@ def sailor_neural_rollout(
         raise ValueError("the four-channel decoder drives a 2-D boat: n_dim and n_act must be 2")
     md = model.static["neuron_metadata"]
     n = len(md)
-    motor = [int(i) for i in motor_idx]
+    if isinstance(motor_idx, (str, bytes)):
+        raise ValueError(f"motor_idx must hold four distinct integer indices, got {motor_idx!r}")
+    motor = [_require_non_bool_int(i, "motor_idx entry") for i in motor_idx]
     if len(motor) != 4 or len(set(motor)) != 4:
         raise ValueError(f"motor_idx must hold four distinct neurons, got {motor_idx!r}")
     for i in motor:
         if not (0 <= i < n) or md[i].get("cell_type") != "E":
             raise ValueError(f"motor neuron {i} must be an excitatory (E) neuron of the model")
-    if np.shape(enc.b) != (n,):
-        raise ValueError(f"encoder must have one value per neuron ({n}), got {np.shape(enc.b)}")
+    if np.shape(enc.b) != (n,) or np.shape(enc.g) != (n,):
+        raise ValueError(
+            f"encoder b and g must each have one value per neuron ({n}), "
+            f"got b={np.shape(enc.b)} and g={np.shape(enc.g)}"
+        )
 
     rt = RuntimeConfig(recurrent_backend="edge_list")
     state = sailor_reset(

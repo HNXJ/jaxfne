@@ -7,11 +7,15 @@ and physical amplitude claims remain uncalibrated (amplitude_claim_allowed=False
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace as _replace
+import math
+import numbers
 from typing import Any, Optional, Union
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from ..validation import _asarray_fixed
 
@@ -57,6 +61,8 @@ class CanonicalSource:
             if not finite:
                 raise ValueError("CanonicalSource Q must be finite.")
         object.__setattr__(self, "data", data)
+        if self.provenance is not None:
+            object.__setattr__(self, "provenance", dict(self.provenance))
 
 
 def canonical_source(
@@ -155,11 +161,36 @@ class EpistemicRefusal(ValueError):
     """A proxy-to-calibrated relabel was attempted without authority."""
 
 
+def _is_real_scalar(value: Any) -> bool:
+    return not isinstance(value, (bool, np.bool_)) and isinstance(value, numbers.Real)
+
+
+def _real_to_float(value: Any, *, exc_type: type[Exception], name: str) -> float:
+    if not _is_real_scalar(value):
+        raise exc_type(f"{name} must be numeric; got {value!r}.")
+    try:
+        return float(value)
+    except OverflowError as exc:
+        raise exc_type(f"{name} must be finite; got {value!r}.") from exc
+
+
 def _declared_number(value: Any, *, name: str, positive: bool) -> None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return  # non-numeric declarations are opaque tags; presence is the gate
-    fv = float(value)
-    if not (fv == fv) or abs(fv) == float("inf"):
+    if isinstance(value, str):
+        if not value.strip():
+            raise EpistemicRefusal(f"CalibrationTransform requires declared {name}.")
+        return  # non-empty string declarations are opaque tags; presence is the gate
+    if not _is_real_scalar(value):
+        raise EpistemicRefusal(
+            f"CalibrationTransform {name} must be a real scalar or non-empty string tag; "
+            f"got {value!r}."
+        )
+    try:
+        fv = float(value)
+    except OverflowError as exc:
+        raise EpistemicRefusal(
+            f"CalibrationTransform {name} must be finite; got {value!r}."
+        ) from exc
+    if not math.isfinite(fv):
         raise EpistemicRefusal(f"CalibrationTransform {name} must be finite; got {value!r}.")
     if positive and not fv > 0:
         raise EpistemicRefusal(f"CalibrationTransform {name} must be positive; got {value!r}.")
@@ -210,25 +241,46 @@ class CalibrationTransform:
                 raise EpistemicRefusal(f"CalibrationTransform requires declared {name}.")
             _declared_number(value, name=name, positive=positive)
         if self.scale is not None:
-            if isinstance(self.scale, bool) or not isinstance(self.scale, (int, float)):
-                raise EpistemicRefusal(f"CalibrationTransform scale must be numeric; got {self.scale!r}.")
-            sf = float(self.scale)
-            if not (sf == sf) or abs(sf) == float("inf") or sf == 0.0:
+            sf = _real_to_float(self.scale, exc_type=EpistemicRefusal, name="CalibrationTransform scale")
+            if not math.isfinite(sf) or sf == 0.0:
                 raise EpistemicRefusal(f"CalibrationTransform scale must be finite and nonzero; got {self.scale!r}.")
             object.__setattr__(self, "scale", sf)
-        if isinstance(self.offset, bool) or not isinstance(self.offset, (int, float)):
-            raise EpistemicRefusal(f"CalibrationTransform offset must be numeric; got {self.offset!r}.")
-        of = float(self.offset)
-        if not (of == of) or abs(of) == float("inf"):
+        of = _real_to_float(self.offset, exc_type=EpistemicRefusal, name="CalibrationTransform offset")
+        if not math.isfinite(of):
             raise EpistemicRefusal(f"CalibrationTransform offset must be finite; got {self.offset!r}.")
         object.__setattr__(self, "offset", of)
         if self.quantity_units is not None:
-            items = self.quantity_units.items() if isinstance(self.quantity_units, dict) else self.quantity_units
-            normalized = tuple(sorted((str(k), str(v)) for k, v in items))
-            for k, v in normalized:
-                if not k.strip() or not v.strip():
-                    raise EpistemicRefusal("CalibrationTransform quantity_units entries must be non-empty strings.")
-            object.__setattr__(self, "quantity_units", normalized)
+            if isinstance(self.quantity_units, Mapping):
+                raw_items = self.quantity_units.items()
+            elif isinstance(self.quantity_units, (str, bytes)):
+                raise EpistemicRefusal(
+                    "CalibrationTransform quantity_units must be a mapping or iterable of (key, value) string pairs."
+                )
+            else:
+                try:
+                    raw_items = list(self.quantity_units)
+                except TypeError as exc:
+                    raise EpistemicRefusal(
+                        "CalibrationTransform quantity_units must be a mapping or iterable of (key, value) string pairs."
+                    ) from exc
+            pairs: list[tuple[str, str]] = []
+            for entry in raw_items:
+                if isinstance(entry, (str, bytes)):
+                    raise EpistemicRefusal(
+                        "CalibrationTransform quantity_units entries must be (key, value) non-empty string pairs."
+                    )
+                try:
+                    k, v = entry
+                except (TypeError, ValueError) as exc:
+                    raise EpistemicRefusal(
+                        "CalibrationTransform quantity_units entries must be (key, value) non-empty string pairs."
+                    ) from exc
+                if not isinstance(k, str) or not isinstance(v, str) or not k.strip() or not v.strip():
+                    raise EpistemicRefusal(
+                        "CalibrationTransform quantity_units entries must be non-empty strings."
+                    )
+                pairs.append((k, v))
+            object.__setattr__(self, "quantity_units", tuple(sorted(pairs)))
 
 
 # Private seal: only apply_calibration() in this module mints an
@@ -334,20 +386,35 @@ def apply_calibration(obj: Any, transform: CalibrationTransform) -> Any:
         "epistemic_level": transform.target_level,
         "calibration": sealed,
     }
-    if transform.scale is not None or transform.offset != 0.0:
-        s = 1.0 if transform.scale is None else float(transform.scale)
-        b = float(transform.offset)
-        if hasattr(obj, "data") and obj.data is not None:
-            updates["data"] = obj.data * s + b
-        elif hasattr(obj, "lfp_proxy"):
-            q_units = dict(transform.quantity_units) if transform.quantity_units else {}
-            if transform.units in _POTENTIAL_UNITS or "lfp_proxy" in q_units:
-                updates["lfp_proxy"] = obj.lfp_proxy * s + b
-            if hasattr(obj, "phi_e_proxy") and (transform.units in _POTENTIAL_UNITS or "phi_e_proxy" in q_units):
-                updates["phi_e_proxy"] = obj.phi_e_proxy * s + b
-            if hasattr(obj, "csd_proxy") and ("/" in transform.units or "csd_proxy" in q_units):
-                updates["csd_proxy"] = obj.csd_proxy * s + b
     try:
+        if transform.scale is not None or transform.offset != 0.0:
+            s = 1.0 if transform.scale is None else float(transform.scale)
+            b = float(transform.offset)
+            if hasattr(obj, "data") and obj.data is not None:
+                updates["data"] = obj.data * s + b
+            elif hasattr(obj, "lfp_proxy"):
+                q_units = dict(transform.quantity_units) if transform.quantity_units else {}
+                scaled_fields = 0
+                if transform.units in _POTENTIAL_UNITS or "lfp_proxy" in q_units:
+                    updates["lfp_proxy"] = obj.lfp_proxy * s + b
+                    scaled_fields += 1
+                if hasattr(obj, "phi_e_proxy") and (transform.units in _POTENTIAL_UNITS or "phi_e_proxy" in q_units):
+                    updates["phi_e_proxy"] = obj.phi_e_proxy * s + b
+                    scaled_fields += 1
+                if hasattr(obj, "csd_proxy") and ("/" in transform.units or "csd_proxy" in q_units):
+                    updates["csd_proxy"] = obj.csd_proxy * s + b
+                    scaled_fields += 1
+                if scaled_fields == 0:
+                    raise EpistemicRefusal(
+                        "Proxy relabel refused: scale/offset declared for "
+                        f"{type(obj).__name__} with units={transform.units!r} "
+                        "matched no scalable field."
+                    )
+            else:
+                raise EpistemicRefusal(
+                    "Proxy relabel refused: scale/offset declared for "
+                    f"{type(obj).__name__} matched no scalable field."
+                )
         return _replace(obj, **updates)
     except TypeError as exc:
         raise EpistemicRefusal(
@@ -366,14 +433,42 @@ def sample_phi_at_probe_depths(
     ``probe_contact_depths`` is ``(P,)``. Returns ``(T, P)``.
     """
     phi_e, _ = _unwrap_probe_input(phi_e)
-    field_z = jnp.asarray(field_contact_depths, dtype=phi_e.dtype)
-    probe_z = jnp.asarray(probe_contact_depths, dtype=phi_e.dtype)
+    field_z_raw = jnp.asarray(field_contact_depths)
+    probe_z_raw = jnp.asarray(probe_contact_depths)
+    coord_dtype = jnp.result_type(
+        phi_e.dtype, field_z_raw.dtype, probe_z_raw.dtype, jnp.float32
+    )
+    field_z = jnp.asarray(field_z_raw, dtype=coord_dtype)
+    probe_z = jnp.asarray(probe_z_raw, dtype=coord_dtype)
     if phi_e.ndim != 2:
         raise ValueError(f"phi_e must be 2D (T, C); got shape {phi_e.shape}")
+    if field_z.ndim != 1:
+        raise ValueError(f"field_contact_depths must be 1D (C,); got shape {field_z.shape}")
+    if probe_z.ndim != 1:
+        raise ValueError(f"probe_contact_depths must be 1D (P,); got shape {probe_z.shape}")
+    if field_z.shape[0] == 0:
+        raise ValueError("field_contact_depths must be non-empty.")
+    if probe_z.shape[0] == 0:
+        raise ValueError("probe_contact_depths must be non-empty.")
     if field_z.shape[0] != phi_e.shape[1]:
         raise ValueError(
             f"field_contact_depths length {field_z.shape[0]} != phi_e channels {phi_e.shape[1]}"
         )
+    if not isinstance(field_z, jax.core.Tracer):
+        with jax.ensure_compile_time_eval():
+            field_finite = bool(jnp.all(jnp.isfinite(field_z)))
+            field_increasing = (
+                True if field_z.shape[0] <= 1 else bool(jnp.all(jnp.diff(field_z) > 0))
+            )
+        if not field_finite:
+            raise ValueError("field_contact_depths must be finite.")
+        if not field_increasing:
+            raise ValueError("field_contact_depths must be strictly increasing.")
+    if not isinstance(probe_z, jax.core.Tracer):
+        with jax.ensure_compile_time_eval():
+            probe_finite = bool(jnp.all(jnp.isfinite(probe_z)))
+        if not probe_finite:
+            raise ValueError("probe_contact_depths must be finite.")
 
     def _interp_row(row: jax.Array) -> jax.Array:
         return jnp.interp(probe_z, field_z, row)
@@ -615,6 +710,8 @@ def lfp_proxy_probe(
     """
     _refuse_electrode_declarations("lfp_proxy_probe", position, reference, filter_spec)
     phi_e, _src = _unwrap_probe_input(phi_e)
+    if phi_e.ndim != 2:
+        raise ValueError(f"phi_e must be 2D (T, C); got shape {phi_e.shape}")
     extra: dict[str, Any] = {
         **_src,
         **_electrode_report_fragment(position, reference, filter_spec),
@@ -640,7 +737,8 @@ def lfp_proxy_probe(
                     "labeled constructed fallback (synthesized linspace(0, 1))."
                 )
             n = int(phi_e.shape[-1])
-            field_contact_depths = jnp.linspace(0.0, 1.0, n, dtype=phi_e.dtype)
+            coord_dtype = jnp.result_type(phi_e.dtype, jnp.float32)
+            field_contact_depths = jnp.linspace(0.0, 1.0, n, dtype=coord_dtype)
             extra["synthesized_field_contacts"] = True
             assumptions = assumptions + [
                 "field_contacts_synthesized_explicit_opt_in_not_declared",
@@ -716,6 +814,22 @@ def csd_proxy_probe(
     return ProbeReadout(name="csd_proxy", kind="csd_proxy", data=csd, report=report)
 
 
+def _resolve_n_sensors(data: jax.Array, n_sensors: int | None, *, name: str) -> int:
+    if data.ndim == 0:
+        raise ValueError(f"{name} input must have at least 1 dimension; got shape {data.shape}")
+    actual = int(data.shape[-1])
+    if n_sensors is None:
+        return actual
+    if isinstance(n_sensors, (bool, np.bool_)) or not isinstance(n_sensors, numbers.Integral):
+        raise ValueError(f"{name} n_sensors must be an integer; got {n_sensors!r}")
+    declared = int(n_sensors)
+    if declared != actual:
+        raise ValueError(
+            f"{name} n_sensors={declared} does not match input shape[-1]={actual}"
+        )
+    return declared
+
+
 def eeg_proxy_probe(
     eeg: jax.Array | CanonicalSource,
     leadfield_status: str = "toy_or_declared_proxy",
@@ -723,6 +837,7 @@ def eeg_proxy_probe(
 ) -> ProbeReadout:
     """EEG-proxy probe operator: simulated scalp-channel EEG-proxy readout."""
     eeg, _src = _unwrap_probe_input(eeg)
+    resolved_n_sensors = _resolve_n_sensors(eeg, n_sensors, name="eeg_proxy_probe")
     extra = {
         **_src,
         "leadfield_status": leadfield_status,
@@ -743,7 +858,7 @@ def eeg_proxy_probe(
                 "probe": {
                     "identity": "linear_leadfield",
                     "leadfield_status": leadfield_status,
-                    "n_sensors": int(eeg.shape[-1]) if n_sensors is None else int(n_sensors),
+                    "n_sensors": resolved_n_sensors,
                 },
             },
             "amplitude_semantics": "relative",
@@ -790,6 +905,7 @@ def meg_proxy_probe(
             "orientation_convention must be 'declared' (the only supported value); "
             f"got {orientation_convention!r}"
         )
+    resolved_n_sensors = _resolve_n_sensors(meg, n_sensors, name="meg_proxy_probe")
     extra = {
         **_src,
         "leadfield_status": leadfield_status,
@@ -813,7 +929,7 @@ def meg_proxy_probe(
                     "identity": "relative_linear_map",
                     "orientation_claim": "none",
                     "leadfield_status": leadfield_status,
-                    "n_sensors": int(meg.shape[-1]) if n_sensors is None else int(n_sensors),
+                    "n_sensors": resolved_n_sensors,
                 },
             },
             "amplitude_semantics": "relative",
@@ -927,8 +1043,10 @@ def emm_proxy_transform(
 
     if spike_rate.ndim == 1:
         spike_rate = spike_rate[:, None]
-    elif spike_rate.ndim != 2:
-        raise ValueError(f"spike_rate must be 1D or 2D, got shape {spike_rate.shape}")
+    elif spike_rate.ndim != 2 or spike_rate.shape[1] != 1:
+        raise ValueError(
+            f"spike_rate must be 1D [T] or 2D [T, 1], got shape {spike_rate.shape}"
+        )
 
     if source.ndim != 2:
         raise ValueError(f"source must be 2D [T, K], got shape {source.shape}")
@@ -945,18 +1063,34 @@ def emm_proxy_transform(
             f"Time dimension mismatch: spike_rate={T_spk}, source={T_src}, field={T_field}"
         )
 
-    term_spk = lambda_spk * spike_rate
+    weights: list[float] = []
+    for name, value in (
+        ("lambda_spk", lambda_spk),
+        ("lambda_src", lambda_src),
+        ("lambda_field", lambda_field),
+    ):
+        wf = _real_to_float(value, exc_type=ValueError, name=name)
+        if not math.isfinite(wf):
+            raise ValueError(f"{name} must be finite; got {value!r}.")
+        if wf < 0.0:
+            raise ValueError(f"{name} must be non-negative; got {value!r}.")
+        weights.append(wf)
+    w_spk, w_src, w_field = weights
+    total_weight = w_spk + w_src + w_field
+    if not math.isfinite(total_weight) or total_weight <= 0.0:
+        raise ValueError(
+            "EMM proxy weights must have a positive finite sum; "
+            f"got ({w_spk}, {w_src}, {w_field})."
+        )
+
+    nw_spk = w_spk / total_weight
+    nw_src = w_src / total_weight
+    nw_field = w_field / total_weight
+
+    term_spk = nw_spk * spike_rate
     source_l1 = jnp.sum(jnp.abs(source), axis=1, keepdims=True)
-    term_src = lambda_src * source_l1
+    term_src = nw_src * source_l1
     field_l2_sq = jnp.sum(jnp.square(field_potential), axis=1, keepdims=True)
-    term_field = lambda_field * field_l2_sq
+    term_field = nw_field * field_l2_sq
 
-    total_cost = term_spk + term_src + term_field
-    total_weight = lambda_spk + lambda_src + lambda_field
-
-    if total_weight > 0:
-        emm_proxy = total_cost / total_weight
-    else:
-        emm_proxy = total_cost
-
-    return emm_proxy
+    return term_spk + term_src + term_field

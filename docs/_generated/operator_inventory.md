@@ -88,7 +88,7 @@ Generated from the live `jaxfne.__all__` export surface (210 entries) by `script
 | `W0` | `(factor: 'float' = 1.0, jitter: 'float' = 0.0, targets: 'tuple[str, ...]' = ())` | `None` | constructs | CANONICAL |
 | `activity_regime` | `(spikes: numpy.ndarray | jax.Array, dt_ms: float, *, kept_window: tuple | list | None = None, thresholds: dict | Non...` | `dict` | pure | CANONICAL |
 | `activity_regimes` | `(spikes: numpy.ndarray | jax.Array, dt_ms: float, populations: dict, *, kept_window: tuple | list | None = None, thr...` | `dict` | pure | CANONICAL |
-| `agsdr` | `(alpha: 'float' = 0.7, exploration: 'float' = 0.05, deselect_factor: 'float' = 2.0, metadata: 'Optional[dict[str, An...` | `'Any'` | pure | CANONICAL |
+| `agsdr` | `(alpha: 'Optional[float]' = None, exploration: 'Optional[float]' = None, deselect_factor: 'float' = 2.0, metadata: '...` | `'Any'` | pure | CANONICAL |
 | `agsdr_transform` | `(inner_optimizer: 'Optional[Any]' = None, stochastic_scale: 'float' = 0.1, global_scale: 'float' = 1.0, checkpoint_n...` | `'Any'` | pure | COMPATIBILITY |
 | `asset_hashes` | `(assets: 'dict[str, str | Path]')` | `'dict[str, str]'` | pure | CANONICAL |
 | `augment` | `(tensor: 'NeuronalTensor', spec: 'AugmentationSpec')` | `'tuple[NeuronalTensor, AugmentationRecord]'` | pure | CANONICAL |
@@ -162,7 +162,7 @@ Generated from the live `jaxfne.__all__` export surface (210 entries) by `script
 | `optax_sgd` | `(learning_rate: 'float' = 0.001, differentiability_status: 'str' = 'not_checked', surrogate_status: 'str' = 'none', ...` | `'OptimizerSpec'` | pure | CANONICAL |
 | `paradigm` | `(*args, **kwargs)` | — | pure | CANONICAL |
 | `paradigm_target_indices_from_model` | `(model, *, area: 'Optional[str]' = None, layer: 'Optional[str]' = None, cell_type: 'Optional[str]' = None)` | `'list[int]'` | pure | CANONICAL |
-| `plot_raster` | `(signals, model=None, *, backend: 'str' = 'plotly', title: 'Optional[str]' = None, xlabel: 'Optional[str]' = 'Time (...` | `'Any'` | pure | CANONICAL |
+| `plot_raster` | `(signals, model=None, *, backend: 'str' = 'plotly', title: 'Optional[str]' = None, xlabel: 'Optional[str]' = None, y...` | `'Any'` | pure | CANONICAL |
 | `plot_spectrolaminar_suite` | `(signals: 'Signals | dict[str, Any]', **kwargs: 'Any')` | `'matplotlib.figure.Figure'` | pure | CANONICAL |
 | `probe_laminar_modes` | `(field_output: 'FieldOutput', modes: 'Sequence[str]' = ('source', 'phi_e', 'CSD', 'LFP'))` | `'dict[str, Any]'` | pure | CANONICAL |
 | `probe_report` | `(n_probes: 'int', probe_types: 'dict[str, int] | None' = None, metadata: 'dict[str, Any] | None' = None)` | `'dict[str, Any]'` | pure | CANONICAL |
@@ -180,7 +180,7 @@ Generated from the live `jaxfne.__all__` export surface (210 entries) by `script
 | `run_trials` | `(model: 'Model', batch: 'TrialBatch', sim: 'Simulation', *, collect_errors: 'bool' = False)` | `'TrialBatchResult'` | stateful | CANONICAL |
 | `runtime` | `(backend: 'str' = 'auto', dtype: 'str' = 'float32', jit: 'bool' = False, vmap: 'bool' = False, precision: 'str' = 'd...` | `'RuntimeConfig'` | pure | CANONICAL |
 | `runtime_report` | `(runtime_config: 'RuntimeConfig | None' = None)` | `'dict[str, Any]'` | pure | CANONICAL |
-| `save_figure` | `(fig, path: 'str | Path', dpi: 'int' = 150, bbox_inches: 'str' = 'tight')` | `'str'` | stateful | CANONICAL |
+| `save_figure` | `(fig, path: 'str | Path', dpi: 'int' = 150, bbox_inches: 'str | None' = 'tight')` | `'str'` | stateful | CANONICAL |
 | `save_figures` | `(figures: 'Mapping[str, object]', output_dir: 'str | Path', dpi: 'int' = 150, prefix: 'str' = '', suffix: 'str' = '')` | `'Mapping[str, str]'` | stateful | CANONICAL |
 | `save_json` | `(obj: 'Any', path: 'str | Path')` | `'None'` | stateful | CANONICAL |
 | `save_neuronal_tensor` | `(tensor: 'NeuronalTensor', path: 'str | Path')` | `'str'` | stateful | CANONICAL |

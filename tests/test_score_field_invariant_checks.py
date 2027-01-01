@@ -152,3 +152,17 @@ def test_csd_quadratic_reference_is_minus_second_derivative():
 
     assert scorer.csd_quadratic_reference(2.5) == pytest.approx(-5.0)
     assert scorer.csd_quadratic_reference(-0.5) == pytest.approx(1.0)
+
+
+def test_poisson_flux_magnitude_propagates_nan(monkeypatch):
+    import math
+
+    from scripts import score_field_invariant_checks as scorer
+
+    def _nan_case(n, q=2.0):
+        return 1.0, 0, 2, np.array([float("nan"), float("nan")]), 0.0
+
+    monkeypatch.setattr(scorer, "_poisson_case", _nan_case)
+    row = scorer.check_poisson_1d_flux_magnitude()
+    assert math.isnan(row["error"])
+    assert row["pass"] is False

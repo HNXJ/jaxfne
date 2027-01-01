@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
+
+from .pec_protocol import _load_json_strict
 
 _REPO = Path(__file__).resolve().parents[3]
 FIG05_SPEC_PATH = _REPO / "artifacts" / "publication" / "fig05_wave_spec.json"
@@ -13,15 +14,15 @@ FIG05_PATH = _REPO / "artifacts" / "figures" / "publication" / "fig05_traveling_
 
 
 def load_fig05_spec(path: Path | None = None) -> dict:
-    return json.loads((path or FIG05_SPEC_PATH).read_text())
+    return _load_json_strict(path or FIG05_SPEC_PATH)
 
 
 def load_fig05_semantic_audit(path: Path | None = None) -> dict:
-    return json.loads((path or FIG05_AUDIT_PATH).read_text())
+    return _load_json_strict(path or FIG05_AUDIT_PATH)
 
 
 def load_fig05_generation_receipt(path: Path | None = None) -> dict:
-    return json.loads((path or FIG05_RECEIPT_PATH).read_text())
+    return _load_json_strict(path or FIG05_RECEIPT_PATH)
 
 
 def validate_fig05_spec(spec: dict | None = None) -> None:

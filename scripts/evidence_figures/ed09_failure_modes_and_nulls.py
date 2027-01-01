@@ -243,6 +243,8 @@ def _run_pytest_file(rel_path: str) -> dict[str, Any]:
         cwd=repo_root(),
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        timeout=120,
         env=env,
         check=False,
     )

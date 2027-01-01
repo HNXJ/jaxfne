@@ -32,7 +32,7 @@ from ._construct_adex import (
     adex_external_drive_kwargs,
 )
 from ._model import Model
-from ._runtime_config import is_real_scalar
+from ._runtime_config import is_finite_real_scalar, refuse_float64_without_x64
 from .connectivity import compile_connection_rules
 from .emitters_adex import _PARAM_FIELDS as _ADEX_PARAM_FIELDS
 from .emitters_adex import make_adex_params
@@ -44,6 +44,7 @@ from .emitters_adex2comp import (
     _ADEX2COMP_PARAM_FIELDS,
     AdEx2CompParams,
 )
+from .paradigm import _contains_bool_leaf, _require_non_bool_int
 
 _ADEX2COMP_UNSUPPORTED = frozenset({
     ("Simulation", "silence"),
@@ -101,7 +102,7 @@ def _refuse_adex2comp_cell_params(cfg: Configuration) -> None:
                 f"{bad_keys}; supported: {sorted(allowed)}"
             )
         for field, val in params.items():
-            if not is_real_scalar(val) or not math.isfinite(float(val)):
+            if not is_finite_real_scalar(val):
                 raise ValueError(
                     f"cell_params({ctype!r}) {field}={val!r} must be a finite real scalar"
                 )
@@ -174,13 +175,19 @@ def refuse_adex2comp_simulation(sim: Any, cfg: Configuration) -> None:
         _refuse(*found[0], family="adex2comp")
     for key, want in (("dt_ms", sim.dt_ms), ("duration_ms", sim.duration_ms)):
         have = cfg.metadata.get(key)
-        if have is not None and float(have) != float(want):
-            raise ValueError(
-                f"runtime({key}={have!r}) conflicts with Simulation({key}={want!r}): "
-                f"set {key} on Simulation only"
-            )
+        if have is not None:
+            if not is_finite_real_scalar(have):
+                raise ValueError(
+                    f"runtime({key}={have!r}) must be a finite real scalar"
+                )
+            if float(have) != float(want):
+                raise ValueError(
+                    f"runtime({key}={have!r}) conflicts with Simulation({key}={want!r}): "
+                    f"set {key} on Simulation only"
+                )
     rt = sim.resolved_runtime
-    if int(sim.seed) != 0 and not bool(getattr(rt, "enable_hdp", False)):
+    sim_seed = _require_non_bool_int(sim.seed, "Simulation.seed")
+    if sim_seed != 0 and not bool(getattr(rt, "enable_hdp", False)):
         raise ValueError(
             "Simulation.seed is not consumed on emitter family 'adex2comp' when enable_hdp=False; "
             "set poisson_drive['seed'] for drive RNG or enable_hdp=True"
@@ -221,7 +228,7 @@ def _split_somatic_and_compartment_fields(
     comp_set = set(_ADEX2COMP_COMPARTMENT_FIELDS)
     soma_set = set(_ADEX_PARAM_FIELDS)
     for k, v in mapping.items():
-        if not is_real_scalar(v) or not math.isfinite(float(v)):
+        if not is_finite_real_scalar(v):
             raise ValueError(f"{where}: {k}={v!r} must be a finite real scalar")
         if k in comp_set:
             comp[k] = float(v)
@@ -307,6 +314,11 @@ def _build_adex2comp_params_from_neuron_dicts(
             if not math.isfinite(gc_val) or gc_val < 0.0:
                 raise ValueError(f"neuron {i} ({labels[i]!r}) g_c_nS={gc_val!r} must be >= 0")
             if alpha >= 1.0:
+                if gc_val != 0.0:
+                    raise ValueError(
+                        f"neuron {i} ({labels[i]!r}) alpha_soma == 1.0 requires g_c_nS == 0.0; "
+                        f"got g_c_nS={gc_val!r}"
+                    )
                 cs[i] = c_tot[i]
                 cd[i] = 0.0
                 gls[i] = gl_tot[i]
@@ -347,6 +359,10 @@ def _build_adex2comp_params_from_neuron_dicts(
                 raise ValueError(f"neuron {i} ({labels[i]!r}) gLd_nS={gld_i!r} must be >= 0")
             if not math.isfinite(els_i):
                 raise ValueError(f"neuron {i} ({labels[i]!r}) ELs_mV={els_i!r} must be finite")
+            if np.isfinite(vp_arr[i]) and vp_arr[i] <= els_i:
+                raise ValueError(
+                    f"neuron {i} ({labels[i]!r}) Vpeak_mV={float(vp_arr[i])} must be > ELs_mV={els_i}"
+                )
             if not math.isfinite(eld_i):
                 raise ValueError(f"neuron {i} ({labels[i]!r}) ELd_mV={eld_i!r} must be finite")
             if not math.isfinite(gc_i) or gc_i < 0.0:
@@ -373,24 +389,38 @@ def _build_adex2comp_params_from_neuron_dicts(
                 "(either alpha_soma + g_c_nS, or Cs_pF + Cd_pF + gLs_nS + gLd_nS + gc_nS)"
             )
 
+    def _checked_cast(name: str, arr: np.ndarray, *, pos: bool = False, nonneg: bool = False, allow_nan: bool = False) -> jax.Array:
+        out = jnp.asarray(arr, dtype)
+        out_np = np.asarray(out, dtype=np.float64)
+        if allow_nan:
+            if bool(np.any(np.isinf(out_np))) or bool(np.any(np.isfinite(arr) & ~np.isfinite(out_np))):
+                raise ValueError(f"{name} becomes non-finite after cast to {dtype}")
+        elif not bool(np.all(np.isfinite(out_np))):
+            raise ValueError(f"{name} becomes non-finite after cast to {dtype}")
+        if pos and bool(np.any(out_np <= 0.0)):
+            raise ValueError(f"{name} becomes <= 0 after cast to {dtype}")
+        if nonneg and bool(np.any(out_np < 0.0)):
+            raise ValueError(f"{name} becomes < 0 after cast to {dtype}")
+        return out
+
     mode = next(iter(modes_seen)) if len(modes_seen) == 1 else "explicit_compartment"
     return AdEx2CompParams(
-        Cs_pF=jnp.asarray(cs, dtype),
-        Cd_pF=jnp.asarray(cd, dtype),
-        gLs_nS=jnp.asarray(gls, dtype),
-        gLd_nS=jnp.asarray(gld, dtype),
-        ELs_mV=jnp.asarray(els, dtype),
-        ELd_mV=jnp.asarray(eld, dtype),
-        gc_nS=jnp.asarray(gc, dtype),
-        gL_exp_nS=jnp.asarray(glexp, dtype),
-        VT_mV=jnp.asarray(soma_cols["VT_mV"], dtype),
-        Delta_mV=jnp.asarray(soma_cols["Delta_mV"], dtype),
-        Vreset_mV=jnp.asarray(soma_cols["Vreset_mV"], dtype),
-        tauw_ms=jnp.asarray(soma_cols["tauw_ms"], dtype),
-        a_nS=jnp.asarray(soma_cols["a_nS"], dtype),
-        b_pA=jnp.asarray(soma_cols["b_pA"], dtype),
-        Tref_ms=jnp.asarray(soma_cols["Tref_ms"], dtype),
-        Vpeak_mV=jnp.asarray(soma_cols["Vpeak_mV"], dtype),
+        Cs_pF=_checked_cast("Cs_pF", cs, pos=True),
+        Cd_pF=_checked_cast("Cd_pF", cd, nonneg=True),
+        gLs_nS=_checked_cast("gLs_nS", gls, pos=True),
+        gLd_nS=_checked_cast("gLd_nS", gld, nonneg=True),
+        ELs_mV=_checked_cast("ELs_mV", els),
+        ELd_mV=_checked_cast("ELd_mV", eld),
+        gc_nS=_checked_cast("gc_nS", gc, nonneg=True),
+        gL_exp_nS=_checked_cast("gL_exp_nS", glexp, nonneg=True),
+        VT_mV=_checked_cast("VT_mV", soma_cols["VT_mV"]),
+        Delta_mV=_checked_cast("Delta_mV", soma_cols["Delta_mV"], nonneg=True),
+        Vreset_mV=_checked_cast("Vreset_mV", soma_cols["Vreset_mV"]),
+        tauw_ms=_checked_cast("tauw_ms", soma_cols["tauw_ms"], pos=True),
+        a_nS=_checked_cast("a_nS", soma_cols["a_nS"]),
+        b_pA=_checked_cast("b_pA", soma_cols["b_pA"]),
+        Tref_ms=_checked_cast("Tref_ms", soma_cols["Tref_ms"], nonneg=True),
+        Vpeak_mV=_checked_cast("Vpeak_mV", soma_cols["Vpeak_mV"], allow_nan=True),
         labels=labels,
         parameterization_mode=mode,
     )
@@ -426,6 +456,7 @@ def construct_adex2comp_model(
 
     n, labels = _adex_population(cfg)
     dtype_name = str(cfg.metadata.get("dtype", "float32"))
+    refuse_float64_without_x64(dtype_name)
     jdtype = jnp.dtype(dtype_name)
     mechanisms = list((cfg.metadata.get("circuit") or {}).get("mechanisms", []))
     receptor_names, receptor_tau, receptor_reversal = _adex_mechanisms(cfg)
@@ -474,7 +505,21 @@ def construct_adex2comp_model(
             )
         area_names = sorted({str(row["area"]) for row in rows})
         layer_names = sorted({str(row["layer"]) for row in rows})
-        model_positions = jnp.asarray(np.asarray(positions, dtype=np.float64).reshape(n, 3))
+        if _contains_bool_leaf(positions):
+            raise ValueError("positions must contain finite real numbers, not booleans")
+        pos_raw = np.asarray(positions)
+        if (
+            pos_raw.dtype == np.bool_
+            or not np.issubdtype(pos_raw.dtype, np.number)
+            or np.issubdtype(pos_raw.dtype, np.complexfloating)
+        ):
+            raise ValueError(f"positions must contain finite real numbers; got dtype {pos_raw.dtype}")
+        pos_f64 = np.asarray(pos_raw, dtype=np.float64)
+        if not bool(np.all(np.isfinite(pos_f64))):
+            raise ValueError("positions must contain finite real numbers")
+        model_positions = jnp.asarray(pos_f64.reshape(n, 3), dtype=jdtype)
+        if not bool(jnp.all(jnp.isfinite(model_positions))):
+            raise ValueError(f"positions become non-finite after cast to {jdtype}")
         per_neuron_soma = [dict(type_soma_overrides.get(labels[i], {})) for i in range(n)]
         per_neuron_comp = [dict(type_comp_overrides.get(labels[i], {})) for i in range(n)]
         if param_overrides is not None:
@@ -531,6 +576,13 @@ def construct_adex2comp_model(
         rows, rules, mechanisms, seed=edge_seed, dtype=dtype_name,
         allow_intra_step_rounds=False,
     )
+    for r in rules:
+        tc = r.get("target_compartment")
+        if tc not in (None, "soma", "dendrite"):
+            raise ValueError(
+                f"connections(name={r.get('name')!r}) target_compartment must be "
+                f"'soma', 'dendrite', or None; got {tc!r}"
+            )
     rule_comp = np.array(
         [1 if r.get("target_compartment") == "dendrite" else 0 for r in rules],
         dtype=np.int32,
@@ -583,6 +635,8 @@ def construct_adex2comp_model(
 
 def adex2comp_kernel_args(model: Model, dt_ms: float, dtype: str | None = None) -> dict[str, Any]:
     """Assemble keyword arguments for :func:`simulate_adex2comp` from ``model``."""
+    if not is_finite_real_scalar(dt_ms) or float(dt_ms) <= 0.0:
+        raise ValueError(f"dt_ms must be finite and > 0; got {dt_ms!r}")
     static = model.static["adex2comp"]
     params = model.params["emitter"]
     if dtype is not None:
@@ -599,11 +653,11 @@ def adex2comp_kernel_args(model: Model, dt_ms: float, dtype: str | None = None) 
     )
     kwargs: dict[str, Any] = {
         "params": params,
-        "edge_pre": static["pre"],
-        "edge_post": static["post"],
-        "edge_weight_nS": static["weight_nS"],
-        "edge_receptor": static["receptor"],
-        "edge_compartment": static["edge_compartment"],
+        "edge_pre": static["pre"].copy(),
+        "edge_post": static["post"].copy(),
+        "edge_weight_nS": static["weight_nS"].copy(),
+        "edge_receptor": static["receptor"].copy(),
+        "edge_compartment": static["edge_compartment"].copy(),
         "edge_delay_steps": delay_steps,
         "receptor_reversal_mV": static["receptor_reversal_mV"],
         "receptor_tau_ms": static["receptor_tau_ms"],

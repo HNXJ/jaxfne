@@ -166,7 +166,7 @@ operator = make_field_operator_status(operator_path="physical_candidate")
 # → field_solver_status: "physical_field_solver_candidate"
 ```
 
-All diagnostics keep `amplitude_status: false`. Physical amplitude claims require separate calibration and validation evidence.
+All diagnostics keep `physical_amplitude_calibrated: false`. Physical amplitude claims require separate calibration and validation evidence.
 
 ## Local and global summaries
 

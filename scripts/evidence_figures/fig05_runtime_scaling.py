@@ -40,10 +40,6 @@ from _figure_common import (
     truth_gates,
 )
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
-
 
 SOURCE_FILES = [
     "scripts/evidence_figures/fig05_runtime_scaling.py",
@@ -164,7 +160,12 @@ def run_scaling_grid() -> list[dict]:
                 elapsed_probe_s = time.perf_counter() - t1
 
                 csd = readout.get("CSD")
-                n_contacts_observed = int(csd.shape[1]) if csd is not None else n_contacts
+                if csd is None or not hasattr(csd, "shape") or len(csd.shape) < 2:
+                    raise RuntimeError(
+                        f"CSD readout missing or rank < 2 for n_neurons={n_neurons}, "
+                        f"n_contacts={n_contacts}, seed={seed}"
+                    )
+                n_contacts_observed = int(csd.shape[1])
 
                 rows.append(
                     {

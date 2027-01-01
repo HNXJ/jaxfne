@@ -27,6 +27,7 @@ continuation; calling the continuation API on those modes raises explicitly.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any, Mapping, NamedTuple
 
@@ -260,9 +261,21 @@ def checkpoint_state(model: Model, path: str | Path) -> Path:
     """
     path = Path(path)
     leaves, treedef = jax.tree_util.tree_flatten(model.params)
-    dtype_names = [np.asarray(leaf).dtype.name for leaf in leaves]
+    x64_enabled = bool(jax.config.read("jax_enable_x64"))
+    # Plain Python float leaves (e.g. scalar metadata such as column_height_mm)
+    # become float64 under np.asarray(); store them as float32 when x64 is off
+    # so restore_state can refuse real float64 array leaves without breaking
+    # default float32 model round-trips.
+    dtype_names = [
+        "float32" if (isinstance(leaf, float) and not x64_enabled) else np.asarray(leaf).dtype.name
+        for leaf in leaves
+    ]
     arrays = {
-        str(i): (np.asarray(leaf).astype(np.float32) if name == "bfloat16" else np.asarray(leaf))
+        str(i): (
+            np.asarray(leaf, dtype=np.float32)
+            if name == "bfloat16" or (isinstance(leaf, float) and not x64_enabled)
+            else np.asarray(leaf)
+        )
         for i, (leaf, name) in enumerate(zip(leaves, dtype_names))
     }
     np.savez(path.with_suffix(".npz"), **arrays)
@@ -289,19 +302,71 @@ def restore_state(path: str | Path) -> tuple[list, dict]:
     disk-serialized ``treedef`` string, which is not parseable back into a
     real treedef.
     """
+    from ._runtime_config import refuse_float64_without_x64
+
     path = Path(path)
     with np.load(path.with_suffix(".npz"), allow_pickle=False) as arrays_npz:
         meta = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
         if meta["schema"] != "checkpoint_v1":
             raise ValueError(f"Unknown checkpoint schema: {meta['schema']!r}")
+        n_leaves = meta["n_leaves"]
+        if isinstance(n_leaves, bool) or not isinstance(n_leaves, int) or n_leaves < 0:
+            raise ValueError(f"checkpoint n_leaves must be a non-negative integer; got {n_leaves!r}")
         dtype_names = meta.get("leaf_dtypes")
+        if dtype_names is not None:
+            if not isinstance(dtype_names, list) or len(dtype_names) != n_leaves:
+                got = len(dtype_names) if isinstance(dtype_names, list) else type(dtype_names).__name__
+                raise ValueError(
+                    f"checkpoint leaf_dtypes length {got} does not match n_leaves={n_leaves}"
+                )
         leaves = []
-        for i in range(meta["n_leaves"]):
+        for i in range(n_leaves):
             raw = arrays_npz[str(i)]
             target_dtype = dtype_names[i] if dtype_names is not None else raw.dtype
-            leaves.append(jnp.array(raw, dtype=target_dtype))
+            try:
+                np_dt = np.dtype(target_dtype)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"checkpoint leaf {i} has unsupported JAX dtype {target_dtype!r}"
+                ) from exc
+            refuse_float64_without_x64(np_dt.name)
+            try:
+                leaves.append(jnp.array(raw, dtype=target_dtype))
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"checkpoint leaf {i} has unsupported JAX dtype {target_dtype!r}"
+                ) from exc
     static = meta["static"]
     return leaves, static
+
+
+def _expected_h_shape_for_params(
+    *,
+    n_neurons: int,
+    h_state_dim: int,
+    h_state_locality: str | None,
+    hdp_params: Mapping[str, Any],
+) -> tuple[str, tuple[int, ...]]:
+    from ._hdp_adaptive import (
+        expected_h_shape as compute_expected_h_shape,
+        resolve_h_state_locality,
+    )
+    from .hdp_rule import get_hdp_rule as _get_rule, is_registered_hdp_rule as _is_reg
+
+    if isinstance(h_state_dim, bool) or not isinstance(h_state_dim, int) or h_state_dim < 1:
+        raise ValueError("h_state_dim must be a positive integer")
+    loc_input = dict(hdp_params)
+    if h_state_locality is not None:
+        loc_input["h_state_locality"] = h_state_locality
+    loc_input["h_state_dim"] = h_state_dim
+    locality = resolve_h_state_locality(loc_input)
+    shape = compute_expected_h_shape(
+        locality=locality, n_neurons=n_neurons, h_state_dim=h_state_dim
+    )
+    if locality != "population" and _is_reg(loc_input.get("hdp_rule")):
+        desc, _ = _get_rule(str(loc_input["hdp_rule"]))
+        shape = (int(n_neurons),) + tuple(int(d) for d in desc.h_shape)
+    return locality, shape
 
 
 def dynamic_state_from_model(
@@ -321,17 +386,7 @@ def dynamic_state_from_model(
     HDP edge-list; a model built without an edge list (dense-only) cannot
     produce a valid DynamicState.
     """
-    from ._hdp_adaptive import (
-        expected_h_shape as compute_expected_h_shape,
-        resolve_h_state_locality,
-    )
-
     hp = dict(hdp_params or {})
-    locality = resolve_h_state_locality(
-        {"h_state_locality": h_state_locality, "h_state_dim": h_state_dim, **hp}
-    )
-    if isinstance(h_state_dim, bool) or not isinstance(h_state_dim, int) or h_state_dim < 1:
-        raise ValueError("h_state_dim must be a positive integer")
     emitter = model.params["emitter"]
     edges = model.params.get("edge_list")
     if edges is None:
@@ -341,18 +396,14 @@ def dynamic_state_from_model(
             "model was not built with a sparse edge list."
         )
     n_neurons = emitter.n_neurons
+    locality, expected_h_shape = _expected_h_shape_for_params(
+        n_neurons=n_neurons,
+        h_state_dim=h_state_dim,
+        h_state_locality=h_state_locality,
+        hdp_params=hp,
+    )
     n_edges = edges.n_edges
     dtype = emitter.v0.dtype
-    expected_h_shape = compute_expected_h_shape(
-        locality=locality, n_neurons=n_neurons, h_state_dim=h_state_dim
-    )
-    from .hdp_rule import is_registered_hdp_rule as _is_reg
-
-    if locality != "population" and _is_reg(hp.get("hdp_rule")):
-        from .hdp_rule import get_hdp_rule as _get_rule
-
-        _desc, _ = _get_rule(str(hp["hdp_rule"]))
-        expected_h_shape = (int(n_neurons),) + tuple(int(d) for d in _desc.h_shape)
     H0 = model.params.get("hdp_initial_H")
     H0 = jnp.asarray(H0, dtype=dtype) if H0 is not None else jnp.ones(expected_h_shape, dtype=dtype)
     if H0.shape != expected_h_shape:
@@ -416,6 +467,10 @@ def model_requires_delay_state(model: Model) -> bool:
 
 def _delay_buffer_shape(model: Model) -> tuple[int, int]:
     delay_host = _model_edge_delay_host(model)
+    if delay_host.size and int(np.min(delay_host)) < 0:
+        raise ValueError(
+            f"edge delay_steps must be non-negative, got min={int(np.min(delay_host))}"
+        )
     max_delay = int(np.max(delay_host)) if delay_host.size else 0
     n_neurons = model.params["emitter"].n_neurons
     return max_delay + 1, n_neurons
@@ -437,10 +492,10 @@ def validate_continuation_delay_state(
     if state.delay_state is None:
         return
     bufsize, n_neurons = _delay_buffer_shape(model)
-    ds_host = np.asarray(state.delay_state)
-    if ds_host.shape != (bufsize, n_neurons):
+    ds_shape = tuple(int(d) for d in state.delay_state.shape)
+    if ds_shape != (bufsize, n_neurons):
         raise ValueError(
-            f"delay_state must have shape ({bufsize}, {n_neurons}), got {ds_host.shape}"
+            f"delay_state must have shape ({bufsize}, {n_neurons}), got {ds_shape}"
         )
 
 
@@ -557,20 +612,38 @@ def compile_step_fn(
 
     reject_unknown_hdp_kwargs(hdp_kwargs, kernel=kernel)
     _rule_name = hdp_kwargs.get("hdp_rule")
-    if _is_registered(_rule_name):
-        check_hdp_rule_params(str(_rule_name), hdp_kwargs.get("hdp_rule_params"))
-        if record_dH_components and kernel == "hdp":
+    if kernel == "hdp":
+        if record_current_trace:
+            raise ValueError("record_current_trace=True is not supported for kernel='hdp'")
+        if record_u_trace:
+            raise ValueError("record_u_trace=True is not supported for kernel='hdp'")
+        if _is_registered(_rule_name):
+            check_hdp_rule_params(str(_rule_name), hdp_kwargs.get("hdp_rule_params"))
+            if record_dH_components:
+                raise ValueError(
+                    f"record_dH_components=True records the legacy kernel's five dH terms; the registered "
+                    f"hdp_rule={_rule_name!r} has no such decomposition"
+                )
+            if record_edge_current:
+                raise ValueError(
+                    f"record_edge_current=True is not supported for registered hdp_rule={_rule_name!r}"
+                )
+        elif "hdp_rule_params" in hdp_kwargs:
+            _rp = hdp_kwargs["hdp_rule_params"]
             raise ValueError(
-                f"record_dH_components=True records the legacy kernel's five dH terms; the registered "
-                f"hdp_rule={_rule_name!r} has no such decomposition"
+                "hdp_rule_params requires a registered hdp_rule; got "
+                f"hdp_rule={_rule_name!r} with hdp_rule_params "
+                f"{sorted(_rp, key=repr) if isinstance(_rp, dict) else type(_rp).__name__}"
             )
-    elif "hdp_rule_params" in hdp_kwargs:
-        _rp = hdp_kwargs["hdp_rule_params"]
-        raise ValueError(
-            "hdp_rule_params requires a registered hdp_rule; got "
-            f"hdp_rule={_rule_name!r} with hdp_rule_params "
-            f"{sorted(_rp, key=repr) if isinstance(_rp, dict) else type(_rp).__name__}"
-        )
+    else:
+        if record_dH_components:
+            raise ValueError("record_dH_components=True is not supported for kernel='baseline'")
+        if isinstance(record_stride, bool) or record_stride != 1:
+            raise ValueError("record_stride is not supported for kernel='baseline'")
+        if record_h_subset is not None:
+            raise ValueError("record_h_subset is not supported for kernel='baseline'")
+        if record_w_subset is not None:
+            raise ValueError("record_w_subset is not supported for kernel='baseline'")
 
     emitter = model.params["emitter"]
     edges = model.params["edge_list"]
@@ -760,9 +833,12 @@ def compile_step_fn(
             outputs = outputs + (diag["u_trace"][0],)
         return new_state, outputs
 
+    h_state_dim = hdp_kwargs.get("h_state_dim", 1)
+    if isinstance(h_state_dim, bool) or not isinstance(h_state_dim, int) or h_state_dim < 1:
+        raise ValueError("h_state_dim must be a positive integer")
     init = continuation_state_from_model(
         model,
-        h_state_dim=int(hdp_kwargs.get("h_state_dim", 1)),
+        h_state_dim=h_state_dim,
         hdp_params=hdp_kwargs,
         h_state_locality=hdp_kwargs.get("h_state_locality"),
     )
@@ -843,6 +919,8 @@ def scan_network(
         state0 = init
         start = state0.step_index
     else:
+        if int(drive_schedule.shape[0]) == 0 or int(keys.shape[0]) == 0:
+            raise ValueError("legacy DynamicState scan requires n_steps > 0")
         state0 = ContinuationState(dynamic=init, prng_key=keys[0])
         start = 0
     n_steps = int(drive_schedule.shape[0])
@@ -991,23 +1069,27 @@ def run_continuation_strided(
     if total == 0:
         raise ValueError("drive_schedule must have n_steps > 0")
     incoming_chunk = int(getattr(state, "chunk_index", 0) or 0)
-    kept_parts: list[tuple] | None = None
+    kept_frames: list[tuple] = []
     indices: list[int] = []
     cur = state
     for start in range(0, total, stride):
         seg = schedule[start : start + stride]
-        seg_noise = None if noise_rows is None else noise_rows[start : start + stride]
+        if noise_rows is None:
+            seg_noise = None
+        elif isinstance(noise_rows, NoiseChain):
+            seg_noise = noise_rows.window(start, int(seg.shape[0]))
+        else:
+            seg_noise = noise_rows[start : start + stride]
         cur, seg_out = run_continuation(step_fn, cur, seg, seg_noise, unroll=unroll)
-        frame = jax.tree_util.tree_map(lambda o: o[-1:], seg_out)
-        kept_parts = (
-            frame
-            if kept_parts is None
-            else jax.tree_util.tree_map(
-                lambda a, b: jnp.concatenate([a, b], axis=0), kept_parts, frame
-            )
-        )
+        kept_frames.append(jax.tree_util.tree_map(lambda o: o[-1:], seg_out))
         indices.append(start + int(seg.shape[0]) - 1)
-    assert kept_parts is not None
+    kept_parts = (
+        kept_frames[0]
+        if len(kept_frames) == 1
+        else jax.tree_util.tree_map(
+            lambda *parts: jnp.concatenate(parts, axis=0), *kept_frames
+        )
+    )
     return (
         cur._replace(chunk_index=incoming_chunk + 1),
         kept_parts,
@@ -1077,21 +1159,61 @@ def memory_report(
         return total
 
     persistent = _leaves_bytes(model.params)
-    dynamic = _leaves_bytes(
-        dynamic_state_from_model(
-            model,
-            h_state_dim=int((runtime_cfg.hdp_params or {}).get("h_state_dim", 1)),
-            h_state_locality=(runtime_cfg.hdp_params or {}).get("h_state_locality"),
-            hdp_params=dict(runtime_cfg.hdp_params or {}),
-        )
+    hp = dict(runtime_cfg.hdp_params or {})
+    dyn_itemsize = int(jnp.dtype(emitter.v0.dtype).itemsize)
+    h_state_dim = hp.get("h_state_dim", 1)
+    locality, expected_h_shape = _expected_h_shape_for_params(
+        n_neurons=n_neurons,
+        h_state_dim=h_state_dim,
+        h_state_locality=hp.get("h_state_locality"),
+        hdp_params=hp,
     )
+    h0 = model.params.get("hdp_initial_H")
+    if h0 is not None:
+        h_shape = tuple(int(d) for d in h0.shape)
+        if h_shape != expected_h_shape:
+            raise ValueError(
+                "hdp_initial_H must have shape "
+                f"{expected_h_shape} for h_state_dim={h_state_dim}, got {h_shape}"
+            )
+    else:
+        h_shape = expected_h_shape
+    w0 = model.params.get("hdp_initial_w")
+    w_elems = int(math.prod(np.shape(w0))) if w0 is not None else n_edges
+    aux_elems = 0
+    if locality != "population":
+        from .hdp_rule import expected_aux_shape, get_hdp_rule, is_registered_hdp_rule
+
+        if is_registered_hdp_rule(hp.get("hdp_rule")):
+            descriptor, _ = get_hdp_rule(str(hp["hdp_rule"]))
+            aux_elems = int(
+                math.prod(
+                    expected_aux_shape(
+                        descriptor, n_neurons=n_neurons, n_edges=n_edges
+                    )
+                )
+            )
+    theta_elems = 0
+    if locality == "population":
+        init_theta = hp.get("controller_theta_S_init")
+        theta_elems = int(math.prod(np.shape(init_theta))) if init_theta is not None else 2
+    dynamic = (
+        int(math.prod(emitter.v0.shape))
+        + int(math.prod(emitter.u0.shape))
+        + n_neurons  # prev_spikes
+        + n_edges  # syn_state
+        + int(math.prod(h_shape))  # H
+        + w_elems  # w
+        + theta_elems  # theta_S
+        + aux_elems  # aux
+        + n_neurons  # b
+    ) * dyn_itemsize
     delay = 0
     if edges is not None and model_requires_delay_state(model):
-        _, buf_n = _delay_buffer_shape(model)
-        delay = int(_model_edge_delay_host(model).max() + 1) * int(buf_n) * itemsize
+        buf_t, buf_n = _delay_buffer_shape(model)
+        delay = int(buf_t) * int(buf_n) * itemsize
 
     kept = (n_steps + stride - 1) // stride
-    hp = dict(runtime_cfg.hdp_params or {})
     use_hdp = hdp_is_engaged(
         hp, model.params, enable_hdp=bool(getattr(runtime_cfg, "enable_hdp", False))
     )
@@ -1104,8 +1226,7 @@ def memory_report(
     ):
         recording["sources"] = kept * n_neurons * itemsize
     if use_hdp:
-        h_dim = int(hp.get("h_state_dim", 1))
-        recording["H_trace"] = kept * n_neurons * max(h_dim, 1) * itemsize
+        recording["H_trace"] = kept * int(math.prod(expected_h_shape)) * itemsize
         if bool(hp.get("record_weight_trace", True)):
             recording["w_trace"] = kept * n_edges * itemsize
     transient = {

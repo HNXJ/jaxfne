@@ -56,7 +56,7 @@ import fnmatch
 import hashlib
 import json
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 HASHES_PATH = Path(__file__).resolve().parent / "record_hashes.json"
@@ -100,13 +100,79 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _has_symlink_component(path: Path, root: Path) -> bool:
+    """True when ``path`` or any ancestor strictly below ``root`` is a symlink."""
+    cur = path
+    while cur != root:
+        if cur.is_symlink():
+            return True
+        parent = cur.parent
+        if parent == cur:
+            return True
+        cur = parent
+    return False
+
+
+def _is_safe_regular_file(path: Path, repo_root: Path, root_resolved: Path) -> bool:
+    """True iff ``path`` is a non-symlink regular file resolving inside ``root_resolved``."""
+    if _has_symlink_component(path, repo_root) or not path.is_file():
+        return False
+    try:
+        return path.resolve().is_relative_to(root_resolved)
+    except OSError:
+        return False
+
+
+def _is_safe_rel_path(rel: str) -> bool:
+    """True iff ``rel`` is a non-empty relative posix path without traversal."""
+    if not isinstance(rel, str) or not rel or "\\" in rel or "\x00" in rel:
+        return False
+    posix = PurePosixPath(rel)
+    return bool(posix.parts) and not posix.is_absolute() and ".." not in posix.parts
+
+
+def _read_frozen_manifest(repo_root: Path = ROOT) -> tuple[set[str], list[str]]:
+    """Read publication frozen manifest keys, returning ``(valid_keys, violations)``."""
+    manifest_rel = "artifacts/publication/frozen_manifest.json"
+    manifest = repo_root / manifest_rel
+    root_resolved = repo_root.resolve()
+    if _has_symlink_component(manifest, repo_root):
+        return set(), [f"invalid-frozen-manifest: {manifest_rel} (symlink rejected)"]
+    if not manifest.exists():
+        return set(), []
+    try:
+        if not manifest.resolve().is_relative_to(root_resolved):
+            return set(), [f"invalid-frozen-manifest: {manifest_rel} (symlink escape rejected)"]
+        raw = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return set(), [f"invalid-frozen-manifest: {manifest_rel} ({exc})"]
+    if not isinstance(raw, dict) or not isinstance(raw.get("files"), dict):
+        return set(), [f"invalid-frozen-manifest: {manifest_rel} (expected object with dict 'files')"]
+    valid: set[str] = set()
+    violations: list[str] = []
+    for key in raw["files"]:
+        if not _is_safe_rel_path(key):
+            violations.append(f"invalid-frozen-path: {key!r} (must be relative posix path without '..')")
+            continue
+        target = repo_root / key
+        if _has_symlink_component(target, repo_root):
+            violations.append(f"invalid-frozen-path: {key} (symlink rejected)")
+            continue
+        try:
+            if target.exists() and not target.resolve().is_relative_to(root_resolved):
+                violations.append(f"invalid-frozen-path: {key} (symlink escape rejected)")
+                continue
+        except OSError as exc:
+            violations.append(f"invalid-frozen-path: {key} ({exc})")
+            continue
+        valid.add(key)
+    return valid, violations
+
+
 def _frozen_paths(repo_root: Path = ROOT) -> set[str]:
     """Path keys of the publication frozen manifest (posix, repo-relative)."""
-    manifest = repo_root / "artifacts" / "publication" / "frozen_manifest.json"
-    try:
-        return set(json.loads(manifest.read_text(encoding="utf-8"))["files"])
-    except (OSError, ValueError, KeyError, AttributeError):
-        return set()
+    valid, _ = _read_frozen_manifest(repo_root)
+    return valid
 
 
 def _is_final_receipt(path: Path) -> bool:
@@ -154,21 +220,25 @@ def _classes_of_rel(rel: str, frozen_keys: set[str]) -> list[str]:
 def discover_records_by_class(repo_root: Path = ROOT) -> dict[str, list[Path]]:
     """Return the sorted record paths under ``artifacts/``, keyed by class."""
     base = repo_root / "artifacts"
+    root_resolved = repo_root.resolve()
     frozen = _frozen_paths(repo_root)
     by_class: dict[str, list[Path]] = {name: [] for name in CLASSES}
-    if not base.is_dir():
+    if not base.is_dir() or _has_symlink_component(base, repo_root):
         return by_class
     for pattern, needs_final in (
         ("**/v*_release_receipt.json", True),
         ("**/*_seal_notes*.md", False),
     ):
         for path in sorted(base.glob(pattern)):
-            if not path.is_file():
+            if not _is_safe_regular_file(path, repo_root, root_resolved):
+                continue
+            rel = path.relative_to(repo_root).as_posix()
+            if rel in NON_RECORD_PATHS or rel.startswith(SCRATCH_PREFIX):
                 continue
             if needs_final and not _is_final_receipt(path):
                 continue
             by_class["receipts"].append(path)
-    for path in sorted(p for p in base.rglob("*") if p.is_file()):
+    for path in sorted(p for p in base.rglob("*") if _is_safe_regular_file(p, repo_root, root_resolved)):
         rel = path.relative_to(repo_root).as_posix()
         if rel in NON_RECORD_PATHS or rel.startswith(SCRATCH_PREFIX):
             continue
@@ -179,27 +249,52 @@ def discover_records_by_class(repo_root: Path = ROOT) -> dict[str, list[Path]]:
         if rel in NON_RECORD_PATHS:
             continue
         path = repo_root / rel
-        if path.is_file():
+        if _is_safe_regular_file(path, repo_root, root_resolved):
             by_class["frozen"].append(path)
     for name in CLASSES:
         by_class[name] = sorted(by_class[name])
     return by_class
 
 
-def _load_pinned(hashes_path: Path) -> dict[str, dict]:
+def _load_pinned(hashes_path: Path, *, allow_missing: bool = False) -> dict[str, dict]:
     """Pinned ``{"paths": {rel: sha}, "counts": {class: n}}`` (fail-closed)."""
+    if hashes_path.is_symlink():
+        raise ValueError(f"invalid record hashes file {hashes_path}: symlink rejected")
     try:
-        raw = json.loads(hashes_path.read_text(encoding="utf-8"))
-        paths = raw.get("paths")
-        counts = raw.get("counts")
-        if not isinstance(paths, dict) or not isinstance(counts, dict):
+        raw_text = hashes_path.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        if allow_missing:
             return {"paths": {}, "counts": {}}
-        return {
-            "paths": {str(r): str(h) for r, h in paths.items()},
-            "counts": {str(c): int(n) for c, n in counts.items()},
-        }
-    except (OSError, ValueError, AttributeError, TypeError):
-        return {"paths": {}, "counts": {}}
+        raise ValueError(f"missing record hashes file {hashes_path}") from exc
+    except OSError as exc:
+        raise ValueError(f"unreadable record hashes file {hashes_path}: {exc}") from exc
+    try:
+        raw = json.loads(raw_text)
+    except ValueError as exc:
+        raise ValueError(f"corrupt record hashes JSON {hashes_path}: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise ValueError(f"invalid record hashes schema in {hashes_path}: expected JSON object")
+    paths = raw.get("paths")
+    counts = raw.get("counts")
+    if not isinstance(paths, dict) or not isinstance(counts, dict):
+        raise ValueError(
+            f"invalid record hashes schema in {hashes_path}: 'paths' and 'counts' must be dicts"
+        )
+    if not all(isinstance(r, str) and isinstance(h, str) for r, h in paths.items()):
+        raise ValueError(
+            f"invalid record hashes schema in {hashes_path}: 'paths' entries must be str -> str"
+        )
+    if not all(
+        isinstance(c, str) and isinstance(n, int) and not isinstance(n, bool)
+        for c, n in counts.items()
+    ):
+        raise ValueError(
+            f"invalid record hashes schema in {hashes_path}: 'counts' entries must be str -> int"
+        )
+    return {
+        "paths": dict(paths),
+        "counts": dict(counts),
+    }
 
 
 def load_pinned() -> dict[str, dict]:
@@ -224,10 +319,11 @@ def _hash_locations_all(repo_root: Path) -> dict[str, list[str]]:
     found; callers split valid move targets from violations.
     """
     base = repo_root / "artifacts"
+    root_resolved = repo_root.resolve()
     found: dict[str, list[str]] = {}
-    if not base.is_dir():
+    if not base.is_dir() or _has_symlink_component(base, repo_root):
         return found
-    for path in sorted(p for p in base.rglob("*") if p.is_file()):
+    for path in sorted(p for p in base.rglob("*") if _is_safe_regular_file(p, repo_root, root_resolved)):
         rel = path.relative_to(repo_root).as_posix()
         try:
             digest = sha256_bytes(path.read_bytes())
@@ -278,14 +374,15 @@ def _analyze(repo_root: Path, pinned: dict[str, dict]) -> tuple[list[str], list[
     """
     paths: dict[str, str] = pinned.get("paths", {})
     counts: dict[str, int] = pinned.get("counts", {})
-    frozen_keys = _frozen_paths(repo_root)
+    root_resolved = repo_root.resolve()
+    frozen_keys, manifest_violations = _read_frozen_manifest(repo_root)
     by_class = discover_records_by_class(repo_root)
     live = {
         p.relative_to(repo_root).as_posix(): sha256_bytes(p.read_bytes())
         for ps in by_class.values()
         for p in ps
     }
-    violations: list[str] = []
+    violations: list[str] = list(manifest_violations)
     moves: list[tuple[str, str]] = []
     locations: dict[str, list[str]] | None = None
     for old in sorted(paths):
@@ -295,17 +392,24 @@ def _analyze(repo_root: Path, pinned: dict[str, dict]) -> tuple[list[str], list[
                 violations.append(f"changed-record: {old} pinned={want} live={live[old]}")
             continue
         disk = repo_root / old
+        if _has_symlink_component(disk, repo_root):
+            violations.append(f"unreadable-record: {old} (symlink rejected)")
+            continue
         if disk.is_file():
             try:
+                if not disk.resolve().is_relative_to(root_resolved):
+                    violations.append(f"unreadable-record: {old} (symlink escape rejected)")
+                    continue
                 disk_hash = sha256_bytes(disk.read_bytes())
-            except OSError:
-                disk_hash = None
+            except OSError as exc:
+                violations.append(f"unreadable-record: {old} ({exc})")
+                continue
             if disk_hash == want:
                 violations.append(
                     f"unlisted-record: {old} sha256={want}"
                     " (bytes unchanged but path is no longer a record)"
                 )
-            elif disk_hash is not None:
+            else:
                 violations.append(f"changed-record: {old} pinned={want} live={disk_hash}")
             continue
         if locations is None:
@@ -471,7 +575,11 @@ def plan_add(
 
 def add_paths(rels: list[str], repo_root: Path = ROOT, hashes_path: Path = HASHES_PATH) -> int:
     """Pin explicit record paths; refuse when the tree is otherwise dirty."""
-    pinned = _load_pinned(hashes_path)
+    try:
+        pinned = _load_pinned(hashes_path, allow_missing=True)
+    except ValueError as exc:
+        print(f"record-integrity: failed to load {hashes_path}: {exc}")
+        return 1
     ok, merged, refusals = plan_add(repo_root, rels, pinned)
     for line in refusals:
         print(line)
@@ -496,10 +604,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.add is not None:
         return add_paths(args.add)
 
+    try:
+        pinned = load_pinned()
+    except ValueError as exc:
+        print(f"record-integrity: failed to load {HASHES_PATH}: {exc}")
+        return 1
     by_class = discover_records_by_class()
-    violations, moves = _analyze(ROOT, load_pinned())
+    violations, moves = _analyze(ROOT, pinned)
     counts = " ".join(f"{name}={len(by_class[name])}" for name in CLASSES)
-    totals = load_pinned()["counts"]
+    totals = pinned["counts"]
     print(
         f"record-integrity: {counts}"
         f" records={sum(len(v) for v in by_class.values())}"

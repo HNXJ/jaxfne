@@ -42,7 +42,7 @@ def test_off_by_default_and_reachable_from_the_root():
     assert jaxfne.enable_compilation_cache is enable_compilation_cache
     code = "import jax, jaxfne; print(jax.config.jax_compilation_cache_dir)"
     env = {k: v for k, v in os.environ.items() if k != "JAX_COMPILATION_CACHE_DIR"}
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, env=env)
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, env=env, timeout=120)
     assert out.stdout.strip() == "None"
 
 
@@ -160,7 +160,7 @@ def test_a_fresh_process_writes_cache_entries(tmp_path):
         """
     )
     env = dict(os.environ, JAX_PLATFORMS="cpu")
-    subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, env=env)
+    subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, env=env, timeout=120)
     assert any(target.iterdir()), "no cache entry was written"
 
 
@@ -180,7 +180,7 @@ def test_a_second_call_moves_an_already_active_cache(tmp_path):
         """
     )
     env = dict(os.environ, JAX_PLATFORMS="cpu")
-    subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, env=env)
+    subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, env=env, timeout=120)
     assert any(b.iterdir()), "the second folder got no entry"
 
 

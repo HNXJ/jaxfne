@@ -53,9 +53,11 @@ import jaxfne as jtfne
 _sys.path.insert(0, str(_Path(__file__).resolve().parent))
 from _ed9_common import build_imbalanced_model, _agg, _significance_test
 
-assert "site-packages" not in _sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+_jaxfne_file = getattr(_sys.modules["jaxfne"], "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, not site-packages ({_jaxfne_file!r})"
+    )
 
 
 def _runtime(cond: dict) -> jtfne.RuntimeConfig:

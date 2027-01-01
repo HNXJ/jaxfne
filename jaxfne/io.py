@@ -6,7 +6,9 @@ import dataclasses
 import hashlib
 import json
 import math
+import os
 import subprocess
+import tempfile
 import warnings
 from pathlib import Path
 from typing import Any, Optional
@@ -34,11 +36,26 @@ def json_safe(obj: Any) -> Any:
     callers that require loud failure should validate finiteness before
     serialization (see goal "explicit failure" in project doctrine).
     """
-    if dataclasses.is_dataclass(obj):
-        return json_safe(dataclasses.asdict(obj))
+    if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+        return {f.name: json_safe(getattr(obj, f.name)) for f in dataclasses.fields(obj)}
     if isinstance(obj, dict):
-        return {str(k): json_safe(v) for k, v in obj.items()}
-    if isinstance(obj, (list, tuple, set)):
+        out: dict[str, Any] = {}
+        for k, v in obj.items():
+            sk = str(k)
+            if sk in out:
+                raise ValueError(f"json_safe: colliding dict key after str(): {sk!r}")
+            out[sk] = json_safe(v)
+        return out
+    if isinstance(obj, (set, frozenset)):
+        items = [json_safe(x) for x in obj]
+        try:
+            return sorted(items)
+        except TypeError:
+            return sorted(
+                items,
+                key=lambda x: (type(x).__name__, json.dumps(x, sort_keys=True, allow_nan=False)),
+            )
+    if isinstance(obj, (list, tuple)):
         return [json_safe(x) for x in obj]
     if isinstance(obj, Path):
         return str(obj)
@@ -101,7 +118,7 @@ def _activity_regime_block(signals: Any) -> Optional[dict[str, Any]]:
         return None
     metadata = getattr(signals, "metadata", None) or {}
     table = metadata.get("neuron_metadata")
-    if not table or len(table) != int(arr.shape[-1]):
+    if table is None or len(table) != int(arr.shape[-1]):
         return None
     groups: dict[str, list[int]] = {}
     for i, row in enumerate(table):
@@ -118,11 +135,22 @@ def _activity_regime_block(signals: Any) -> Optional[dict[str, Any]]:
     # 0.10000000149), so round back to 9 decimals. A downsampled pair then
     # reports its true step rather than the declared one.
     time_ms = np.asarray(getattr(signals, "time_ms", None))
-    if time_ms.ndim != 1 or time_ms.shape[0] != arr.shape[0] or time_ms.shape[0] < 2:
+    if (
+        time_ms.ndim != 1
+        or time_ms.shape[0] != arr.shape[0]
+        or time_ms.shape[0] < 2
+        or time_ms.dtype.kind not in ("i", "u", "f")
+    ):
         return None
-    dt_ms = round(float(time_ms[1] - time_ms[0]), 9)
-    if not dt_ms > 0:
+    diffs = np.diff(np.asarray(time_ms, dtype=np.float64))
+    raw_dt = float(diffs[0])
+    if not math.isfinite(raw_dt) or raw_dt <= 0.0:
         return None
+    rtol = 1e-3 if time_ms.dtype == np.float32 else 1e-5
+    if not np.all(np.isfinite(diffs)) or not np.allclose(diffs, raw_dt, rtol=rtol, atol=0.0):
+        return None
+    rounded_dt = round(raw_dt, 9)
+    dt_ms = rounded_dt if rounded_dt > 0.0 else raw_dt
     from .analysis.metrics import ACTIVITY_REGIME_DEFAULTS, activity_regimes
 
     populations = {name: np.asarray(idx, dtype=int) for name, idx in groups.items()}
@@ -266,6 +294,31 @@ def manifest(
     return json_safe(data)
 
 
+def _atomic_write_json(obj: Any, path: Path, *, overwrite: bool) -> None:
+    payload = json.dumps(json_safe(obj), indent=2, sort_keys=True, allow_nan=False) + "\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
+    )
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(payload)
+            f.flush()
+            os.fsync(f.fileno())
+        if overwrite:
+            os.replace(tmp_path, path)
+        else:
+            os.link(tmp_path, path)
+            tmp_path.unlink()
+    except BaseException:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
 def save_receipt(receipt: Any, path: "str | Path", *, overwrite: bool = False) -> None:
     """Save a RunReceipt as strict JSON.
 
@@ -279,20 +332,19 @@ def save_receipt(receipt: Any, path: "str | Path", *, overwrite: bool = False) -
                     overwrite is False.
     """
     path = Path(path)
-    if path.exists() and not overwrite:
+    if not overwrite and (path.exists() or path.is_symlink()):
         raise ValueError(f"receipt_file_exists: {path}")
     d = receipt.to_dict() if hasattr(receipt, "to_dict") else json_safe(receipt)
-    save_json(d, path)
+    try:
+        _atomic_write_json(d, path, overwrite=overwrite)
+    except FileExistsError as exc:
+        raise ValueError(f"receipt_file_exists: {path}") from exc
 
 
 def save_json(obj: Any, path: str | Path) -> None:
-    """Save strict JSON with ``allow_nan=False``."""
+    """Save strict JSON with ``allow_nan=False`` atomically."""
 
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as f:
-        json.dump(json_safe(obj), f, indent=2, sort_keys=True, allow_nan=False)
-        f.write("\n")
+    _atomic_write_json(obj, Path(path), overwrite=True)
 
 
 def load_json(path: str | Path) -> Any:

@@ -16,6 +16,16 @@ if TYPE_CHECKING:
     import jax
 
 
+def _is_bool(value) -> bool:
+    return isinstance(value, (bool, np.bool_)) or (
+        isinstance(value, np.ndarray) and value.dtype.kind == "b"
+    )
+
+
+def _is_finite_positive(value) -> bool:
+    return not _is_bool(value) and bool(np.isfinite(value) and value > 0)
+
+
 def _bin_counts(
     spikes: Union[np.ndarray, "jax.Array"],
     bin_ms: float,
@@ -55,8 +65,9 @@ def mean_pairwise_spike_correlation(
 ) -> float:
     r"""Compute mean pairwise Pearson correlation of binned spike counts.
 
-    Spikes are grouped into non-overlapping bins of ``max(1,
-    round(bin_ms / dt_ms))`` steps (trailing partial bin dropped), then the
+    Spikes are grouped into non-overlapping bins of ``bin_ms / dt_ms`` steps,
+    which must be a positive integer within ``1e-9`` relative (else
+    ValueError; trailing partial bin dropped), then the
     pairwise Pearson r is averaged over the upper triangle of the
     correlation matrix of the binned count rows.
 
@@ -156,8 +167,9 @@ def burst_index(
 ) -> float:
     r"""Compute the fraction of binned windows reaching population activity.
 
-    Spikes are grouped into non-overlapping bins of ``max(1,
-    round(bin_ms / dt_ms))`` steps (trailing partial bin dropped). Per bin,
+    Spikes are grouped into non-overlapping bins of ``bin_ms / dt_ms`` steps,
+    which must be a positive integer within ``1e-9`` relative (else
+    ValueError; trailing partial bin dropped). Per bin,
     the fraction of neurons with at least one spike (count > 0) is computed;
     the metric is the fraction of bins where that fraction is at least
     ``active_fraction_threshold``.
@@ -207,7 +219,7 @@ def burst_index(
     if spikes_array.ndim != 2:
         raise ValueError(f"spikes must be 2D array, got {spikes_array.ndim}D")
 
-    if not (0 <= active_fraction_threshold <= 1):
+    if _is_bool(active_fraction_threshold) or not (0 <= active_fraction_threshold <= 1):
         raise ValueError(
             f"active_fraction_threshold must be in [0,1], got {active_fraction_threshold}"
         )
@@ -216,7 +228,9 @@ def burst_index(
     if n_neurons == 0:
         return float("nan")
 
-    binned = _bin_counts(spikes_array, bin_ms, dt_ms)
+    # Binarize per step first: non-positive or NaN entries must not cancel a
+    # spike in the same bin.
+    binned = _bin_counts((spikes_array > 0).astype(float), bin_ms, dt_ms)
 
     if binned.shape[1] == 0:
         return float("nan")
@@ -238,8 +252,9 @@ def fano_factor(
 ) -> float:
     r"""Compute the per-neuron Fano factor averaged over neurons.
 
-    Spikes are grouped into non-overlapping bins of ``max(1,
-    round(bin_size_ms / dt_ms))`` steps (trailing partial bin dropped). For
+    Spikes are grouped into non-overlapping bins of ``bin_size_ms / dt_ms``
+    steps, which must be a positive integer within ``1e-9`` relative (else
+    ValueError; trailing partial bin dropped). For
     each neuron with a positive mean binned count, ``F_i = var(c_i) /
     mean(c_i)`` (population variance, ddof 0); the metric is the mean of
     ``F_i`` over those neurons.
@@ -287,11 +302,11 @@ def fano_factor(
     if spikes_array.ndim != 2:
         raise ValueError(f"spikes must be 2D array, got {spikes_array.ndim}D")
 
-    if bin_size_ms <= 0:
-        raise ValueError(f"bin_size_ms must be > 0, got {bin_size_ms}")
+    if not _is_finite_positive(bin_size_ms):
+        raise ValueError(f"bin_size_ms must be finite and > 0, got {bin_size_ms}")
 
-    if dt_ms <= 0:
-        raise ValueError(f"dt_ms must be > 0, got {dt_ms}")
+    if not _is_finite_positive(dt_ms):
+        raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms}")
 
     _validate_bin_steps(bin_size_ms, dt_ms, name="bin_size_ms")
     binned = _bin_counts(spikes_array, bin_size_ms, dt_ms)
@@ -386,8 +401,8 @@ def fleiss_kappa_binary(
     if spikes_array.ndim != 2:
         raise ValueError(f"spikes must be 2D array, got {spikes_array.ndim}D")
 
-    if dt_ms <= 0:
-        raise ValueError(f"dt_ms must be > 0, got {dt_ms}")
+    if not _is_finite_positive(dt_ms):
+        raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms}")
 
     n_neurons, n_time = spikes_array.shape
     bin_samples = _validate_bin_steps(bin_ms, dt_ms)
@@ -457,11 +472,15 @@ def _validate_bin_steps(bin_ms: float, dt_ms: float, name: str = "bin_ms", rel_t
     The message names ``name`` (the caller's bin argument) and the nearest
     valid bin width. ``rel_tol`` is the relative tolerance on ``bin_ms / dt_ms``.
     """
-    if dt_ms <= 0:
-        raise ValueError(f"dt_ms must be > 0, got {dt_ms}")
-    if bin_ms <= 0:
-        raise ValueError(f"{name} must be > 0, got {bin_ms}")
+    if not _is_finite_positive(dt_ms):
+        raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms}")
+    if not _is_finite_positive(bin_ms):
+        raise ValueError(f"{name} must be finite and > 0, got {bin_ms}")
     ratio = bin_ms / dt_ms
+    if not np.isfinite(ratio):
+        raise ValueError(
+            f"{name}={bin_ms!r} / dt_ms={dt_ms!r} is not finite ({ratio!r})"
+        )
     steps = int(round(ratio))
     if steps < 1 or abs(ratio - steps) > rel_tol * abs(ratio):
         nearest = max(1, steps) * dt_ms
@@ -564,7 +583,8 @@ def wang_buzsaki_kappa(
     with np.errstate(divide="ignore", invalid="ignore"):
         pairwise = gram / scale
     n_active = active.shape[1]
-    return float((pairwise.sum() - n_active) / (n_active * (n_active - 1)))
+    upper_idx = np.triu_indices(n_active, k=1)
+    return float(np.mean(pairwise[upper_idx]))
 
 
 def _resolve_thresholds(thresholds: Union[dict, None]) -> dict:
@@ -591,7 +611,7 @@ def _spectral_peak_excess(
     n_points = int(population_rate_hz.size)
     try:
         segments = int(nperseg)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return float("nan")
     segments = min(segments, n_points)
     if segments < 8:
@@ -623,7 +643,7 @@ def _spectral_peak_hz(
     n_points = int(population_rate_hz.size)
     try:
         segments = int(nperseg)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return float("nan")
     segments = min(segments, n_points)
     if segments < 8:
@@ -728,8 +748,8 @@ def activity_regime(
             f"spikes must be 2D [n_steps, n_neurons], got {spikes_array.ndim}D"
         )
 
-    if dt_ms <= 0:
-        raise ValueError(f"dt_ms must be > 0, got {dt_ms}")
+    if not _is_finite_positive(dt_ms):
+        raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms}")
 
     n_steps, n_cells = spikes_array.shape
 
@@ -753,7 +773,8 @@ def activity_regime(
     kept = spikes_array[start:end]
     fired = kept > 0
     window_steps = end - start
-    duration_s = window_steps * dt_ms / 1000.0
+    dt_s = dt_ms / 1000.0
+    duration_s = window_steps * dt_s
     per_cell = fired.sum(axis=0)
 
     if n_cells and duration_s > 0:
@@ -769,8 +790,8 @@ def activity_regime(
     for j in range(n_cells):
         onsets = np.flatnonzero(fired[:, j])
         if onsets.size >= 3:
-            isi_ms = np.diff(onsets).astype(float) * dt_ms
-            cvs.append(float(isi_ms.std() / isi_ms.mean()))
+            isi = np.diff(onsets).astype(float)
+            cvs.append(float(isi.std() / isi.mean()))
     cv_isi = float(np.mean(cvs)) if cvs else float("nan")
 
     half = window_steps // 2
@@ -778,9 +799,9 @@ def activity_regime(
         first_rate = second_rate = float("nan")
         rate_ratio = float("nan")
     else:
-        first_rate = float(fired[:half].sum() / (n_cells * half * dt_ms / 1000.0))
+        first_rate = float(fired[:half].sum() / (n_cells * (half * dt_s)))
         rest = window_steps - half
-        second_rate = float(fired[half:].sum() / (n_cells * rest * dt_ms / 1000.0))
+        second_rate = float(fired[half:].sum() / (n_cells * (rest * dt_s)))
         if first_rate > 0.0:
             rate_ratio = float(second_rate / first_rate)
         elif second_rate > 0.0:
@@ -789,9 +810,7 @@ def activity_regime(
             rate_ratio = float("nan")
 
     if n_cells:
-        population_rate_hz = fired.sum(axis=1).astype(float) / (
-            n_cells * dt_ms / 1000.0
-        )
+        population_rate_hz = fired.sum(axis=1).astype(float) / (n_cells * dt_s)
     else:
         population_rate_hz = np.zeros(window_steps)
     excess = _spectral_peak_excess(
@@ -883,15 +902,18 @@ def activity_regimes(
             f"array, got {populations!r}"
         )
 
-    return {
-        name: activity_regime(
-            spikes_array[:, np.asarray(index)],
+    out = {}
+    for name, index in populations.items():
+        idx = np.asarray(index)
+        if idx.size == 0 and idx.dtype.kind != "b":
+            idx = idx.astype(int)
+        out[name] = activity_regime(
+            spikes_array[:, idx],
             dt_ms,
             kept_window=kept_window,
             thresholds=thresholds,
         )
-        for name, index in populations.items()
-    }
+    return out
 
 
 # --- Destexhe 2009 lane estimators (T-32d stage 1) ---------------------------
@@ -912,7 +934,8 @@ def cv_isi(
     ----------
     spikes : (n_steps, n_neurons) ndarray
         Spike indicator array with one row per time step and one column per
-        neuron. Any nonzero value counts as a spike.
+        neuron. Any positive value counts as a spike (non-positive values and
+        NaN count as silence).
     dt_ms : float
         Simulation timestep in milliseconds. Must be > 0.
 
@@ -938,13 +961,20 @@ def cv_isi(
     it to the free-run raster. Cells with fewer than 3 spikes carry no ISI
     variance and are excluded.
     """
-    arr = np.asarray(spikes, dtype=bool)
+    raw = np.asarray(spikes)
+    if raw.ndim != 2:
+        raise ValueError(
+            f"spikes must be 2D [n_steps, n_neurons], got {raw.ndim}D"
+        )
+    if not _is_finite_positive(dt_ms):
+        raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms!r}")
+    arr = raw > 0
     cvs = []
     for col in range(arr.shape[1]):
-        t = np.flatnonzero(arr[:, col]).astype(float) * dt_ms
-        if t.size < 3:
+        onsets = np.flatnonzero(arr[:, col])
+        if onsets.size < 3:
             continue
-        isi = np.diff(t)
+        isi = np.diff(onsets).astype(float)
         if isi.mean() <= 0:
             continue
         cvs.append(float(isi.std() / isi.mean()))
@@ -983,10 +1013,40 @@ def isi_ratio(spike_steps) -> Union[float, None]:
     (``artifacts/etudes/papers/izhikevich2003/izh_analysis.py``), which
     imports it in place of its copy.
     """
-    isi = np.diff(np.asarray(spike_steps, dtype=np.int64))
-    if isi.size < 2:
+    raw = np.asarray(spike_steps)
+    if raw.ndim != 1:
+        raise ValueError(f"spike_steps must be 1D, got {raw.ndim}D")
+    if raw.size == 0:
         return None
-    return float(isi[-1] / isi[0])
+    if isinstance(spike_steps, (list, tuple)) or raw.dtype == object:
+        items = spike_steps if isinstance(spike_steps, (list, tuple)) else raw.tolist()
+        if not all(
+            isinstance(v, (int, np.integer)) and not isinstance(v, (bool, np.bool_))
+            for v in items
+        ):
+            raise ValueError("spike_steps must contain non-bool integer indices")
+        if raw.dtype == object:
+            steps = [int(v) for v in items]
+            if any(b <= a for a, b in zip(steps[:-1], steps[1:])):
+                raise ValueError(
+                    "spike_steps must be strictly ascending (all ISIs > 0)"
+                )
+            if len(steps) < 3:
+                return None
+            return float((steps[-1] - steps[-2]) / (steps[1] - steps[0]))
+    elif raw.dtype.kind == "b" or not np.issubdtype(raw.dtype, np.integer):
+        raise ValueError(
+            f"spike_steps must contain non-bool integer indices, got dtype {raw.dtype}"
+        )
+    if np.any(raw[1:] <= raw[:-1]):
+        raise ValueError(
+            "spike_steps must be strictly ascending (all ISIs > 0)"
+        )
+    if raw.size < 3:
+        return None
+    first_isi = int(raw[1]) - int(raw[0])
+    last_isi = int(raw[-1]) - int(raw[-2])
+    return float(last_isi / first_isi)
 
 
 def pairwise_cc_binned_disjoint(
@@ -1010,7 +1070,8 @@ def pairwise_cc_binned_disjoint(
     ----------
     spikes : (n_steps, n_neurons) ndarray
         Spike indicator array with one row per time step and one column per
-        neuron. Any nonzero value counts as a spike.
+        neuron. Any positive value counts as a spike (non-positive values and
+        NaN count as silence).
     dt_ms : float
         Simulation timestep in milliseconds. Must be > 0.
     seed : int, default=0
@@ -1045,10 +1106,21 @@ def pairwise_cc_binned_disjoint(
     ``(n_steps, n_neurons)`` input and averages over a seeded disjoint
     pairing with no bin filtering.
     """
-    arr = np.asarray(spikes, dtype=bool)
+    raw = np.asarray(spikes)
+    if raw.ndim != 2:
+        raise ValueError(
+            f"spikes must be 2D [n_steps, n_neurons], got {raw.ndim}D"
+        )
+    if _is_bool(n_pairs) or not isinstance(n_pairs, (int, np.integer)) or n_pairs < 0:
+        raise ValueError(f"n_pairs must be a non-negative integer, got {n_pairs!r}")
+    n_pairs = int(n_pairs)
     width = _validate_bin_steps(bin_ms, dt_ms)
-    cut = (arr.shape[0] // width) * width
-    binned = arr[:cut].reshape(cut // width, width, arr.shape[1]).sum(axis=1)
+    n_bins = raw.shape[0] // width
+    if n_bins < 2:
+        return float("nan")
+    arr = raw > 0
+    cut = n_bins * width
+    binned = arr[:cut].reshape(n_bins, width, arr.shape[1]).sum(axis=1)
     n = arr.shape[1]
     rng = np.random.default_rng(int(seed))
     order = rng.permutation(n)
@@ -1079,14 +1151,16 @@ def mean_rate_hz(
     ----------
     spikes : (n_steps, n_neurons) ndarray
         Spike indicator array with one row per time step and one column per
-        neuron. Any nonzero value counts as a spike.
+        neuron. Any positive value counts as a spike (non-positive values and
+        NaN count as silence).
     dt_ms : float
         Simulation timestep in milliseconds. Must be > 0.
 
     Returns
     -------
     float
-        Mean spikes per neuron per second. Returns 0.0 for a silent raster.
+        Mean spikes per neuron per second. Returns 0.0 for a silent raster,
+        or NaN for an empty raster (zero steps or zero neurons).
 
     Examples
     --------
@@ -1103,9 +1177,19 @@ def mean_rate_hz(
     (``artifacts/etudes/papers/destexhe2009/destexhe_api.py``), which scores
     it per carrier over the free-run raster.
     """
-    arr = np.asarray(spikes, dtype=bool)
-    seconds = arr.shape[0] * dt_ms / 1000.0
-    return float(arr.sum() / (arr.shape[1] * seconds))
+    raw = np.asarray(spikes)
+    if raw.ndim != 2:
+        raise ValueError(
+            f"spikes must be 2D [n_steps, n_neurons], got {raw.ndim}D"
+        )
+    if not _is_finite_positive(dt_ms):
+        raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms!r}")
+    n_steps, n_neurons = raw.shape
+    if n_steps == 0 or n_neurons == 0:
+        return float("nan")
+    arr = raw > 0
+    seconds = n_steps * (dt_ms / 1000.0)
+    return float(arr.sum() / (n_neurons * seconds))
 
 
 # --- CAMINOS lane estimators (T-32d stage 2: generic core homes) ----------------
@@ -1137,14 +1221,27 @@ def population_rates(counts, *positional, sizes=None, pops=_POP_DEFAULTS, dt_ms=
         raise TypeError("population_rates() missing required argument: 'sizes'")
     if dt_ms is None:
         raise TypeError("population_rates() needs dt_ms")
+    if _is_bool(dt_ms):
+        raise ValueError("dt_ms must be finite and > 0, got %r" % (dt_ms,))
     dt_s = float(dt_ms) / 1000.0
+    if not (np.isfinite(dt_s) and dt_s > 0.0):
+        raise ValueError("dt_ms must be finite and > 0, got %r" % (dt_ms,))
+    if _is_bool(discard_ms):
+        raise ValueError("discard must be finite and >= 0, got %r" % (discard_ms,))
     discard = float(discard_ms) / 1000.0
-    if not discard >= 0.0:
-        raise ValueError("discard must be >= 0, got %r" % (discard,))
+    if not (np.isfinite(discard) and discard >= 0.0):
+        raise ValueError("discard must be finite and >= 0, got %r" % (discard,))
     arr = np.asarray(counts)
     if arr.ndim != 2 or arr.shape[1] != len(pops):
         raise ValueError("counts must be [steps, %d], got shape %r" % (len(pops), arr.shape))
-    cut = int(round(discard / dt_s))
+    for p in pops:
+        if not _is_finite_positive(sizes[p]):
+            raise ValueError("sizes[%r] must be finite and > 0, got %r" % (p, sizes[p]))
+    cut_ratio = discard / dt_s
+    if not np.isfinite(cut_ratio) or cut_ratio >= arr.shape[0]:
+        raise ValueError("run shorter than the %.g s discard: %d steps at dt=%g"
+                         % (discard, arr.shape[0], dt_s))
+    cut = int(round(cut_ratio))
     if cut >= arr.shape[0]:
         raise ValueError("run shorter than the %.g s discard: %d steps at dt=%g"
                          % (discard, arr.shape[0], dt_s))
@@ -1157,20 +1254,45 @@ def xcorr_peak_lag(a, b, dt_ms, window_ms=14.0):
     """Peak lag of the cross-correlation of two rate traces, in steps.
 
     ``a`` and ``b`` are 1D smoothed rate traces (demeaned here); the
-    correlation is searched over ``-window_ms..+window_ms``. Returns an int:
-    positive means ``a`` after ``b``.
+    correlation is searched over ``-window_ms..+window_ms`` (clamped to
+    ``n - 1``). Returns an int: positive means ``a`` after ``b``. Raises
+    ValueError for invalid arguments or if the cross-correlation is
+    non-finite or all zero.
     """
+    if _is_bool(dt_ms):
+        raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms!r}")
+    if _is_bool(window_ms):
+        raise ValueError(f"window_ms must be finite and >= 0, got {window_ms!r}")
+    dt = float(dt_ms)
+    win = float(window_ms)
+    if not (np.isfinite(dt) and dt > 0.0):
+        raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms!r}")
+    if not (np.isfinite(win) and win >= 0.0):
+        raise ValueError(f"window_ms must be finite and >= 0, got {window_ms!r}")
     a = np.asarray(a, dtype=float)
     b = np.asarray(b, dtype=float)
+    if a.ndim != 1 or b.ndim != 1:
+        raise ValueError(
+            f"a and b must be 1D arrays, got {a.ndim}D and {b.ndim}D"
+        )
+    if a.size != b.size or a.size < 1:
+        raise ValueError(
+            f"a and b must have equal length >= 1, got {a.size} and {b.size}"
+        )
     x = a - a.mean()
     y = b - b.mean()
-    n = len(x)
-    max_lag = int(round(float(window_ms) / float(dt_ms)))
+    n = a.size
+    ratio = win / dt
+    max_lag = n - 1 if ratio >= n - 1 else int(round(ratio))
     lags = np.arange(-max_lag, max_lag + 1)
     cc = np.empty(lags.size)
     for j, lag in enumerate(lags):
         if lag >= 0:
-            cc[j] = np.dot(x[lag:], y[:n - lag])
+            cc[j] = np.dot(x[lag:], y[: n - lag])
         else:
-            cc[j] = np.dot(x[:n + lag], y[-lag:])
+            cc[j] = np.dot(x[: n + lag], y[-lag:])
+    if not np.all(np.isfinite(cc)):
+        raise ValueError("cross-correlation contains non-finite values")
+    if not np.any(cc != 0.0):
+        raise ValueError("cross-correlation is all zero; peak lag is undefined")
     return int(lags[int(np.argmax(cc))])

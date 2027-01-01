@@ -41,7 +41,7 @@ def plot_spike_rasters(spike_signals_tensor: jax.Array, config_params: dict) -> 
     if neurons_axis == 1:
         static_spike_matrix = static_spike_matrix.T
 
-    neuron_ids, time_idx = np.nonzero(static_spike_matrix)
+    neuron_ids, time_idx = np.nonzero(np.isfinite(static_spike_matrix) & (static_spike_matrix != 0))
 
     fig, ax = plt.subplots(figsize=config_params.get("figsize", (10, 4)))
     ax.scatter(time_idx, neuron_ids, s=4, marker="|", color="black")

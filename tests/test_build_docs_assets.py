@@ -893,3 +893,190 @@ def test_docs_visuals_write_a_light_and_a_dark_still(tmp_path, monkeypatch):
     assert gv.main() == 0
     assert painted == {"demo.png": (LIGHT["paper_bgcolor"], 1000, 760, 50),
                        "demo.dark.png": (DARK["paper_bgcolor"], 1000, 760, 50)}
+
+
+# --- Fail-closed JSON, path containment, RuntimeError guards, and SystemExit(0) ---
+
+
+@pytest.mark.parametrize("payload", [
+    '{"a": NaN}',
+    '{"a": Infinity}',
+    '{"a": -Infinity}',
+    '{"a": 1, "a": 2}',
+    '[1, 2, 3]',
+])
+def test_read_json_rejects_non_strict_or_non_object(tmp_path, payload):
+    p = tmp_path / "bad.json"
+    p.write_text(payload, encoding="utf-8")
+    with pytest.raises(ValueError):
+        bda.read_json(p)
+
+
+def test_write_manifest_rejects_nan(tmp_path):
+    with pytest.raises(ValueError):
+        bda.write_manifest(tmp_path / "m.json", {"x": float("nan")})
+
+
+def test_load_registry_enforces_containment_and_no_symlinks(tmp_path, monkeypatch):
+    root = tmp_path / "repo"
+    (root / "docs").mkdir(parents=True)
+    (root / "artifacts").mkdir(parents=True)
+    src = root / "artifacts" / "a.png"
+    src.write_bytes(b"png")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    outside_src = outside / "secret.png"
+    outside_src.write_bytes(b"secret")
+    (root / "docs" / "esc_dir").symlink_to(outside)
+    (root / "artifacts" / "esc_src.png").symlink_to(outside_src)
+
+    monkeypatch.setattr(bda, "ROOT", root)
+    reg_path = root / "atlas_registry.json"
+    monkeypatch.setattr(bda, "REGISTRY", reg_path)
+
+    bad_registries = [
+        _copies_registry([{"dest": "docs/../escape.png", "source": "artifacts/a.png"}]),
+        _copies_registry([{"dest": "docs/a\x00.png", "source": "artifacts/a.png"}]),
+        _copies_registry([{"dest": str(outside / "a.png"), "source": "artifacts/a.png"}]),
+        _copies_registry([{"dest": "docs/esc_dir/a.png", "source": "artifacts/a.png"}]),
+        _copies_registry([{"dest": "docs/a.png", "source": "../outside/secret.png"}]),
+        _copies_registry([{"dest": "docs/a.png", "source": "artifacts/esc_src.png"}]),
+        {"schema": bda.SCHEMA, "atlases": [], "etudes": [{
+            "slug": "e", "dir": "../outside", "generator": ["scripts/g.py"], "html": ["i.html"]}]},
+        {"schema": bda.SCHEMA, "atlases": [], "etudes": [{
+            "slug": "e", "dir": "docs/e", "generator": ["../outside/g.py"], "html": ["i.html"]}]},
+    ]
+    for reg in bad_registries:
+        reg_path.write_text(json.dumps(reg), encoding="utf-8")
+        with pytest.raises(SystemExit):
+            bda.load_registry()
+
+
+def test_check_copies_validates_source_symlink_and_containment(tmp_path, monkeypatch):
+    root = tmp_path / "repo"
+    (root / "docs").mkdir(parents=True)
+    (root / "artifacts").mkdir(parents=True)
+    src = root / "artifacts" / "fig.png"
+    src.write_bytes(b"ok")
+    monkeypatch.setattr(bda, "ROOT", root)
+
+    # Missing dest with valid source stays non-fatal (gitignored build product).
+    assert bda.check_copies(_copies_registry([{
+        "dest": "docs/fig.png", "source": "artifacts/fig.png",
+    }])) == []
+
+    # Missing source fails even when dest is absent.
+    probs = bda.check_copies(_copies_registry([{
+        "dest": "docs/fig.png", "source": "artifacts/missing.png",
+    }]))
+    assert len(probs) == 1 and "source missing" in probs[0]
+
+    # Traversal dest fails.
+    probs = bda.check_copies(_copies_registry([{
+        "dest": "docs/../fig.png", "source": "artifacts/fig.png",
+    }]))
+    assert len(probs) == 1
+
+    # Symlink dest inside docs/ fails.
+    target = root / "docs" / "real.png"
+    target.write_bytes(b"ok")
+    (root / "docs" / "sym.png").symlink_to(target)
+    probs = bda.check_copies(_copies_registry([{
+        "dest": "docs/sym.png", "source": "artifacts/fig.png",
+    }]))
+    assert len(probs) == 1 and "symlink" in probs[0]
+
+    # Directory dest fails.
+    (root / "docs" / "adir").mkdir()
+    probs = bda.check_copies(_copies_registry([{
+        "dest": "docs/adir", "source": "artifacts/fig.png",
+    }]))
+    assert len(probs) == 1 and "regular file" in probs[0]
+
+
+def test_run_copies_refuses_symlink_dest_and_symlink_parent(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "repo"
+    (root / "docs" / "realdir").mkdir(parents=True)
+    (root / "artifacts").mkdir(parents=True)
+    (root / "artifacts" / "fig.png").write_bytes(b"new-bytes")
+    real = root / "docs" / "real.png"
+    real.write_bytes(b"keep-real")
+    (root / "docs" / "sym.png").symlink_to(real)
+    real_child = root / "docs" / "realdir" / "f.png"
+    real_child.write_bytes(b"keep-child")
+    (root / "docs" / "linkdir").symlink_to(root / "docs" / "realdir")
+    dangling_target = root / "docs" / "new_target.png"
+    (root / "docs" / "dangling.png").symlink_to(dangling_target)
+    monkeypatch.setattr(bda, "ROOT", root)
+
+    reg = _copies_registry([
+        {"dest": "docs/sym.png", "source": "artifacts/fig.png"},
+        {"dest": "docs/linkdir/f.png", "source": "artifacts/fig.png"},
+        {"dest": "docs/dangling.png", "source": "artifacts/fig.png"},
+    ])
+    assert bda.run_copies(reg) == 3
+    out = capsys.readouterr().out
+    assert out.count("symlink") == 3, out
+    assert real.read_bytes() == b"keep-real"
+    assert real_child.read_bytes() == b"keep-child"
+    assert not dangling_target.exists()
+
+
+def test_check_site_figures_rejects_path_escape(tmp_path):
+    site = tmp_path / "site"
+    site.mkdir()
+    outside = tmp_path / "outside.png"
+    outside.write_bytes(b"\x89PNG" + b"\x00" * 16)
+    (site / "link.png").symlink_to(outside)
+    manifest = {"schema": bda.SITE_SCHEMA, "build_sha": "0" * 40, "figures": [
+        {"slug": "s", "panel": "p1", "html": "../escape.html",
+         "png": "link.png", "png_dark": "bad\x00.png", "title": "t", "status": "available"},
+    ]}
+    (site / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    probs = bda.check_site_figures(site)
+    assert len(probs) == 3, probs
+
+
+def test_runtime_guards_raise_runtime_error_not_assert(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    import scripts.rerun_etude_figures as rerun
+
+    fake_pkg = types.ModuleType("jaxfne")
+    fake_pkg.__file__ = "/some/venv/site-packages/jaxfne/__init__.py"
+    monkeypatch.setitem(sys.modules, "jaxfne", fake_pkg)
+    with pytest.raises(RuntimeError, match="P-025"):
+        bda._repo_guard()
+
+    monkeypatch.setitem(rerun.MODES, "hdp_mcc3", ("wrong_slug", lambda *a, **kw: []))
+    with pytest.raises(RuntimeError, match="wrong_slug"):
+        bda._build_site_etude_slug("hdp_controllability_reachability", tmp_path,
+                                   bda.load_registry(), {})
+
+
+def test_site_does_not_count_system_exit_zero_as_error(tmp_path, monkeypatch, capsys):
+    slug = bda.VISUAL_SLUGS[0]
+
+    def fake(_slug, out, registry, pages):
+        raise SystemExit(0)
+
+    monkeypatch.setattr(bda, "_build_site_slug", fake)
+    monkeypatch.setattr(bda, "docs_pages", lambda: {})
+    assert bda.main(["--site", str(tmp_path / "site"), "--only", slug]) == 0
+    out = capsys.readouterr().out
+    assert "SITE ERROR" not in out and "0 errors" in out
+
+
+def test_git_head_uses_utf8_encoding(monkeypatch):
+    import subprocess
+
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen.update(kw)
+        return subprocess.CompletedProcess(cmd, 0, stdout="deadbeef\n", stderr="")
+
+    monkeypatch.setattr(bda.subprocess, "run", fake_run)
+    assert bda._git_head() == "deadbeef"
+    assert seen.get("encoding") == "utf-8"

@@ -19,7 +19,7 @@ the reversal sets the sign.
 
 from __future__ import annotations
 
-import math
+from collections.abc import Mapping
 from typing import Any
 
 import jax.numpy as jnp
@@ -28,6 +28,7 @@ import numpy as np
 from ._config import _counts_from_fractions, edge_seed_from_metadata
 from ._model import Model
 from ._runtime_config import is_finite_real_scalar as _finite_real
+from ._runtime_config import refuse_float64_without_x64
 from .connectivity import compile_connection_rules
 from .emitters_hh import (
     HH_GRADED_S0_DEFAULT,
@@ -39,6 +40,7 @@ from .emitters_hh import (
     _comp_index_array,
     make_hh_params,
 )
+from .paradigm import _require_non_bool_int
 
 # Receptor parameter keys the HH route reads from mechanisms(params=...).
 # ``tau_ms``/``reversal_mV`` are the shared names the compiler reads;
@@ -65,7 +67,7 @@ def _hh_population(cfg: Any) -> tuple[int, tuple[str, ...]]:
             "network(cell_types=...) is required for the hh route: it maps each cell type to "
             "its fraction (types: E, Ig, Il)"
         )
-    n = int(net["n"])
+    n = _require_non_bool_int(net["n"], "network(n=...)", min_value=1)
     fractions = dict(net["cell_types"])
     counts = _counts_from_fractions(n, fractions)
     if sum(counts.values()) != n:
@@ -146,12 +148,13 @@ def _hh_rules(cfg: Any, receptor_names: list[str]) -> list[dict[str, Any]]:
                 f"connections(name={rname!r}, mechanism={rule['mechanism']!r}) names an undeclared "
                 f"mechanism; declared: {receptor_names}"
             )
-        if rule.get("weight") is None:
+        weight = rule.get("weight")
+        if weight is None:
             raise ValueError(f"connections(name={rname!r}) needs weight (mS/cm2) on the hh route")
-        if float(rule["weight"]) < 0.0:
+        if not isinstance(weight, Mapping) and (not _finite_real(weight) or float(weight) < 0.0):
             raise ValueError(
-                f"connections(name={rname!r}) weight must be >= 0 (the reversal sets the sign); "
-                f"got {rule['weight']!r}"
+                f"connections(name={rname!r}) weight must be a finite real number >= 0 "
+                f"(the reversal sets the sign); got {weight!r}"
             )
         if rule.get("delay_ms") is not None:
             raise ValueError(
@@ -204,9 +207,16 @@ def construct_hh_model(cfg: Any, morphology: Any = None, *,
             )
     n, labels = _hh_population(cfg)
     dtype_name = str(cfg.metadata.get("dtype", "float32"))
+    refuse_float64_without_x64(dtype_name)
     dtype = jnp.dtype(dtype_name)
     params = make_hh_params(labels)
-    params = params._replace(**{f: jnp.asarray(getattr(params, f), dtype=dtype) for f in params._fields})
+    cast_fields = {}
+    for f in params._fields:
+        cast_arr = jnp.asarray(getattr(params, f), dtype=dtype)
+        if not bool(jnp.all(jnp.isfinite(cast_arr))):
+            raise ValueError(f"HH parameter {f!r} becomes non-finite after cast to {dtype}")
+        cast_fields[f] = cast_arr
+    params = params._replace(**cast_fields)
     mechanisms = list((cfg.metadata.get("circuit") or {}).get("mechanisms", []))
     receptor_names, receptor_params = _hh_mechanisms(cfg)
     if len(set(receptor_params["s0"])) > 1:
@@ -224,6 +234,11 @@ def construct_hh_model(cfg: Any, morphology: Any = None, *,
         rows, rules, mechanisms, seed=edge_seed,
         allow_self_connections=True, dtype=dtype_name,
     )
+    edge_weight_f64 = np.asarray(result.edge_weight, dtype=np.float64)
+    if not bool(np.all(np.isfinite(edge_weight_f64))) or bool((edge_weight_f64 < 0.0).any()):
+        raise ValueError(
+            "connections() weight must be finite and >= 0 (the reversal sets the sign) on the hh route"
+        )
 
     static = _construct_build_static(cfg, geometry_meta=None)
     static["neuron_metadata"] = rows
@@ -245,17 +260,12 @@ def construct_hh_model(cfg: Any, morphology: Any = None, *,
         )
     if gate_init is None:
         gate_init_f = None
+    elif not _finite_real(gate_init):
+        raise ValueError(
+            f"gate_init must be a finite number or None; got {gate_init!r}"
+        )
     else:
-        try:
-            gate_init_f = float(gate_init)
-        except (TypeError, ValueError):
-            raise ValueError(
-                f"gate_init must be a finite number or None; got {gate_init!r}"
-            )
-        if not math.isfinite(gate_init_f):
-            raise ValueError(
-                f"gate_init must be a finite number or None; got {gate_init!r}"
-            )
+        gate_init_f = float(gate_init)
     if morphology is None:
         for name, given in (("edge_pre_comp", edge_pre_comp),
                             ("edge_post_comp", edge_post_comp),
@@ -328,8 +338,7 @@ def hh_kernel_args(model: Model, dt_ms: float) -> dict[str, Any]:
     morphology the returned dict is the single-compartment form (plus
     ``gate_init`` only when set).
     """
-    dt = float(dt_ms)
-    if not math.isfinite(dt) or dt <= 0:
+    if not _finite_real(dt_ms) or float(dt_ms) <= 0:
         raise ValueError(f"dt_ms must be finite and > 0; got {dt_ms!r}")
     st = model.static["hh"]
     rp = st["receptor_params"]
@@ -344,9 +353,9 @@ def hh_kernel_args(model: Model, dt_ms: float) -> dict[str, Any]:
         )
     out: dict[str, Any] = {
         "params": model.params["emitter"],
-        "edge_pre": st["pre"],
-        "edge_post": st["post"],
-        "edge_receptor": st["receptor"],
+        "edge_pre": st["pre"].copy(),
+        "edge_post": st["post"].copy(),
+        "edge_receptor": st["receptor"].copy(),
         "receptor_e_rev": rp["reversal_mV"],
         "receptor_tau_r": rp["tau_r_ms"],
         "receptor_tau_d": rp["tau_ms"],
@@ -354,7 +363,7 @@ def hh_kernel_args(model: Model, dt_ms: float) -> dict[str, Any]:
         "receptor_vth": rp["v_th_mV"],
         "receptor_s0": float(rp["s0"][0]),
     }
-    out["edge_weight_uS" if wu == "uS" else "edge_weight"] = st["weight"]
+    out["edge_weight_uS" if wu == "uS" else "edge_weight"] = st["weight"].copy()
     if st.get("gate_init") is not None:
         out["gate_init"] = float(st["gate_init"])
     if "morphology" in st:
@@ -363,8 +372,8 @@ def hh_kernel_args(model: Model, dt_ms: float) -> dict[str, Any]:
             parents=tuple(m["parents"]), length_um=tuple(m["length_um"]),
             radius_um=tuple(m["radius_um"]), ra_ohmcm=float(m["ra_ohmcm"]),
         )
-        out["edge_pre_comp"] = st["edge_pre_comp"]
-        out["edge_post_comp"] = st["edge_post_comp"]
-        out["stim_comp"] = st["stim_comp"]
-        out["record_comp"] = st["record_comp"]
+        out["edge_pre_comp"] = st["edge_pre_comp"].copy()
+        out["edge_post_comp"] = st["edge_post_comp"].copy()
+        out["stim_comp"] = st["stim_comp"].copy()
+        out["record_comp"] = st["record_comp"].copy()
     return out

@@ -12,9 +12,12 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import os
 import re
 import sys
+import tempfile
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
@@ -23,6 +26,44 @@ SOURCES = ROOT / "dashboard" / "sources.json"
 DERIVED = ROOT / "dashboard" / "data" / "replications.json"
 OUT = ROOT / "docs" / "start" / "replications.md"
 DASHBOARD = "https://hnxj.github.io/jaxfne/dashboard/"
+
+
+def _reject_non_finite_constant(token: str):
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    obj: dict = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _load_json_strict(path: Path):
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
+def _atomic_write_bytes(path: Path, data: bytes) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write symlink: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
 
 
 def cell(text: str) -> str:
@@ -190,12 +231,12 @@ def main(argv=None) -> int:
     mode.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
 
-    sources = json.loads(SOURCES.read_text(encoding="utf-8"))
+    sources = _load_json_strict(SOURCES)
     # sources.json holds no derived verdicts; the library and methods columns come from the
     # derived data that `build_dashboard_data.py` writes, so the page shows what the dashboard shows.
     audit = None
     if DERIVED.exists():
-        derived_doc = json.loads(DERIVED.read_text(encoding="utf-8"))
+        derived_doc = _load_json_strict(DERIVED)
         derived = {p["id"]: p for p in derived_doc["papers"]}
         for p in sources["papers"]:
             built = derived.get(p["id"], {})
@@ -208,7 +249,7 @@ def main(argv=None) -> int:
         audit = derived_doc.get("audit")
     text = render(sources, audit)
     if args.write:
-        OUT.write_bytes(text.encode("utf-8"))
+        _atomic_write_bytes(OUT, text.encode("utf-8"))
         print(f"wrote {OUT.relative_to(ROOT)}")
         return 0
     if args.check:

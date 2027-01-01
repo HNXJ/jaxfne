@@ -159,9 +159,10 @@ class TestFieldArraysFiniteValidation:
     def test_all_finite_passes(self):
         import numpy as np
 
-        phi_e = np.random.randn(10, 16)
-        J_e = np.random.randn(10, 3)
-        CSD = np.random.randn(10, 16)
+        rng = np.random.default_rng(1)
+        phi_e = rng.standard_normal((10, 16))
+        J_e = rng.standard_normal((10, 3))
+        CSD = rng.standard_normal((10, 16))
         result = validate_field_arrays_finite(phi_e=phi_e, J_e=J_e, CSD=CSD)
         assert result["all_finite"] is True
         assert result["phi_e_finite"] is True
@@ -172,7 +173,8 @@ class TestFieldArraysFiniteValidation:
     def test_phi_e_with_nan_fails(self):
         import numpy as np
 
-        phi_e = np.random.randn(10, 16)
+        rng = np.random.default_rng(2)
+        phi_e = rng.standard_normal((10, 16))
         phi_e[5, 8] = float("nan")
         result = validate_field_arrays_finite(phi_e=phi_e)
         assert result["all_finite"] is False
@@ -182,7 +184,8 @@ class TestFieldArraysFiniteValidation:
     def test_csd_with_inf_fails(self):
         import numpy as np
 
-        CSD = np.random.randn(10, 16)
+        rng = np.random.default_rng(3)
+        CSD = rng.standard_normal((10, 16))
         CSD[3, 4] = float("inf")
         result = validate_field_arrays_finite(CSD=CSD)
         assert result["all_finite"] is False
@@ -191,10 +194,11 @@ class TestFieldArraysFiniteValidation:
     def test_all_provided_true_when_all_three_given(self):
         import numpy as np
 
+        rng = np.random.default_rng(4)
         result = validate_field_arrays_finite(
-            phi_e=np.random.randn(10, 16),
-            J_e=np.random.randn(10, 3),
-            CSD=np.random.randn(10, 16),
+            phi_e=rng.standard_normal((10, 16)),
+            J_e=rng.standard_normal((10, 3)),
+            CSD=rng.standard_normal((10, 16)),
         )
         assert result["all_provided"] is True
         assert result["all_finite"] is True
@@ -202,8 +206,9 @@ class TestFieldArraysFiniteValidation:
     def test_all_provided_false_when_one_omitted(self):
         import numpy as np
 
+        rng = np.random.default_rng(5)
         result = validate_field_arrays_finite(
-            phi_e=np.random.randn(10, 16), J_e=np.random.randn(10, 3)
+            phi_e=rng.standard_normal((10, 16)), J_e=rng.standard_normal((10, 3))
         )
         assert result["all_provided"] is False
         assert result["all_finite"] is True

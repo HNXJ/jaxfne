@@ -584,16 +584,21 @@ class TestPoissonReportSolverEvidence:
             _report(converged=declared, solver_manifest=manifest)
 
     def test_failed_solve_is_not_admissible(self):
-        """Gate 5 (solver convergence, docs/guides/internal/poisson_admissibility.md): a verified failed solve
-        fails the gate even when every other gate passes."""
+        """Gate 5 (solver convergence, docs/guides/internal/poisson_admissibility.md): a verified failed
+        unbalanced-monopole solve fails convergence and source conservation even if caller integrals balance."""
         phi, _, manifest = experimental_poisson_1d(jnp.ones(41), jnp.ones(40), 0.1)
         assert manifest["convergence_status"] == "failed", "fixture: unbalanced monopole must fail"
+        assert manifest["source_compatible"] is False, "fixture: unbalanced monopole is source-incompatible"
         report = _full_evidence(phi_e=phi, solver_manifest=manifest, converged=False)
         assert report["solver_metadata"]["converged"] is False
         assert report["solver_metadata"]["solver_provenance"] == "VERIFIED"
         assert report["gates"]["solver_convergence"]["verdict"] == "FAIL"
-        assert all(g["passed"] for k, g in report["gates"].items() if k != "solver_convergence"), \
-            "fixture: every other gate must pass"
+        assert report["gates"]["source_conservation"]["verdict"] == "FAIL"
+        assert all(
+            g["passed"]
+            for k, g in report["gates"].items()
+            if k not in {"solver_convergence", "source_conservation"}
+        ), "fixture: every other gate must pass"
         assert report["admissibility_status"] == "not_admissible"
 
     def test_converged_solve_passes_the_convergence_gate(self):

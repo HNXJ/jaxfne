@@ -26,6 +26,7 @@ cannot read or whose author, year or section the page does not hold.
 import argparse
 import hashlib
 import json
+import math
 import re
 import subprocess
 import sys
@@ -51,6 +52,9 @@ FLOOR_REASON = "E-rate floor not met"
 NO_VALUE = "—"
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from scripts._eol import write_bytes  # noqa: E402
 SOURCES = ROOT / "dashboard" / "sources.json"
 DEFAULT_OUT = ROOT / "dashboard" / "data" / "replications.json"
 REFERENCES = ROOT / "docs" / "reference" / "references.md"
@@ -71,12 +75,42 @@ class BuildError(Exception):
     """An input that cannot be read, or a file or key that the sources name and the lane does not hold."""
 
 
+def _reject_constant(token):
+    raise ValueError(f"invalid JSON constant {token!r}")
+
+
+def _reject_duplicate_keys(pairs):
+    obj = {}
+    for key, val in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        obj[key] = val
+    return obj
+
+
+def load_json_strict(text):
+    return json.loads(
+        text,
+        parse_constant=_reject_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
 def git(args):
-    return subprocess.run(["git", *args], cwd=str(ROOT), capture_output=True, stdin=subprocess.DEVNULL)
+    try:
+        return subprocess.run(
+            ["git", *args], cwd=str(ROOT), capture_output=True, stdin=subprocess.DEVNULL, timeout=60
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise BuildError(f"git {' '.join(args)} timed out after 60s") from exc
 
 
 def is_num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+    if isinstance(v, bool):
+        return False
+    if isinstance(v, int):
+        return True
+    return isinstance(v, float) and math.isfinite(v)
 
 
 def dotted(obj, key):
@@ -159,7 +193,7 @@ class Files:
                 err = shown.stderr.decode("utf-8", "replace").strip()
                 raise BuildError(f"{owner}: git show {sha}:{path} failed: {err}")
             try:
-                self._json[(sha, path)] = json.loads(shown.stdout.decode("utf-8"))
+                self._json[(sha, path)] = load_json_strict(shown.stdout.decode("utf-8"))
             except ValueError as exc:
                 raise BuildError(f"{owner}: {path} at {sha} is not valid JSON ({exc})")
         return self._json[(sha, path)]
@@ -457,6 +491,8 @@ def bar_traces(p, ch):
             ys = [p.value(s["file"], k) for k in s["keys"]]
         else:
             ys = [p.value(f, k) for f, k in s["pairs"]]
+        if any(v is not None and not is_num(v) for v in ys):
+            raise BuildError(f"paper {p.id}: chart {ch['id']} series {group} has a non-numeric y value")
         traces.append({"name": group, "group": group, "y": ys})
     return traces
 
@@ -493,9 +529,11 @@ def model_page(spec):
     rel = spec.get("page")
     if rel is None:
         return None
-    if not re.fullmatch(r"models/[a-z0-9_]+\.md", rel):
+    if not isinstance(rel, str) or not re.fullmatch(r"models/[a-z0-9_]+\.md", rel):
         raise BuildError(f"paper {spec['id']}: page {rel!r} is not models/<name>.md")
-    if not (ROOT / "dashboard" / rel).is_file():
+    dashboard = (ROOT / "dashboard").resolve()
+    target = (ROOT / "dashboard" / rel).resolve()
+    if not target.is_file() or not target.is_relative_to(dashboard) or not target.is_relative_to(ROOT.resolve()):
         raise BuildError(f"paper {spec['id']}: page dashboard/{rel} does not exist")
     return rel
 
@@ -688,7 +726,10 @@ def build_lesson_test(p, spec, criteria, repo_url):
             raise BuildError(f"paper {p.id}: {owner} state {state!r} is not one of {list(LESSON_TEST_STATES)}")
         note = lesson_text(p, owner, ev["note"], "note")
         record = lesson_text(p, owner, ev["record"], "record path")
-        if not (ROOT / record).is_file():
+        if "\x00" in record or Path(record).is_absolute() or ".." in Path(record).parts or record.endswith("/"):
+            raise BuildError(f"paper {p.id}: {owner} record {record!r} is not a file inside the repository")
+        target = (ROOT / record).resolve()
+        if not target.is_file() or target != ROOT.resolve() / record:
             raise BuildError(f"paper {p.id}: {owner} record {record} is not in the tree")
         record_url, ids = f"{repo_url}/blob/dev/{record}", None
     return {"id": tid, "text": text, "discriminating": spec["discriminating"], "state": state, "note": note,
@@ -740,7 +781,11 @@ def notebook_link(spec):
     if slug is None:
         return None
     rel = f"notebooks/{slug}.html"
-    if not re.fullmatch(r"[a-z0-9-]+", str(slug)) or not (ROOT / "dashboard" / rel).is_file():
+    if not isinstance(slug, str) or not re.fullmatch(r"[a-z0-9-]+", slug):
+        raise BuildError(f"paper {spec['id']}: notebook {slug!r} is not a file dashboard/notebooks/<slug>.html")
+    dashboard = (ROOT / "dashboard").resolve()
+    target = (ROOT / "dashboard" / rel).resolve()
+    if not target.is_file() or not target.is_relative_to(dashboard) or not target.is_relative_to(ROOT.resolve()):
         raise BuildError(f"paper {spec['id']}: notebook {slug!r} is not a file dashboard/notebooks/<slug>.html")
     return rel
 
@@ -848,7 +893,7 @@ PANEL_KEYS = ("id", "status", "note", "evidence", "recovery", "conditions", "mis
 
 def check_evidence(owner, label, path):
     """Evidence must be a regular file inside the repository, named by a plain relative path (no '..', no link)."""
-    if Path(path).is_absolute() or ".." in Path(path).parts or path.endswith("/"):
+    if not isinstance(path, str) or "\x00" in path or Path(path).is_absolute() or ".." in Path(path).parts or path.endswith("/"):
         raise BuildError(f"{owner}: {label} {path!r} is not a file inside the repository: "
                          "use a relative path without '..'")
     target = (ROOT / path).resolve()
@@ -1091,7 +1136,12 @@ def parse_studies(markdown):
             break
         if line.startswith("|"):
             block.append(line)
-    if len(block) < 2 or split_row(block[0]) != STUDY_COLUMNS or not re.fullmatch(r"[|\s:-]+", block[1]):
+    if (
+        len(block) < 2
+        or split_row(block[0]) != STUDY_COLUMNS
+        or not re.fullmatch(r"[|\s:-]+", block[1])
+        or "-" not in block[1]
+    ):
         raise BuildError(f"study list under {STUDY_HEADING!r} has no header {' | '.join(STUDY_COLUMNS)}")
     rows = block[2:]
     if len(rows) < MIN_STUDIES:
@@ -1118,7 +1168,7 @@ AUDIT_METHOD = re.compile(r"^# (OCMA-\S+) council result", re.MULTILINE)
 
 def load_council_json(path):
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return load_json_strict(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise BuildError(f"cannot read {path}: {exc}")
 
@@ -1224,6 +1274,8 @@ def build_audit(lines):
     if not isinstance(consensus, list) or not consensus:
         raise BuildError(f"{CONSENSUS} holds no audit rows")
     agreement = load_council_json(AGREEMENT)
+    if not isinstance(agreement, dict):
+        raise BuildError(f"{AGREEMENT} must be a JSON object")
     try:
         result = AUDIT_RESULT.read_text(encoding="utf-8")
     except OSError as exc:
@@ -1312,15 +1364,20 @@ SCHEMA_KEYWORDS = {"$schema", "title", "description", "type", "required", "prope
 
 def load_schema():
     try:
-        return json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
+        schema = load_json_strict(SCHEMA_FILE.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise BuildError(f"cannot read {SCHEMA_FILE}: {exc}")
+    if not isinstance(schema, dict):
+        raise BuildError(f"{SCHEMA_FILE} must be a JSON object")
+    return schema
 
 
 def schema_errors(value, schema, where="$"):
     """Problems of `value` against `schema`, as 'where: problem' strings; [] when it conforms.
     A pattern must match the whole string. A keyword this checker does not read is an error, so a
     misspelt keyword cannot pass unread."""
+    if not isinstance(schema, dict):
+        raise BuildError(f"schema at {where} must be an object")
     unknown = sorted(set(schema) - SCHEMA_KEYWORDS)
     if unknown:
         raise BuildError(f"schema at {where} uses keyword(s) {unknown} that this checker does not read")
@@ -1352,14 +1409,26 @@ def schema_errors(value, schema, where="$"):
 
 def build_document():
     try:
-        sources = json.loads(SOURCES.read_text(encoding="utf-8"))
+        sources = load_json_strict(SOURCES.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise BuildError(f"cannot read {SOURCES}: {exc}")
+    if not isinstance(sources, dict):
+        raise BuildError(f"{SOURCES} must be a JSON object")
     if sources.get("schema") != SOURCES_SCHEMA:
         raise BuildError(f"sources schema is {sources.get('schema')!r}, expected {SOURCES_SCHEMA!r}")
+    paper_specs = sources.get("papers")
+    if not isinstance(paper_specs, list):
+        raise BuildError(f"{SOURCES} papers must be a list")
     files = Files()
-    specs_by_id = {s["id"]: s for s in sources["papers"]}
-    papers = [build_paper(s, files, sources["repo_url"], specs_by_id) for s in sources["papers"]]
+    specs_by_id = {}
+    for s in paper_specs:
+        if not isinstance(s, dict) or not is_text(s.get("id")):
+            raise BuildError(f"{SOURCES} papers entries must be objects with a non-empty string id")
+        pid = s["id"]
+        if pid in specs_by_id:
+            raise BuildError(f"duplicate paper id {pid!r} in {SOURCES}")
+        specs_by_id[pid] = s
+    papers = [build_paper(s, files, sources["repo_url"], specs_by_id) for s in paper_specs]
     try:
         references = REFERENCES.read_text(encoding="utf-8")
     except OSError as exc:
@@ -1421,11 +1490,19 @@ def check(doc, out):
     if not out.is_file():
         raise BuildError(f"{out} does not exist; run without --check to write it")
     try:
-        committed = json.loads(out.read_text(encoding="utf-8"))
+        committed = load_json_strict(out.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise BuildError(f"cannot read {out}: {exc}")
-    if isinstance(committed, dict):
-        committed.pop("generated", None)
+    if not isinstance(committed, dict):
+        raise BuildError(f"{out} must be a JSON object")
+    gen = committed.get("generated")
+    if (
+        not isinstance(gen, dict)
+        or not is_text(gen.get("dev_sha"))
+        or not is_text(gen.get("data_revision"))
+    ):
+        raise BuildError(f"{out} is missing a valid generated block (needs non-empty dev_sha and data_revision)")
+    committed.pop("generated", None)
     doc.pop("generated", None)
     where = first_diff(doc, committed)
     if where is not None:
@@ -1440,9 +1517,10 @@ def check(doc, out):
 
 
 def write(doc, out):
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with open(out, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
+    write_bytes(
+        Path(out),
+        (json.dumps(doc, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8"),
+    )
 
 
 def main(argv=None):

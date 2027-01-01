@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
+
+from .pec_protocol import _load_json_strict
 
 _REPO = Path(__file__).resolve().parents[3]
 FIG02_04_SPEC_PATH = _REPO / "artifacts" / "publication" / "fig02_04_experiment_a_spec.json"
@@ -18,23 +19,23 @@ CANONICAL_NPZ = _REPO / "artifacts" / "etudes" / "experiment_a" / "canonical_sou
 
 
 def load_fig02_04_spec(path: Path | None = None) -> dict:
-    return json.loads((path or FIG02_04_SPEC_PATH).read_text())
+    return _load_json_strict(path or FIG02_04_SPEC_PATH)
 
 
 def load_fig02_04_cross_audit(path: Path | None = None) -> dict:
-    return json.loads((path or FIG02_04_AUDIT_PATH).read_text())
+    return _load_json_strict(path or FIG02_04_AUDIT_PATH)
 
 
 def load_fig02_receipt() -> dict:
-    return json.loads(FIG02_RECEIPT_PATH.read_text())
+    return _load_json_strict(FIG02_RECEIPT_PATH)
 
 
 def load_fig03_receipt() -> dict:
-    return json.loads(FIG03_RECEIPT_PATH.read_text())
+    return _load_json_strict(FIG03_RECEIPT_PATH)
 
 
 def load_fig04_receipt() -> dict:
-    return json.loads(FIG04_RECEIPT_PATH.read_text())
+    return _load_json_strict(FIG04_RECEIPT_PATH)
 
 
 def validate_fig02_04_spec(spec: dict | None = None) -> None:
@@ -67,7 +68,7 @@ def validate_fig02_04_receipts() -> None:
         (FIG03_RECEIPT_PATH, FIG03_PATH),
         (FIG04_RECEIPT_PATH, FIG04_PATH),
     ):
-        receipt = json.loads(path.read_text())
+        receipt = _load_json_strict(path)
         if receipt.get("status") != "CLOSED":
             raise ValueError(f"{path.name} must be CLOSED")
         if receipt.get("neural_rerun") is not False:

@@ -195,3 +195,116 @@ def test_live_repo_reports_four_counts():
     assert rep["examined"]["ledger_rows"] > 0
     # P21 maps the results appendix to CL-05 and CL-06 (Hamm 2026-10-28).
     assert rep["examined"]["trace_sections"] == 21, "the repo's traceability map labels P1 to P21"
+
+
+def _load_claims_module():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("check_manuscript_claims_test", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_locator_containment_rejects_escape(tmp_path):
+    mod = _load_claims_module()
+    outside = tmp_path / "outside.py"
+    outside.write_text("import jaxfne\n", encoding="utf-8")
+    root = tmp_path / "repo"
+    (root / "jaxfne").mkdir(parents=True)
+    (root / "jaxfne" / "__init__.py").write_text("", encoding="utf-8")
+    link = root / "link.py"
+    link.symlink_to(outside)
+
+    for bad in ("../outside.py", str(outside), "link.py", "a\x00b.py", "../*.py"):
+        assert mod._normalize_ledger_locators(bad, root) == [], f"must reject {bad!r}"
+    assert mod._ast_watched_paths(["../outside.py", str(outside), "link.py", "a\x00b.py"], root) == []
+
+
+def test_empty_orphan_file_is_unknown(tmp_path):
+    for bad_name, bad_content in (("abstract.md", ""), ("results.md", "# Results\n\n")):
+        sub = tmp_path / bad_name.replace(".", "_")
+        sub.mkdir()
+        ledger, mdir = make_case(sub, [row("CL-01")], {bad_name: bad_content})
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "--ledger", str(ledger), "--manuscript-dir", str(mdir)],
+            capture_output=True, text=True, encoding="utf-8", check=False,
+        )
+        assert proc.returncode == 2, f"empty {bad_name} must exit 2, got {proc.returncode}"
+
+
+def test_build_ontology_graph_missing_sidecars_fails_closed(tmp_path):
+    import pytest
+
+    mod = _load_claims_module()
+    ledger = tmp_path / "ledger.json"
+    ledger.write_text(json.dumps({"ledger": [{"claim_id": "CL-01", "claim": "c", "status": "SUPPORTED"}]}), encoding="utf-8")
+    atlas = tmp_path / "atlas.json"
+    atlas.write_text(json.dumps({"requirements": []}), encoding="utf-8")
+    repl = tmp_path / "repl.json"
+    repl.write_text(json.dumps({"entries": []}), encoding="utf-8")
+
+    with pytest.raises(mod.InputError):
+        mod.build_ontology_graph(ledger, atlas_path=atlas, replications_path=tmp_path / "missing_repl.json", repo_root=tmp_path)
+    with pytest.raises(mod.InputError):
+        mod.build_ontology_graph(ledger, atlas_path=tmp_path / "missing_atlas.json", replications_path=repl, repo_root=tmp_path)
+
+
+def test_trace_map_rejects_inverted_and_duplicate_ranges(tmp_path):
+    for label, text in (
+        ("inv_cl", "### [P1] A — `{CL-10..CL-05}`\n"),
+        ("inv_p", "### [P5]–[P3] A — `{CL-01}`\n"),
+        ("dup_p", "### [P1] A — `{CL-01}`\n### [P1]–[P2] B — `{CL-02}`\n"),
+    ):
+        sub = tmp_path / label
+        sub.mkdir()
+        ledger, mdir = make_case(sub, [row("CL-01")], {"results.md": SECTIONED_RESULTS})
+        trace = sub / "trace.md"
+        trace.write_text(text, encoding="utf-8")
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "--ledger", str(ledger), "--manuscript-dir", str(mdir), "--trace", str(trace)],
+            capture_output=True, text=True, encoding="utf-8", check=False,
+        )
+        assert proc.returncode == 2, f"{label} must exit 2, got {proc.returncode}: {proc.stderr}"
+
+
+def test_malformed_json_and_non_utf8_exit_2(tmp_path):
+    import pytest
+
+    mod = _load_claims_module()
+    sub = tmp_path / "bad_utf8"
+    sub.mkdir()
+    ledger, mdir = make_case(sub, [row("CL-01")], {})
+    (mdir / "abstract.md").write_bytes(b"\xff\xfe")
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), "--ledger", str(ledger), "--manuscript-dir", str(mdir)],
+        capture_output=True, text=True, encoding="utf-8", check=False,
+    )
+    assert proc.returncode == 2
+
+    atlas = tmp_path / "atlas_list.json"
+    atlas.write_text("[]", encoding="utf-8")
+    repl = tmp_path / "repl_list.json"
+    repl.write_text("[]", encoding="utf-8")
+    good_atlas = tmp_path / "atlas_ok.json"
+    good_atlas.write_text(json.dumps({"requirements": []}), encoding="utf-8")
+    good_repl = tmp_path / "repl_ok.json"
+    good_repl.write_text(json.dumps({"entries": []}), encoding="utf-8")
+    valid_ledger = tmp_path / "ledger_ok.json"
+    valid_ledger.write_text(json.dumps({"ledger": [{"claim_id": "CL-01", "claim": "c", "status": "SUPPORTED"}]}), encoding="utf-8")
+    with pytest.raises(mod.InputError):
+        mod.build_ontology_graph(valid_ledger, atlas_path=atlas, replications_path=good_repl, repo_root=tmp_path)
+    with pytest.raises(mod.InputError):
+        mod.build_ontology_graph(valid_ledger, atlas_path=good_atlas, replications_path=repl, repo_root=tmp_path)
+
+
+def test_ontology_graph_cli_input_error_exits_2(tmp_path):
+    bad_ledger = tmp_path / "bad.json"
+    bad_ledger.write_text("[]", encoding="utf-8")
+    for flag in ("--check-ontology-graph", "--emit-ontology-graph"):
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "--ledger", str(bad_ledger), flag],
+            capture_output=True, text=True, encoding="utf-8", check=False,
+        )
+        assert proc.returncode == 2, f"{flag} must exit 2 on InputError, got {proc.returncode}"

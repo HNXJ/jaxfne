@@ -105,7 +105,7 @@ def _collect_one_development(genome, seed: int, *, construct_seed: int = 7, dura
             })
             for ct, c in counts.items():
                 celltype_totals[ct] = celltype_totals.get(ct, 0) + c
-                phenotype_counts[f"{layer.name}/{ct}"] = c
+                phenotype_counts[f"{area.name}/{layer.name}/{ct}"] = c
 
     # construct to get positions + edges (realized under K_S = construct_seed)
     # duration short (200ms) to keep edge realization at same counts but fast; n_edges does not depend on duration
@@ -132,17 +132,26 @@ def _collect_one_development(genome, seed: int, *, construct_seed: int = 7, dura
     tau_ms = np.asarray(resolve_edge_tau_ms(edge_list, edge_list.weight.dtype), dtype=float)
     delay_steps = np.asarray(resolve_edge_delay_steps(edge_list), dtype=int)
     n_edges = int(pre.shape[0])
-    # degree
-    out_deg = np.bincount(pre, minlength=n_model) if n_edges and n_model else np.zeros(n_model, dtype=int)
-    in_deg = np.bincount(post, minlength=n_model) if n_edges and n_model else np.zeros(n_model, dtype=int)
-    # categories
+    # categories & degree (filter out-of-range edges before bincount / E-I lookup)
     valid = (pre >= 0) & (pre < n_model) & (post >= 0) & (post < n_model) if n_edges else np.zeros(0, dtype=bool)
+    out_deg = np.bincount(pre[valid], minlength=n_model) if n_edges and n_model and valid.any() else np.zeros(n_model, dtype=int)
+    in_deg = np.bincount(post[valid], minlength=n_model) if n_edges and n_model and valid.any() else np.zeros(n_model, dtype=int)
     pre_is_E = np.zeros(n_edges, dtype=bool)
     post_is_E = np.zeros(n_edges, dtype=bool)
     if n_edges and valid.any():
         pre_is_E[valid] = is_E[pre[valid]]
         post_is_E[valid] = is_E[post[valid]]
-    edge_cat = np.asarray([_edge_category(bool(a), bool(b)) for a, b in zip(pre_is_E, post_is_E)]) if n_edges else np.zeros(0, dtype=object)
+    edge_cat = (
+        np.asarray(
+            [
+                _edge_category(bool(a), bool(b)) if bool(v) else "invalid"
+                for a, b, v in zip(pre_is_E, post_is_E, valid)
+            ],
+            dtype=object,
+        )
+        if n_edges
+        else np.zeros(0, dtype=object)
+    )
     cat_counts = {k: int((edge_cat == k).sum()) for k in ("E→E", "E→I", "I→E", "I→I")}
     cat_w_mean: dict[str, float | None] = {}
     for cat in ("E→E", "E→I", "I→E", "I→I"):
@@ -203,12 +212,16 @@ def collect_pseudogenome_development_data(genome, seeds: Sequence[int] = (0, 1),
     total_rules_n = sum(lg["n_neurons"] for ar in genome_rules["areas"] for lg in ar["layers"])
     n_rules_inter = sum(len(ar["inter_connections"]) for ar in genome_rules["areas"])
 
-    developments = [_collect_one_development(genome, int(s), construct_seed=int(construct_seed)) for s in seeds]
+    seeds_list = [int(s) for s in seeds]
+    if not seeds_list:
+        raise ValueError("seeds must contain at least one seed")
+
+    developments = [_collect_one_development(genome, s, construct_seed=int(construct_seed)) for s in seeds_list]
 
     # determinism check: re-develop seed0
     from jaxfne.jdna.genome import develop as _develop
     from jaxfne.jdna import phenotype_sha256 as _pheno
-    t_re = _develop(genome, seed=int(seeds[0]))
+    t_re = _develop(genome, seed=seeds_list[0])
     deterministic = bool(_pheno(t_re) == developments[0]["phenotype_hash"])
 
     # same-genome different K_D check: at least one layer count differs
@@ -225,7 +238,7 @@ def collect_pseudogenome_development_data(genome, seeds: Sequence[int] = (0, 1),
         "constraints": constraints,
         "total_rules_n": int(total_rules_n),
         "n_rules_inter": int(n_rules_inter),
-        "seeds": [int(s) for s in seeds],
+        "seeds": seeds_list,
         "construct_seed": int(construct_seed),
         "developments": developments,
         "deterministic_same_KD": bool(deterministic),
@@ -295,8 +308,9 @@ def render_pseudogenome_development_viewer(
 
     genome_rules = data["genome_rules"]
     devs = data["developments"]
-    d0, d1 = devs[0], devs[1] if len(devs) > 1 else (devs[0], devs[0])
+    d0, d1 = (devs[0], devs[1]) if len(devs) > 1 else (devs[0], devs[0])
     seeds_list = data["seeds"]
+    s0, s1 = (seeds_list[0], seeds_list[1]) if len(seeds_list) > 1 else (seeds_list[0], seeds_list[0])
 
     # --- Plotly payloads ---
     # 3D positions: two traces side-by-side (we render two 3D divs, each with layer-colored scatter)
@@ -393,6 +407,25 @@ def render_pseudogenome_development_viewer(
         "h0": h0, "h1": h1,
     }
 
+    counts_within_bands = bool(
+        all(a["ok"] for a in d0["layer_realized"]) and all(a["ok"] for a in d1["layer_realized"])
+    )
+    positions_finite = bool(
+        d0["xs"].shape[0] == d0["n_model"]
+        and d1["xs"].shape[0] == d1["n_model"]
+        and np.all(np.isfinite(d0["xs"]))
+        and np.all(np.isfinite(d0["ys"]))
+        and np.all(np.isfinite(d0["zs"]))
+        and np.all(np.isfinite(d1["xs"]))
+        and np.all(np.isfinite(d1["ys"]))
+        and np.all(np.isfinite(d1["zs"]))
+    )
+    weights_finite = bool(
+        np.all(np.isfinite(d0["weight"])) and np.all(np.isfinite(d1["weight"]))
+    )
+    deg0_mean = float(np.mean(d0["in_deg"])) if d0["in_deg"].size else 0.0
+    deg1_mean = float(np.mean(d1["in_deg"])) if d1["in_deg"].size else 0.0
+
     n_rules_inter = int(data["n_rules_inter"])
     verification: dict[str, Any] = {
         "genome_is_rules_not_storage": True,  # genome JSON has no positions/edges
@@ -401,6 +434,9 @@ def render_pseudogenome_development_viewer(
         "phenotype_hash_1": d1["phenotype_hash"],
         "same_seed_reproduces": bool(data["deterministic_same_KD"]),
         "same_genome_different_KD_has_diff": bool(data["same_genome_different_KD_has_diff"]),
+        "counts_within_bands": counts_within_bands,
+        "positions_finite": positions_finite,
+        "weights_finite": weights_finite,
         "diff_layers": int(data["diff_layers"]),
         "n_edges_0": int(d0["n_edges"]),
         "n_edges_1": int(d1["n_edges"]),
@@ -487,7 +523,7 @@ def render_pseudogenome_development_viewer(
     <h2>Development D(K<sub>D</sub>) — same genome, different K<sub>D</sub></h2>
     <div class="grid grid-2">
       <div class="card" style="margin:0">
-        <h3>Seed K<sub>D</sub>={seeds_list[0]} → phenotype {_html.escape(d0["phenotype_hash"][:12])}</h3>
+        <h3>Seed K<sub>D</sub>={s0} → phenotype {_html.escape(d0["phenotype_hash"][:12])}</h3>
         <table>
           <tr><th>Provenance</th><td>genome <code>{_html.escape(d0["genome_hash"][:12])}</code> · development_seed {d0["seed_KD"]} · phenotype <code>{_html.escape(d0["phenotype_hash"][:12])}</code></td></tr>
           <tr><th>Realized counts</th><td>{_html.escape(str(d0["celltype_totals"]))} · distinct phenotypes {len(d0["phenotype_counts"])}</td></tr>
@@ -498,7 +534,7 @@ def render_pseudogenome_development_viewer(
         </table>
       </div>
       <div class="card" style="margin:0">
-        <h3>Seed K<sub>D</sub>={seeds_list[1]} → phenotype {_html.escape(d1["phenotype_hash"][:12])}</h3>
+        <h3>Seed K<sub>D</sub>={s1} → phenotype {_html.escape(d1["phenotype_hash"][:12])}</h3>
         <table>
           <tr><th>Provenance</th><td>genome <code>{_html.escape(d1["genome_hash"][:12])}</code> · development_seed {d1["seed_KD"]} · phenotype <code>{_html.escape(d1["phenotype_hash"][:12])}</code></td></tr>
           <tr><th>Realized counts</th><td>{_html.escape(str(d1["celltype_totals"]))} · distinct phenotypes {len(d1["phenotype_counts"])}</td></tr>
@@ -511,18 +547,18 @@ def render_pseudogenome_development_viewer(
     </div>
     <p class="note" style="margin-top:8px">Same G ({data["genome_rules_hash"][:12]}), different K<sub>D</sub> → different realized N: phenotype hashes differ ({_html.escape(d0["phenotype_hash"][:8])} vs {_html.escape(d1["phenotype_hash"][:8])}), {data["diff_layers"]} layer(s) with different integer counts, edges {d0["n_edges"]:,} vs {d1["n_edges"]:,} (Δ={d1["n_edges"]-d0["n_edges"]:,}). Counts remain within declared bands (see table below). Same (G,K<sub>D</sub>) reproduces exactly (determinism ✓={str(data["deterministic_same_KD"])}).</p>
     <h3>Per-layer realized counts — same genome, different K<sub>D</sub> (configured bands enforced)</h3>
-    <table><thead><tr><th>Layer</th><th>n_neurons (rule)</th><th>K<sub>D</sub>={seeds_list[0]} counts [+bands ✓]</th><th>K<sub>D</sub>={seeds_list[1]} counts [+bands ✓]</th><th>Same?</th></tr></thead><tbody>{realized_rows}</tbody></table>
+    <table><thead><tr><th>Layer</th><th>n_neurons (rule)</th><th>K<sub>D</sub>={s0} counts [+bands ✓]</th><th>K<sub>D</sub>={s1} counts [+bands ✓]</th><th>Same?</th></tr></thead><tbody>{realized_rows}</tbody></table>
   </div>
 
   <div class="grid grid-2">
-    <div class="card"><h2>Positions — realized (K<sub>D</sub>={seeds_list[0]}, K<sub>S</sub>={construct_seed}) — N×3 array</h2><div id="pos3d0" style="width:100%;height:520px"></div><p class="note">Each dot is one realized neuron: layer color, E circle / I diamond, hover shows x/y/z. Positions sampled under K<sub>S</sub> from per-layer Geometry3D; layer totals fixed, so positions identical for same K<sub>S</sub> — only the E/I label per position varies with K<sub>D</sub> via the realized counts above.</p></div>
-    <div class="card"><h2>Positions — realized (K<sub>D</sub>={seeds_list[1]}, K<sub>S</sub>={construct_seed}) — N×3 array</h2><div id="pos3d1" style="width:100%;height:520px"></div><p class="note">Same geometry declaration, different realized cell-type assignment. Hover to compare phenotype composition at the same spatial coordinate. Depth z is layer depth band (L1 superficial → L6 deep).</p></div>
+    <div class="card"><h2>Positions — realized (K<sub>D</sub>={s0}, K<sub>S</sub>={construct_seed}) — N×3 array</h2><div id="pos3d0" style="width:100%;height:520px"></div><p class="note">Each dot is one realized neuron: layer color, E circle / I diamond, hover shows x/y/z. Positions sampled under K<sub>S</sub> from per-layer Geometry3D; layer totals fixed, so positions identical for same K<sub>S</sub> — only the E/I label per position varies with K<sub>D</sub> via the realized counts above.</p></div>
+    <div class="card"><h2>Positions — realized (K<sub>D</sub>={s1}, K<sub>S</sub>={construct_seed}) — N×3 array</h2><div id="pos3d1" style="width:100%;height:520px"></div><p class="note">Same geometry declaration, different realized cell-type assignment. Hover to compare phenotype composition at the same spatial coordinate. Depth z is layer depth band (L1 superficial → L6 deep).</p></div>
   </div>
 
   <div class="grid grid-3">
-    <div class="card"><h2>Weights — realized EdgeList.weight</h2><div id="wHist0" style="height:240px"></div><div id="wHist1" style="height:240px"></div><p class="note">K<sub>D</sub>={seeds_list[0]} mean {_fmt(d0["weight_mean"])} vs K<sub>D</sub>={seeds_list[1]} mean {_fmt(d1["weight_mean"])}; edge counts differ because population sizes differ{pairing_note}.</p></div>
-    <div class="card"><h2>Delays — realized EdgeList.delay_steps</h2><div id="dHist0" style="height:240px"></div><div id="dHist1" style="height:240px"></div><p class="note">Delays are K<sub>S</sub>-realized (instantaneous unless a rule declares a delay). Unique steps: seed {seeds_list[0]} {sorted(np.unique(d0["delay_steps"]).tolist())[:6]} · seed {seeds_list[1]} {sorted(np.unique(d1["delay_steps"]).tolist())[:6]}.</p></div>
-    <div class="card"><h2>Degree — realized in/out degree</h2><div id="degHist0" style="height:240px"></div><div id="degHist1" style="height:240px"></div><p class="note">Mean in-degree seed {seeds_list[0]} {_fmt(float(np.mean(d0["in_deg"])) if d0["in_deg"].size else 0)} vs seed {seeds_list[1]} {_fmt(float(np.mean(d1["in_deg"])) if d1["in_deg"].size else 0)}. {degree_note}</p></div>
+    <div class="card"><h2>Weights — realized EdgeList.weight</h2><div id="wHist0" style="height:240px"></div><div id="wHist1" style="height:240px"></div><p class="note">K<sub>D</sub>={s0} mean {_fmt(d0["weight_mean"])} vs K<sub>D</sub>={s1} mean {_fmt(d1["weight_mean"])}; edge counts differ because population sizes differ{pairing_note}.</p></div>
+    <div class="card"><h2>Delays — realized EdgeList.delay_steps</h2><div id="dHist0" style="height:240px"></div><div id="dHist1" style="height:240px"></div><p class="note">Delays are K<sub>S</sub>-realized (instantaneous unless a rule declares a delay). Unique steps: seed {s0} {sorted(np.unique(d0["delay_steps"]).tolist())[:6]} · seed {s1} {sorted(np.unique(d1["delay_steps"]).tolist())[:6]}.</p></div>
+    <div class="card"><h2>Degree — realized in/out degree</h2><div id="degHist0" style="height:240px"></div><div id="degHist1" style="height:240px"></div><p class="note">Mean in-degree seed {s0} {_fmt(deg0_mean)} vs seed {s1} {_fmt(deg1_mean)}. {degree_note}</p></div>
   </div>
 
   <div class="card">
@@ -552,11 +588,11 @@ assert "positions" not in json.dumps(raw) and "edge_list" not in json.dumps(raw)
     <h2>Verification (artifact-backed)</h2>
     <table>
       <tr><th>Genome is rules not storage</th><td>Genome JSON has no positions/edge_list (blob check) ✓ — <code>{data["genome_rules_hash"][:12]}</code></td></tr>
-      <tr><th>Same G + same K<sub>D</sub> determinism</th><td>re-develop seed {seeds_list[0]} reproduces phenotype hash ✓={str(data["deterministic_same_KD"])} — <code>{_html.escape(d0["phenotype_hash"][:12])}</code></td></tr>
+      <tr><th>Same G + same K<sub>D</sub> determinism</th><td>re-develop seed {s0} reproduces phenotype hash ✓={str(data["deterministic_same_KD"])} — <code>{_html.escape(d0["phenotype_hash"][:12])}</code></td></tr>
       <tr><th>Same G + different K<sub>D</sub> → different N</th><td>{_html.escape(d0["phenotype_hash"][:8])} vs {_html.escape(d1["phenotype_hash"][:8])} differ ✓={str(data["same_genome_different_KD_has_diff"])} — {data["diff_layers"]} layer(s) differ, edges {d0["n_edges"]:,} vs {d1["n_edges"]:,}</td></tr>
-      <tr><th>Counts within bands</th><td>All realized integer counts within declared tolerance bands (floor/ceil) for both seeds ✓</td></tr>
-      <tr><th>Positions arrays</th><td>({d0["n_model"]},3) and ({d1["n_model"]},3) realized, finite, z in depth bands ✓</td></tr>
-      <tr><th>Edges / weights / delays</th><td>EdgeList realized via construct(K<sub>S</sub>={construct_seed}): weights finite, degree mean {float(np.mean(d0["in_deg"])):.1f} / {float(np.mean(d1["in_deg"])):.1f}, delays unique {sorted(np.unique(d0["delay_steps"]).tolist())[:4]} ✓</td></tr>
+      <tr><th>Counts within bands</th><td>All realized integer counts within declared tolerance bands (floor/ceil) for both seeds {"✓" if counts_within_bands else "✗"} ({counts_within_bands})</td></tr>
+      <tr><th>Positions arrays</th><td>({d0["n_model"]},3) and ({d1["n_model"]},3) realized, finite={positions_finite} {"✓" if positions_finite else "✗"}</td></tr>
+      <tr><th>Edges / weights / delays</th><td>EdgeList realized via construct(K<sub>S</sub>={construct_seed}): weights finite={weights_finite}, degree mean {deg0_mean:.1f} / {deg1_mean:.1f}, delays unique {sorted(np.unique(d0["delay_steps"]).tolist())[:4]} {"✓" if weights_finite else "✗"}</td></tr>
       <tr><th>Δscience</th><td>0 — viewer is read-only; kernels, samplers, solvers untouched; import side-effect free</td></tr>
     </table>
   </div>
@@ -589,14 +625,14 @@ function plot3d(div, traces, title) {{
   Plotly.newPlot(div, traces, layout, {{responsive:true}});
 }}
 
-plot3d("pos3d0", payload.traces0, "Positions K_D={seeds_list[0]}");
-plot3d("pos3d1", payload.traces1, "Positions K_D={seeds_list[1]}");
-histPlot("wHist0", h0.weight, "Weight K_D={seeds_list[0]}", "weight", "#66c2a5");
-histPlot("wHist1", h1.weight, "Weight K_D={seeds_list[1]}", "weight", "#66c2a5");
-histPlot("dHist0", h0.delay, "Delay steps K_D={seeds_list[0]}", "delay_steps", "#ffd92f");
-histPlot("dHist1", h1.delay, "Delay steps K_D={seeds_list[1]}", "delay_steps", "#ffd92f");
-histPlot("degHist0", h0.inDeg, "In-degree K_D={seeds_list[0]}", "in-degree", "#8da0cb");
-histPlot("degHist1", h1.inDeg, "In-degree K_D={seeds_list[1]}", "in-degree", "#8da0cb");
+plot3d("pos3d0", payload.traces0, "Positions K_D={s0}");
+plot3d("pos3d1", payload.traces1, "Positions K_D={s1}");
+histPlot("wHist0", h0.weight, "Weight K_D={s0}", "weight", "#66c2a5");
+histPlot("wHist1", h1.weight, "Weight K_D={s1}", "weight", "#66c2a5");
+histPlot("dHist0", h0.delay, "Delay steps K_D={s0}", "delay_steps", "#ffd92f");
+histPlot("dHist1", h1.delay, "Delay steps K_D={s1}", "delay_steps", "#ffd92f");
+histPlot("degHist0", h0.inDeg, "In-degree K_D={s0}", "in-degree", "#8da0cb");
+histPlot("degHist1", h1.inDeg, "In-degree K_D={s1}", "in-degree", "#8da0cb");
 </script>
 </body></html>
 """

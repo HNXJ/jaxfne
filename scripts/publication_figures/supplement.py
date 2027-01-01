@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -39,7 +40,11 @@ S5_SCOPE = (
 # not shadow it when the generator runs as `python scripts/...` from elsewhere.
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
 
+from _pub_figure_common import load_json_strict  # noqa: E402
 from scripts._eol import write_text_keep_eol  # noqa: E402
 
 FULL_WIDTH_IN = 7.2  # full text width, match-visual-style page box
@@ -409,18 +414,27 @@ S12_DROP_RATIO = 2.0
 
 
 def write_s12(out_dir: Path, score_path: Path = VOGELS_P3_SCORE) -> dict[str, object]:
-    payload = json.loads(score_path.read_text(encoding="utf-8"))
+    payload = load_json_strict(score_path)
+    if not payload["seeds"]:
+        raise ValueError(f"{score_path}: seeds list is empty")
     rows = []
     for seed in payload["seeds"]:
         conv = payload["CONV"]["per_seed"][str(seed)]
         b, se = float(conv["b_hz_s"]), float(conv["se_hz_s"])
         t = abs(b) / se if se > 0 else float("inf")
+        converged = (
+            math.isfinite(b)
+            and math.isfinite(se)
+            and se > 0
+            and math.isfinite(t)
+            and not (abs(b) >= S12_CONV_SLOPE_HZ_S and t > S12_CONV_T_CRIT)
+        )
         rows.append({
             "seed": seed,
             "b_hz_s": conv["b_hz_s"],
             "se_hz_s": conv["se_hz_s"],
             "t": t,
-            "converged": not (abs(b) >= S12_CONV_SLOPE_HZ_S and t > S12_CONV_T_CRIT),
+            "converged": converged,
             "re_hz": payload["R-E"]["per_seed_z_hz"][str(seed)],
         })
     z = float(payload["R-E"]["z_hz"])
@@ -498,9 +512,9 @@ def _yn(flag: object) -> str:
 
 def write_s13(out_dir: Path, v4_path: Path = PCL_V4_SCORE, v5_path: Path = PCL_V5_T2_SCORE,
               r5_path: Path = PCL_R5_EXACT_SCORE) -> dict[str, object]:
-    v4 = json.loads(v4_path.read_text(encoding="utf-8"))
-    v5 = json.loads(v5_path.read_text(encoding="utf-8"))
-    r5 = json.loads(r5_path.read_text(encoding="utf-8"))
+    v4 = load_json_strict(v4_path)
+    v5 = load_json_strict(v5_path)
+    r5 = load_json_strict(r5_path)
     rows = r5["rows"]
     equal = sum(bool(row["core_equal"]) for row in rows)
     ctl = sum(bool(row["ctl_differs"]) for row in rows)
@@ -584,7 +598,7 @@ def _s14_row_scored(row: dict[str, object]) -> dict[str, object]:
 
 
 def write_s14(out_dir: Path, score_path: Path = P3_FIT_SCORE) -> dict[str, object]:
-    payload = json.loads(score_path.read_text(encoding="utf-8"))
+    payload = load_json_strict(score_path)
     rows = [_s14_row_scored(row) for row in payload["rows"]]
     passing = sum(row["passed"] for row in rows)
     verdict = "PASS" if passing >= S14_PASS_SEEDS else "FAIL"
@@ -669,14 +683,14 @@ def _s16_row_scored(row: dict[str, object]) -> dict[str, object]:
 
 
 def write_s16(out_dir: Path, score_path: Path = DESTEXHE_P3_VERDICT) -> dict[str, object]:
-    payload = json.loads(score_path.read_text(encoding="utf-8"))
+    payload = load_json_strict(score_path)
     rows = [_s16_row_scored(row) for row in payload["rows"]]
     passing = sum(row["pass"] for row in rows)
     controls = payload.get("controls", [])
     c1_holds = (
         all(not bool(c.get("alive", False)) for c in controls)
         if controls
-        else bool(payload.get("C1", True))
+        else bool(payload.get("C1", False))
     )
     verdict = "PASS" if (passing >= S16_PASS_SEEDS and c1_holds) else "FAIL"
     recorded = payload.get("verdict")
@@ -839,7 +853,7 @@ def s4_check_model(model) -> dict[str, object]:
 
 
 def _s4_canonical(payload) -> str:
-    return json.dumps(payload, sort_keys=True, default=str)
+    return json.dumps(payload, sort_keys=True, default=str, allow_nan=False)
 
 
 def write_s4(out_dir: Path) -> dict[str, object]:
@@ -938,7 +952,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"S14 rows={s14['rows']} passing={s14['passing']} verdict={s14['verdict']} out={args.out}")
     print(f"S16 seeds={s16['seeds']} passing={s16['passing']} verdict={s16['verdict']} out={args.out}")
     print(f"S4 neurons={s4['neurons']} expected_edges={s4['expected_edges']} edges={s4['edges']} verdict={s4['verdict']} out={args.out}")
-    return 1 if s2["failed"] else 0
+    return 1 if s2["failed"] or s4["verdict"] != "PASS" else 0
 
 
 if __name__ == "__main__":

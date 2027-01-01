@@ -10,10 +10,13 @@ so unfinished APIs cannot silently succeed.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
+import numbers
 from typing import Any, Mapping, Optional, Sequence
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 _TBI = ">TBI-not-ready"
 
@@ -42,13 +45,35 @@ class RuntimeStatic:
 
     def validate(self) -> dict[str, Any]:
         """Return JSON-safe validation diagnostics for static runtime fields."""
-        if self.n_steps <= 0:
+        if (
+            isinstance(self.n_steps, (bool, np.bool_))
+            or not isinstance(self.n_steps, numbers.Integral)
+        ):
+            raise ValueError("runtime_static.n_steps must be a non-bool integer")
+        n_steps_int = int(self.n_steps)
+        if n_steps_int <= 0:
             raise ValueError("runtime_static.n_steps must be positive")
-        if self.dt_ms <= 0:
-            raise ValueError("runtime_static.dt_ms must be positive")
+        dt = self.dt_ms
+        if isinstance(dt, (bool, np.bool_, complex, str, bytes, bytearray)):
+            raise ValueError("runtime_static.dt_ms must be a finite positive real scalar")
+        if hasattr(dt, "ndim") and dt.ndim != 0:
+            raise ValueError("runtime_static.dt_ms must be a scalar (ndim == 0)")
+        dt_dtype = getattr(dt, "dtype", None)
+        if dt_dtype is not None and (
+            np.issubdtype(dt_dtype, np.bool_)
+            or np.issubdtype(dt_dtype, np.complexfloating)
+            or dt_dtype == np.object_
+        ):
+            raise ValueError("runtime_static.dt_ms must be a finite positive real scalar")
+        try:
+            dt_f = float(dt)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("runtime_static.dt_ms must be a finite positive real scalar") from exc
+        if not math.isfinite(dt_f) or dt_f <= 0.0:
+            raise ValueError("runtime_static.dt_ms must be positive and finite")
         if self.dtype not in {"float32", "float64"}:
             raise ValueError("runtime_static.dtype must be 'float32' or 'float64'")
-        return {"valid": True, "dtype": self.dtype, "n_steps": int(self.n_steps)}
+        return {"valid": True, "dtype": self.dtype, "n_steps": n_steps_int}
 
 
 @dataclass(frozen=True)
@@ -171,6 +196,18 @@ class SelectorSpec:
         ``ValueError`` unless ``allow_empty=True`` (then an empty array).
         """
 
+        if self.ids is not None:
+            if isinstance(self.ids, (list, tuple, set, frozenset)):
+                for item in self.ids:
+                    if isinstance(item, (bool, np.bool_)):
+                        raise ValueError(
+                            f"SelectorSpec.ids must not contain booleans; got {item!r}"
+                        )
+            elif isinstance(self.ids, (bool, np.bool_)):
+                raise ValueError(
+                    f"SelectorSpec.ids must not be a boolean; got {self.ids!r}"
+                )
+
         def _match(row: Mapping[str, Any], field_name: str, wanted: Any) -> bool:
             if field_name not in row:
                 raise KeyError(
@@ -178,6 +215,8 @@ class SelectorSpec:
                     f"row {row.get('neuron_id', '?')} is missing it"
                 )
             value = row[field_name]
+            if field_name == "neuron_id" and isinstance(value, (bool, np.bool_)):
+                return False
             if isinstance(wanted, (list, tuple, set, frozenset)):
                 return value in wanted
             return value == wanted
@@ -291,6 +330,51 @@ def compile_connection_rules(
     _tbi()
 
 
+@dataclass(frozen=True)
+class _FrozenStaticMap:
+    items: tuple[tuple[Any, Any], ...]
+
+
+@dataclass(frozen=True)
+class _FrozenStaticList:
+    items: tuple[Any, ...]
+
+
+@dataclass(frozen=True)
+class _FrozenStaticSet:
+    items: frozenset[Any]
+
+
+def _freeze_static_value(value: Any) -> Any:
+    if isinstance(value, dict):
+        return _FrozenStaticMap(
+            tuple(sorted((k, _freeze_static_value(v)) for k, v in value.items()))
+        )
+    if isinstance(value, list):
+        return _FrozenStaticList(tuple(_freeze_static_value(v) for v in value))
+    if isinstance(value, set):
+        return _FrozenStaticSet(frozenset(_freeze_static_value(v) for v in value))
+    if isinstance(value, tuple):
+        return tuple(_freeze_static_value(v) for v in value)
+    if isinstance(value, frozenset):
+        return frozenset(_freeze_static_value(v) for v in value)
+    return value
+
+
+def _thaw_static_value(value: Any) -> Any:
+    if isinstance(value, _FrozenStaticMap):
+        return {k: _thaw_static_value(v) for k, v in value.items}
+    if isinstance(value, _FrozenStaticList):
+        return [_thaw_static_value(v) for v in value.items]
+    if isinstance(value, _FrozenStaticSet):
+        return {_thaw_static_value(v) for v in value.items}
+    if isinstance(value, tuple):
+        return tuple(_thaw_static_value(v) for v in value)
+    if isinstance(value, frozenset):
+        return frozenset(_thaw_static_value(v) for v in value)
+    return value
+
+
 @jax.tree_util.register_pytree_node_class
 @dataclass(frozen=True)
 class FlatNet:
@@ -326,12 +410,17 @@ class FlatNet:
             self.edge_mechanism,
             self.probe_positions,
         )
-        return children, dict(self.static)
+        aux_data = tuple(
+            sorted((k, _freeze_static_value(v)) for k, v in self.static.items())
+        )
+        return children, aux_data
 
     @classmethod
-    def tree_unflatten(cls, aux_data: Mapping[str, Any], children: tuple[Any, ...]) -> "FlatNet":
+    def tree_unflatten(
+        cls, aux_data: tuple[tuple[str, Any], ...], children: tuple[Any, ...]
+    ) -> "FlatNet":
         """Documented public function `tree_unflatten`."""
-        return cls(*children, static=aux_data)
+        return cls(*children, static={k: _thaw_static_value(v) for k, v in aux_data})
 
     @property
     def n_nodes(self) -> int:

@@ -560,18 +560,33 @@ def visualize_network_3d(
             if column_shape == "box":
                 xlo, xhi = float(xa.min()), float(xa.max())
                 ylo, yhi = float(ya.min()), float(ya.max())
-                vx = [xlo, xhi, xhi, xlo, xlo, None,
-                      xlo, xhi, None, xhi, xhi, None,
-                      xlo, xlo, None, xhi, xhi, None,
-                      xlo, xhi, None, xlo, xhi, None]
-                vy = [ylo, ylo, yhi, yhi, ylo, None,
-                      ylo, ylo, None, ylo, yhi, None,
-                      ylo, yhi, None, yhi, yhi, None,
-                      yhi, yhi, None, yhi, yhi, None]
-                vz = [zlo, zlo, zlo, zlo, zlo, None,
-                      zhi, zhi, None, zlo, zlo, None,
-                      zlo, zlo, None, zlo, zlo, None,
-                      zlo, zlo, None, zhi, zhi, None]
+                vx = [
+                    # bottom face (4 edges)
+                    xlo, xhi, xhi, xlo, xlo, None,
+                    # top face (4 edges)
+                    xlo, xhi, xhi, xlo, xlo, None,
+                    # 4 vertical edges
+                    xlo, xlo, None,
+                    xhi, xhi, None,
+                    xhi, xhi, None,
+                    xlo, xlo, None,
+                ]
+                vy = [
+                    ylo, ylo, yhi, yhi, ylo, None,
+                    ylo, ylo, yhi, yhi, ylo, None,
+                    ylo, ylo, None,
+                    ylo, ylo, None,
+                    yhi, yhi, None,
+                    yhi, yhi, None,
+                ]
+                vz = [
+                    zlo, zlo, zlo, zlo, zlo, None,
+                    zhi, zhi, zhi, zhi, zhi, None,
+                    zlo, zhi, None,
+                    zlo, zhi, None,
+                    zlo, zhi, None,
+                    zlo, zhi, None,
+                ]
             else:
                 # Cylinder: circular x-y cross-section, depth on z. Centre on the
                 # area's x-y centroid; radius covers the area's points.

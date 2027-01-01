@@ -34,8 +34,9 @@ def test_raster_exists_and_callable():
 def test_raster_with_sort_by_parameter():
     """Raster should support sort_by parameter for depth sorting."""
     # Create simple mock signals
+    rng = np.random.default_rng(1)
     signals = {
-        'spikes': np.random.rand(10, 5) > 0.8,
+        'spikes': rng.random((10, 5)) > 0.8,
         'time_ms': np.arange(10) * 0.1,
     }
 
@@ -75,8 +76,9 @@ def test_phase5_vis_functions_are_implemented():
 
 def test_raster_with_meta_returns_figure_result():
     """raster_with_meta should return FigureResult."""
+    rng = np.random.default_rng(2)
     signals = {
-        'spikes': np.random.rand(10, 5) > 0.8,
+        'spikes': rng.random((10, 5)) > 0.8,
         'time_ms': np.arange(10) * 0.1,
     }
 

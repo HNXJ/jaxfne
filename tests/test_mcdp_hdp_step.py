@@ -1,6 +1,7 @@
 """MCDP as an outer-loop HDP step, simple form (Hamm 2026-10-20, P-039): W' = clip(W + eta * xi * W * m)."""
 
 import jax
+import jax.numpy as jnp
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose
@@ -50,15 +51,68 @@ def test_w_max_bounds_the_weights():
     [
         dict(eta=-0.1),
         dict(eta=0.1, w_max=0.0),
+        dict(eta=0.1, w_max=-1.0),
         dict(eta=float("nan")),
         dict(eta=float("inf")),
         dict(eta=0.1, w_max=float("nan")),
         dict(eta=0.1, w_max=float("inf")),
+        dict(eta=True),
+        dict(eta=np.bool_(True)),
+        dict(eta=np.array(True)),
+        dict(eta=jnp.bool_(True)),
+        dict(eta="0.1"),
+        dict(eta=b"12"),
+        dict(eta=bytearray(b"12")),
+        dict(eta=1 + 2j),
+        dict(eta=10**400),
+        dict(eta=None),
+        dict(eta=0.1, w_max=True),
+        dict(eta=0.1, w_max=np.bool_(True)),
+        dict(eta=0.1, w_max=np.array(True)),
+        dict(eta=0.1, w_max=jnp.bool_(True)),
+        dict(eta=0.1, w_max="3.0"),
+        dict(eta=0.1, w_max=b"12"),
+        dict(eta=0.1, w_max=bytearray(b"12")),
+        dict(eta=0.1, w_max=1 + 2j),
+        dict(eta=0.1, w_max=10**400),
     ],
 )
 def test_refuses_bad_parameters(kwargs):
     with pytest.raises(ValueError):
         mcdp_hdp_step(W, M, jax.random.PRNGKey(0), **kwargs)
+
+
+def test_refuses_non_floating_weights_and_invalid_mcdp_dtype():
+    key = jax.random.PRNGKey(0)
+    with pytest.raises(ValueError):
+        mcdp_hdp_step(np.array([1, 2, 3, 4], dtype=np.int32), M, key, eta=0.1)
+    with pytest.raises(ValueError):
+        mcdp_hdp_step(np.array([True, False, True, False]), M, key, eta=0.1)
+    with pytest.raises(ValueError):
+        mcdp_hdp_step(np.array([1 + 0j, 2 + 0j, 3 + 0j, 4 + 0j]), M, key, eta=0.1)
+    with pytest.raises(ValueError):
+        mcdp_hdp_step(W, np.array([1 + 2j, 0.0, 0.0, 0.0]), key, eta=0.1)
+    with pytest.raises(ValueError):
+        mcdp_hdp_step(W, np.array([True, False, True, False]), key, eta=0.1)
+
+
+def test_zero_eta_with_nonfinite_mcdp_does_not_poison_weights_or_grad():
+    key = jax.random.PRNGKey(0)
+    m_bad = jnp.array([np.nan, np.inf, -np.inf, 1.0], dtype=jnp.float32)
+    w = jnp.asarray(W)
+    out = mcdp_hdp_step(w, m_bad, key, eta=0.0)
+    assert bool(jnp.all(jnp.isfinite(out)))
+    assert_allclose(np.asarray(out), W)
+
+    out_cap = mcdp_hdp_step(w, m_bad, key, eta=0.0, w_max=2.0)
+    assert bool(jnp.all(jnp.isfinite(out_cap)))
+    assert_allclose(np.asarray(out_cap), np.clip(W, 0.0, 2.0))
+
+    gw, gm = jax.grad(lambda w_, m_: jnp.sum(mcdp_hdp_step(w_, m_, key, eta=0.0)), argnums=(0, 1))(
+        w, m_bad
+    )
+    assert bool(jnp.all(jnp.isfinite(gw)))
+    assert bool(jnp.all(jnp.isfinite(gm)))
 
 
 def test_refuses_shape_mismatch():

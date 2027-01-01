@@ -13,23 +13,45 @@ call sites migrate to ``jaxfne.vis.export_figure`` (see F-016).
 from __future__ import annotations
 
 import json
+import math
+import os
+import tempfile
 import warnings
 from pathlib import Path
 from typing import Mapping, Optional
 import numpy as np
 
 
-def _save_figure_impl(fig, path: str | Path, dpi: int = 150) -> str:
+def _save_figure_impl(
+    fig,
+    path: str | Path,
+    dpi: int = 150,
+    bbox_inches: str | None = "tight",
+) -> str:
     """Internal figure-saving helper shared by deprecated save_figure and export_report."""
-    from .vis.exporters import export_figure, close_matplotlib_figure
+    from .vis.exporters import export_figure, close_matplotlib_figure, _is_plotly_figure
     path = Path(path)
     fmt = path.suffix.lstrip(".") or "png"
-    written = export_figure(fig, path.with_suffix(""), formats=(fmt,), dpi=dpi)
+    if bbox_inches == "tight" or _is_plotly_figure(fig):
+        written = export_figure(fig, path.with_suffix(""), formats=(fmt,), dpi=dpi)
+        out = written[fmt]
+    else:
+        if fmt == "html":
+            raise ValueError("matplotlib figures cannot export to html")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        out_path = path.with_suffix(f".{fmt}")
+        fig.savefig(str(out_path), dpi=dpi, bbox_inches=bbox_inches)
+        out = str(out_path)
     close_matplotlib_figure(fig)
-    return written[fmt]
+    return out
 
 
-def save_figure(fig, path: str | Path, dpi: int = 150, bbox_inches: str = "tight") -> str:
+def save_figure(
+    fig,
+    path: str | Path,
+    dpi: int = 150,
+    bbox_inches: str | None = "tight",
+) -> str:
     """DEPRECATED: use ``jaxfne.vis.export_figure`` (handles matplotlib + plotly).
 
     Thin matplotlib-only wrapper kept for back-compat; closes ``fig`` after
@@ -41,7 +63,7 @@ def save_figure(fig, path: str | Path, dpi: int = 150, bbox_inches: str = "tight
         DeprecationWarning,
         stacklevel=2,
     )
-    return _save_figure_impl(fig, path, dpi=dpi)
+    return _save_figure_impl(fig, path, dpi=dpi, bbox_inches=bbox_inches)
 
 
 def save_figures(figures: Mapping[str, object], output_dir: str | Path,
@@ -168,22 +190,45 @@ def export_tutorial_artifacts(
 
 
 def _safe_json_write(data: object, path: Path) -> None:
-    """Write data to JSON, converting to JSON-safe types."""
+    """Atomically write data to strict JSON, converting NumPy/non-finite values."""
     def _to_jsonable(obj):
-        if isinstance(obj, (np.ndarray, np.generic)):
-            if isinstance(obj, np.ndarray):
-                return obj.tolist()
-            else:
-                return float(obj) if np.isfinite(obj) else None
-        elif isinstance(obj, dict):
-            return {k: _to_jsonable(v) for k, v in obj.items()}
-        elif isinstance(obj, (list, tuple)):
-            return [_to_jsonable(x) for x in obj]
-        elif isinstance(obj, Path):
+        if isinstance(obj, np.ndarray):
+            return _to_jsonable(obj.tolist())
+        if isinstance(obj, np.bool_):
+            return bool(obj)
+        if isinstance(obj, np.integer):
+            return int(obj)
+        if isinstance(obj, np.floating):
+            val = float(obj)
+            return val if math.isfinite(val) else None
+        if isinstance(obj, np.str_):
             return str(obj)
-        else:
-            return obj
+        if isinstance(obj, np.bytes_):
+            return obj.decode("utf-8", errors="replace")
+        if isinstance(obj, float):
+            return obj if math.isfinite(obj) else None
+        if isinstance(obj, dict):
+            return {str(k): _to_jsonable(v) for k, v in obj.items()}
+        if isinstance(obj, (list, tuple)):
+            return [_to_jsonable(x) for x in obj]
+        if isinstance(obj, Path):
+            return str(obj)
+        return obj
 
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
     data_safe = _to_jsonable(data)
     text = json.dumps(data_safe, indent=2, allow_nan=False)
-    path.write_text(text)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise

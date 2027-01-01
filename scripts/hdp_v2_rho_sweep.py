@@ -55,9 +55,10 @@ from jaxfne.hdp_network import (
     build_model,
 )
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+if "site-packages" in (getattr(sys.modules["jaxfne"], "__file__", None) or ""):
+    raise RuntimeError(
+        "P-025: expected the repo jaxfne on sys.path, not site-packages"
+    )
 
 # -----------------------------------------------------------------------
 # Sweep grid and acceptance thresholds
@@ -204,7 +205,7 @@ def sweep_preset(preset_key: str, overrides: dict, out_csv: Path) -> list[dict]:
                     f"{'PASS' if row['passes'] else 'fail'}  "
                     f"({row['elapsed_s']:.1f}s)"
                 )
-            except Exception as exc:
+            except (FloatingPointError, OverflowError, np.linalg.LinAlgError) as exc:
                 print(f"ERROR: {exc}")
                 seed_rows.append(dict(
                     preset=label, rho_passive=rho, seed=seed,

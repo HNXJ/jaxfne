@@ -173,3 +173,33 @@ def test_broad_gate_runs_the_lane_family_after_the_broad_sweep(monkeypatch):
     rtg.gate_broad()
     assert calls.count("pytest_lanes") == 1
     assert calls[-2:] == ["pytest_broad", "pytest_lanes"]
+
+
+def test_empty_lane_discovery_fails_closed(monkeypatch):
+    _control_lanes(monkeypatch, [], {}, {})
+    try:
+        with pytest.raises(RuntimeError, match="no paper lanes discovered"):
+            rtg.gate_pytest_lanes()
+        assert rtg._OBSERVATIONS["pytest_lanes"]["status"] == "FAIL"
+    finally:
+        rtg.reset_observations()
+
+
+def test_empty_selected_lanes_fails_closed(monkeypatch):
+    _control_lanes(monkeypatch, ["a"], {"a": 0}, {})
+    try:
+        with pytest.raises(ValueError, match="no paper lanes selected"):
+            rtg.gate_pytest_lanes([])
+    finally:
+        rtg.reset_observations()
+
+
+@pytest.mark.parametrize("rc", [2, 3, 4, 124])
+def test_known_failing_does_not_mask_non_test_failure_rcs(monkeypatch, rc):
+    _control_lanes(monkeypatch, ["pcl"], {"pcl": rc}, {"pcl": "known test failure"})
+    try:
+        with pytest.raises(RuntimeError, match=f"pcl: rc={rc}"):
+            rtg.gate_pytest_lanes()
+        assert rtg._OBSERVATIONS["pytest_lanes"]["status"] == "FAIL"
+    finally:
+        rtg.reset_observations()

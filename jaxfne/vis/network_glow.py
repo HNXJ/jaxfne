@@ -121,6 +121,10 @@ def render_columns(d: Mapping[str, Any], stages: Sequence[Sequence[str]], th, cm
     matplotlib.use("Agg", force=False)
     import matplotlib.pyplot as plt
 
+    stages = [list(c) for c in stages if c]
+    if not stages:
+        raise ValueError("stages must contain at least one non-empty stage")
+
     accent = _ACCENT.get(th.name, th.block_edge)
     n_col = len(stages)
     tallest = max(len(c) for c in stages)

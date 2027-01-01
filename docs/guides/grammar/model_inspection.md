@@ -11,7 +11,7 @@ import jaxfne as jtfne
 
 model = jtfne.construct(...)  # however you build it
 
-jaxfne.vis.network_hspice(model, path="circuit.png")
+jtfne.vis.network_hspice(model, path="circuit.png")
 ```
 
 A block schematic: input left, output right, areas as blocks, layers as
@@ -27,7 +27,7 @@ to assert one the topology hides, and `title=` to add your own
 architecture notation.
 
 ```python
-jaxfne.vis.network_hspice(
+jtfne.vis.network_hspice(
     model,
     x="sound", y="Belt.supra",
     stages=[["Cochlea"], ["A1"], ["Belt"]],
@@ -40,8 +40,8 @@ jaxfne.vis.network_hspice(
 ## 2. Simulate, then see the activity
 
 ```python
-signals = jaxfne.simulate(model, duration_ms=1000)
-jaxfne.vis.network_raster(model, signals, dt_ms=0.1, path="raster.png")
+signals = jtfne.simulate(model, duration_ms=1000)
+jtfne.vis.network_raster(model, signals, dt_ms=0.1, path="raster.png")
 ```
 
 A spike raster with rows ordered area → layer → cell class, over a population-rate
@@ -51,7 +51,7 @@ figures stay directly comparable because one function computes row order.
 ![raster](../../_static/model_inspection/case2_three_area_raster_light.png)
 
 ```python
-jaxfne.vis.network_raster(
+jtfne.vis.network_raster(
     model, signals,
     window_ms=(0.0, 1000.0),     # default: the whole recording
     areas=["Cochlea", "A1"],     # default: every area, naturally ordered
@@ -63,7 +63,7 @@ jaxfne.vis.network_raster(
 ## 3. Build the atlas
 
 ```python
-jaxfne.vis.build_atlas(model, signals, out_dir="atlas/")
+jtfne.vis.build_atlas(model, signals, out_dir="atlas/")
 ```
 
 For the interactive seven-panel atlas this inspects toward, see the
@@ -79,7 +79,7 @@ identical under every theme.
 from jaxfne.vis.network_inspect import Theme, THEMES
 
 house = Theme(**{**THEMES["light"].__dict__, "name": "house", "background": "#fff8e7"})
-jaxfne.vis.network_hspice(model, theme=house)
+jtfne.vis.network_hspice(model, theme=house)
 ```
 
 ## Return values

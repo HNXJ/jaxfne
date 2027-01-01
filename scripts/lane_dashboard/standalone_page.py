@@ -10,22 +10,14 @@ two json files as supporting files (skill jaxfne-dashboard). Pattern copied from
 dashboard.
 """
 import argparse
+import html
 import json
+import os
 import shutil
+import tempfile
 from pathlib import Path
 
 SOURCES = ("lanes", "analyses")
-
-ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-ap.add_argument("--dash", type=Path, required=True, help="output folder of jaxfne_dashboard.py")
-ap.add_argument("--out", type=Path, required=True, help="folder for index.html, app.js and the datasets")
-a = ap.parse_args()
-here, dash, out = Path(__file__).resolve().parent, a.dash, a.out
-out.mkdir(parents=True, exist_ok=True)
-tpl = (here / "template" / "index.html").read_text(encoding="utf-8")
-ds = json.loads((dash / "doc_ds.json").read_text(encoding="utf-8"))
-stamp = ds["updated"]["at"]
-commit = ds["description"].rsplit("commit ", 1)[-1].rstrip(".")
 
 TOKENS = """
 :root{--font-anthropic-sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -83,17 +75,83 @@ window.dash = (function () {
 })();
 """ % json.dumps(list(SOURCES))
 
-page = (
-    '<meta charset="utf-8">\n<title>jaxfne Lane Dashboard</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
-    + "<style>" + TOKENS + "</style>\n"
-    + f'<p class="stamp">Read from the jaxfne repository at commit {commit}, {stamp}.</p>\n'
-    + "<script>" + SHIM + "</script>\n"
-    + tpl
-    + '\n<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>'
-    + '\n<script src="app.js"></script>\n'
-)
-(out / "index.html").write_text(page, encoding="utf-8", newline="\n")
-shutil.copyfile(here / "template" / "app.js", out / "app.js")
-for n in SOURCES:
-    shutil.copyfile(dash / f"{n}.json", out / f"{n}.json")
-print(f"wrote {out} (commit {commit}, {stamp})")
+def _reject_non_finite_constant(val: str) -> None:
+    raise ValueError(f"non-finite JSON constant rejected: {val}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"duplicate JSON key rejected: {key!r}")
+        out[key] = val
+    return out
+
+
+def _load_json_strict(path: Path) -> dict:
+    data = json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+    if not isinstance(data, dict):
+        raise ValueError(f"expected JSON object in {path}")
+    return data
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="\n",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_path = Path(tmp.name)
+            tmp.write(text)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_path, path)
+        tmp_path = None
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--dash", type=Path, required=True, help="output folder of jaxfne_dashboard.py")
+    ap.add_argument("--out", type=Path, required=True, help="folder for index.html, app.js and the datasets")
+    a = ap.parse_args(argv)
+    here, dash, out = Path(__file__).resolve().parent, a.dash, a.out
+    out.mkdir(parents=True, exist_ok=True)
+    tpl = (here / "template" / "index.html").read_text(encoding="utf-8")
+    ds = _load_json_strict(dash / "doc_ds.json")
+    stamp = str(ds["updated"]["at"])
+    commit = str(ds["description"]).rsplit("commit ", 1)[-1].rstrip(".")
+    safe_stamp = html.escape(stamp, quote=True)
+    safe_commit = html.escape(commit, quote=True)
+
+    page = (
+        '<meta charset="utf-8">\n<title>jaxfne Lane Dashboard</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
+        + "<style>" + TOKENS + "</style>\n"
+        + f'<p class="stamp">Read from the jaxfne repository at commit {safe_commit}, {safe_stamp}.</p>\n'
+        + "<script>" + SHIM + "</script>\n"
+        + tpl
+        + '\n<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>'
+        + '\n<script src="app.js"></script>\n'
+    )
+    _atomic_write_text(out / "index.html", page)
+    shutil.copyfile(here / "template" / "app.js", out / "app.js")
+    for n in SOURCES:
+        shutil.copyfile(dash / f"{n}.json", out / f"{n}.json")
+    print(f"wrote {out} (commit {commit}, {stamp})")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

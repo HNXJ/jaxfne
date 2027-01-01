@@ -17,11 +17,23 @@ import numpy as np
 
 from ..core import Signals
 from .core import (
+    _safe_abs_max,
+    _safe_scale,
+    _validate_positive_real,
     neuron_rows as _neuron_rows,
     prepare_static_plot_matrix,
     require_matplotlib,
     welch_psd,
 )
+
+
+def _first_present(mapping: dict[str, Any], *keys: str) -> Any:
+    """Return the first key whose value is not None (safe for array values)."""
+    for key in keys:
+        val = mapping.get(key)
+        if val is not None:
+            return val
+    return None
 
 
 def plot_laminar_field_interpolation(field_potential_tensor: jax.Array, grid_coords: dict) -> Any:
@@ -158,10 +170,15 @@ def spectrolaminar(signals: Signals, **kwargs: Any) -> Any:
         if not isinstance(signals, dict)
         else signals.get("metadata", {})
     )
-    dt_ms = float(meta.get("dt_ms", 0.05)) if isinstance(meta, dict) else 0.05
+    dt_ms_raw = meta.get("dt_ms", 0.05) if isinstance(meta, dict) else 0.05
+    dt_ms = _validate_positive_real(dt_ms_raw, "dt_ms")
     fs = 1000.0 / dt_ms  # Sampling frequency in Hz
 
     # Compute Power Spectral Density (PSD) via the shared Welch contract for each laminar contact
+    if lfp is None or lfp.size == 0 or not np.all(np.isfinite(lfp)):
+        raise ValueError("lfp_proxy must be non-empty and finite")
+    if csd is None or csd.size == 0 or not np.all(np.isfinite(csd)):
+        raise ValueError("csd_proxy must be non-empty and finite")
     freqs, psds = welch_psd(lfp, fs, nperseg=256)
 
     # Slice frequency axis to neurophysiologically relevant band (0 to 150 Hz)
@@ -229,7 +246,7 @@ def spectrolaminar(signals: Signals, **kwargs: Any) -> Any:
     ax2.set_xlabel("Frequency (Hz)", fontsize=10)
     ax2.grid(True, linestyle="--", alpha=0.3)
     cbar2 = fig.colorbar(im2, ax=ax2)
-    cbar2.set_label("Power (dB-proxy)", fontsize=9)
+    cbar2.set_label("Power (proxy)", fontsize=9)
 
     fig.suptitle(
         "jaxfne Spectrolaminar Profile  |  Status: Simulated Laminar Proxy Readout",
@@ -267,15 +284,16 @@ def bandpower(
         }
 
     lfp_arr = prepare_static_plot_matrix(_signals_lfp(signals))
-    if not np.all(np.isfinite(lfp_arr)):
-        lfp_arr = np.nan_to_num(lfp_arr, nan=0.0, posinf=0.0, neginf=0.0)
+    if lfp_arr.size == 0 or not np.all(np.isfinite(lfp_arr)):
+        raise ValueError("lfp_proxy must be non-empty and finite")
 
     meta = (
         getattr(signals, "metadata", {})
         if not isinstance(signals, dict)
         else signals.get("metadata", {})
     )
-    dt_ms = float(meta.get("dt_ms", 0.1)) if isinstance(meta, dict) else 0.1
+    dt_ms_raw = meta.get("dt_ms", 0.1) if isinstance(meta, dict) else 0.1
+    dt_ms = _validate_positive_real(dt_ms_raw, "dt_ms")
     fs = 1000.0 / dt_ms
     freqs, pxx = welch_psd(lfp_arr, fs, nperseg=256)
 
@@ -428,10 +446,10 @@ def connectivity(
         return fig
 
     W_np = prepare_static_plot_matrix(W)
-    if not np.all(np.isfinite(W_np)):
-        W_np = np.nan_to_num(W_np, nan=0.0, posinf=0.0, neginf=0.0)
+    if W_np.size == 0 or not np.all(np.isfinite(W_np)):
+        raise ValueError("weight matrix W must be non-empty and finite")
 
-    vmax = float(np.nanmax(np.abs(W_np))) or 1.0
+    vmax = float(np.max(np.abs(W_np))) or 1.0
     fig, ax = plt.subplots(figsize=figsize)
     im = ax.imshow(W_np, cmap=colormap, vmin=-vmax, vmax=vmax, aspect="auto")
     fig.colorbar(im, ax=ax, label="Weight (proxy a.u.)")
@@ -443,8 +461,8 @@ def connectivity(
         ax.set_yticklabels(cell_type_labels, fontsize=7)
 
     ax.set_title("Recurrent connectivity W (proxy weight structure)", fontsize=11)
-    ax.set_xlabel("Target neuron")
-    ax.set_ylabel("Source neuron")
+    ax.set_xlabel("Source neuron (pre-synaptic)")
+    ax.set_ylabel("Target neuron (post-synaptic)")
     fig.tight_layout()
     return fig
 
@@ -702,16 +720,12 @@ def objective_report(
     if hasattr(tune_result_or_history, "summary"):
         summary = tune_result_or_history.summary
         if isinstance(summary, dict):
-            history = (
-                summary.get("score_history")
-                or summary.get("objective_history")
-                or summary.get("loss_history")
+            history = _first_present(
+                summary, "score_history", "objective_history", "loss_history"
             )
     elif isinstance(tune_result_or_history, dict):
-        history = (
-            tune_result_or_history.get("score_history")
-            or tune_result_or_history.get("objective_history")
-            or tune_result_or_history.get("loss_history")
+        history = _first_present(
+            tune_result_or_history, "score_history", "objective_history", "loss_history"
         )
     if history is None:
         try:
@@ -723,8 +737,6 @@ def objective_report(
 
     if history is not None:
         history_arr = prepare_static_plot_matrix(history)
-        if not np.all(np.isfinite(history_arr)):
-            history_arr = np.nan_to_num(history_arr, nan=np.nan)
         iters = np.arange(len(history_arr))
         ax = axes[0, 0]
         ax.plot(iters, history_arr, "o-", color="steelblue", ms=4, lw=1.5)
@@ -820,7 +832,7 @@ def spectrolaminar_suite(
     except ValueError:
         lfp_arr = None
 
-    if lfp_arr is not None and np.isfinite(np.sum(lfp_arr)):
+    if lfp_arr is not None and lfp_arr.size > 0 and np.all(np.isfinite(lfp_arr)):
         im1 = axes[1].imshow(
             lfp_arr.T,
             aspect="auto",
@@ -840,8 +852,8 @@ def spectrolaminar_suite(
     except ValueError:
         csd_arr = None
 
-    if csd_arr is not None and np.isfinite(np.sum(csd_arr)):
-        vmax = float(np.nanmax(np.abs(csd_arr))) or 1.0
+    if csd_arr is not None and csd_arr.size > 0 and np.all(np.isfinite(csd_arr)):
+        vmax = float(np.max(np.abs(csd_arr))) or 1.0
         im2 = axes[2].imshow(
             csd_arr.T,
             aspect="auto",
@@ -858,12 +870,14 @@ def spectrolaminar_suite(
         )
         axes[2].set_title("CSD-proxy contacts")
 
-    if lfp_arr is not None and np.isfinite(np.sum(lfp_arr)):
-        dt_ms = (
-            float(getattr(signals, "metadata", {}).get("dt_ms", 0.1))
-            if hasattr(signals, "metadata")
-            else 0.1
+    if lfp_arr is not None and lfp_arr.size > 0 and np.all(np.isfinite(lfp_arr)):
+        meta = (
+            signals.get("metadata", {})
+            if isinstance(signals, dict)
+            else getattr(signals, "metadata", {})
         )
+        dt_ms_raw = meta.get("dt_ms", 0.1) if isinstance(meta, dict) else 0.1
+        dt_ms = _validate_positive_real(dt_ms_raw, "dt_ms")
         fs = 1000.0 / dt_ms
         nperseg = psd_nperseg if psd_nperseg is not None else 512
         freqs, pxx = welch_psd(lfp_arr, fs, nperseg=int(nperseg))
@@ -883,8 +897,8 @@ def spectrolaminar_suite(
     except ValueError:
         eeg_y = None
 
-    if eeg_y is not None and np.isfinite(np.sum(eeg_y)):
-        scale = np.nanstd(eeg_y) or 1.0
+    if eeg_y is not None and eeg_y.size > 0 and np.all(np.isfinite(eeg_y)):
+        scale = _safe_scale(eeg_y)
         for ch in range(eeg_y.shape[1]):
             axes[4].plot(time_ms, eeg_y[:, ch] / scale + ch)
         axes[4].set_title("EEG-proxy")
@@ -900,15 +914,15 @@ def spectrolaminar_suite(
     except ValueError:
         src = None
 
-    if src is not None and np.isfinite(np.sum(src)):
+    if src is not None and src.size > 0 and np.all(np.isfinite(src)):
         emm_cost = spikes_mean + np.mean(np.abs(src), axis=1)
         if lfp_arr is not None:
             emm_cost = emm_cost + np.mean(lfp_arr * lfp_arr, axis=1)
-        emm_cost = emm_cost / max(float(np.nanmax(np.abs(emm_cost))), 1e-12)
+        emm_cost = emm_cost / _safe_abs_max(emm_cost)
         axes[5].plot(time_ms, emm_cost)
         axes[5].set_title("EMM-proxy")
     else:
-        axes[5].plot(time_ms, spikes_mean / max(float(np.nanmax(spikes_mean)), 1e-12))
+        axes[5].plot(time_ms, spikes_mean / _safe_abs_max(spikes_mean))
         axes[5].set_title("EMM-proxy (fallback: spike rate)")
     axes[5].set_xlabel("Time (ms)")
 

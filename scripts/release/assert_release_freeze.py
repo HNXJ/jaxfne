@@ -30,12 +30,42 @@ import sys
 from pathlib import Path
 
 
-def run_cmd(args):
+def _reject_json_constant(token: str) -> None:
+    raise ValueError(f"non-standard JSON constant {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj: dict[str, object] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _loads_strict_json(text: str) -> object:
+    return json.loads(
+        text,
+        parse_constant=_reject_json_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
+def run_cmd(args: list[str], *, timeout: int = 60) -> tuple[int, str, str]:
     try:
-        res = subprocess.run(args, capture_output=True, text=True, check=True)
-        return res.stdout.strip()
-    except Exception:
-        return ""
+        res = subprocess.run(
+            args,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+            timeout=timeout,
+        )
+        return res.returncode, res.stdout.strip(), res.stderr.strip()
+    except subprocess.TimeoutExpired:
+        return 124, "", f"command timed out after {timeout}s: {' '.join(args)}"
+    except OSError as exc:
+        return 127, "", f"command failed to run ({' '.join(args)}): {exc}"
 
 
 def read_freeze_from_agents_md():
@@ -81,17 +111,34 @@ def read_freeze_from_agents_md():
 
 
 def read_freeze_from_lockfile():
-    """Read release freeze state from .release_target.json if present."""
+    """Read release freeze state from .release_target.json if present.
+
+    Raises ValueError if the lockfile exists and cannot be parsed strictly
+    or has invalid field types.
+    """
     lock_path = Path(".release_target.json")
     if not lock_path.exists():
         return None, ""
     try:
-        data = json.loads(lock_path.read_text())
-        freeze_active = data.get("release_freeze", None)
-        intended_sha = data.get("intended_release_sha", "")
-        return freeze_active, intended_sha
-    except Exception:
-        return None, ""
+        data = _loads_strict_json(lock_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        raise ValueError(f"Corrupt .release_target.json: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError("Corrupt .release_target.json: top level must be a JSON object")
+    freeze_active = data.get("release_freeze", None)
+    if freeze_active is not None and not isinstance(freeze_active, bool):
+        raise ValueError(
+            f"Corrupt .release_target.json: release_freeze must be a boolean, got {type(freeze_active).__name__}"
+        )
+    intended_sha = data.get("intended_release_sha", "")
+    if intended_sha is None:
+        intended_sha = ""
+    elif not isinstance(intended_sha, str):
+        raise ValueError(
+            "Corrupt .release_target.json: intended_release_sha must be a string, "
+            f"got {type(intended_sha).__name__}"
+        )
+    return freeze_active, intended_sha
 
 
 def main():
@@ -99,7 +146,11 @@ def main():
     parser.parse_args()
 
     # Sources of freeze state (lockfile takes priority if present)
-    lock_freeze, lock_sha = read_freeze_from_lockfile()
+    try:
+        lock_freeze, lock_sha = read_freeze_from_lockfile()
+    except ValueError as exc:
+        print(f"ERROR: {exc}")
+        sys.exit(2)
     agents_freeze, agents_sha = read_freeze_from_agents_md()
 
     # Resolve freeze state: lockfile overrides artifacts/AGENTS.md
@@ -127,22 +178,32 @@ def main():
     if not intended_sha:
         errors.append("Release freeze is active but intended_release_sha is not declared")
     else:
-        run_cmd(["git", "fetch", "origin", "--prune"])
+        fetch_rc, _, fetch_err = run_cmd(["git", "fetch", "origin", "--prune"])
+        if fetch_rc != 0:
+            errors.append(f"git fetch origin --prune failed (exit {fetch_rc}): {fetch_err}")
 
-        head_sha = run_cmd(["git", "rev-parse", "HEAD"])
-        origin_main_sha = run_cmd(["git", "rev-parse", "origin/main"])
-
-        if head_sha != intended_sha:
+        head_rc, head_sha, head_err = run_cmd(["git", "rev-parse", "HEAD"])
+        if head_rc != 0 or not head_sha:
+            errors.append(f"Could not resolve HEAD SHA (exit {head_rc}): {head_err}")
+        elif head_sha != intended_sha:
             errors.append(
                 f"HEAD ({head_sha}) != intended_release_sha ({intended_sha})"
             )
-        if origin_main_sha and origin_main_sha != intended_sha:
+
+        origin_rc, origin_main_sha, origin_err = run_cmd(["git", "rev-parse", "origin/main"])
+        if origin_rc != 0 or not origin_main_sha:
+            errors.append(
+                f"Could not resolve origin/main SHA (exit {origin_rc}): {origin_err}"
+            )
+        elif origin_main_sha != intended_sha:
             errors.append(
                 f"origin/main ({origin_main_sha}) != intended_release_sha ({intended_sha})"
             )
 
-        git_status = run_cmd(["git", "status", "--porcelain"])
-        if git_status:
+        status_rc, git_status, status_err = run_cmd(["git", "status", "--porcelain"])
+        if status_rc != 0:
+            errors.append(f"git status --porcelain failed (exit {status_rc}): {status_err}")
+        elif git_status:
             errors.append(f"Working tree is dirty during release freeze: {git_status[:80]!r}")
 
     if errors:

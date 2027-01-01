@@ -200,7 +200,7 @@ by `project_laminar_sources` / `project_sources_to_laminar_field`.
 - `.kernel_matrix` -> `kernel`
 
 **Note:** `lfp_proxy` and `phi_e_proxy` are currently the same array
-(`jaxfne/fields/proxy.py:169-170` sets `lfp_proxy = source_proxy` then
+(`jaxfne/fields/proxy.py:323-324` sets `lfp_proxy = source_proxy` then
 `phi_e_proxy = lfp_proxy`). The module does not yet separate an LFP
 readout from the raw potential proxy. `csd_proxy` is distinct,
 computed from `phi_e_proxy` via `csd_tensor`.

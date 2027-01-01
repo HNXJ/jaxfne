@@ -47,6 +47,10 @@ from jaxfne import (  # noqa: E402
     configuration,
     construct,
 )
+
+assert "site-packages" not in sys.modules["jaxfne"].__file__, (
+    "P-025: expected the repo jaxfne on sys.path, not site-packages"
+)
 from jaxfne.emitters import (  # noqa: E402
     simulate_edge_recurrent_izhikevich,
     simulate_eig_izhikevich,

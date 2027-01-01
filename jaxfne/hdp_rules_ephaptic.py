@@ -95,7 +95,11 @@ def _host_array(value):
     return arr
 
 
-def _check_scalar(name, value):
+def _target_float_dtype():
+    return np.float64 if bool(jax.config.jax_enable_x64) else np.float32
+
+
+def _check_scalar(name, value, *, target_dtype=None):
     """Return ``value`` as a float when it is a finite real number; a traced real value passes."""
     if _holds_tracer(value):
         arr = jnp.asarray(value)
@@ -107,15 +111,29 @@ def _check_scalar(name, value):
     out = float(arr) if arr.ndim == 0 and _is_real(arr.dtype) else None
     if out is None or not np.isfinite(out):
         raise ValueError(f"ephaptic_field {name} must be a finite real number, got {value!r}")
+    if target_dtype is not None:
+        with np.errstate(over="ignore"):
+            cast = np.asarray(out, dtype=np.dtype(target_dtype))
+        if not np.isfinite(cast):
+            raise ValueError(
+                f"ephaptic_field {name} must be finite in {np.dtype(target_dtype)}, got {value!r}"
+            )
     return out
 
 
-def _check_finite_real(name, value):
+def _check_finite_real(name, value, *, target_dtype=None):
     """Refuse a value of any shape that is not real or, when fixed, not finite."""
     traced = _holds_tracer(value)
     arr = jnp.asarray(value) if traced else _host_array(value)
     if not _is_real(arr.dtype) or (not traced and not np.all(np.isfinite(arr))):
         raise ValueError(f"ephaptic_field {name} must be real and finite, got {arr.dtype} {value!r}")
+    if not traced and target_dtype is not None:
+        with np.errstate(over="ignore"):
+            cast = np.asarray(arr, dtype=np.dtype(target_dtype))
+        if not np.all(np.isfinite(cast)):
+            raise ValueError(
+                f"ephaptic_field {name} must be finite in {np.dtype(target_dtype)}, got {value!r}"
+            )
 
 
 def _check_n(n):
@@ -185,16 +203,16 @@ def ephaptic_rule_params(kernel, *, alpha, v_rest):
     missing = [k for k in _KERNEL_KEYS if k not in kernel]
     if missing:
         raise ValueError(f"kernel lacks {missing}; build it with ephaptic_kernel")
-    alpha = _check_scalar("alpha", alpha)
-    v_rest = _check_scalar("v_rest", v_rest)
+    target_dtype = _target_float_dtype()
+    alpha = _check_scalar("alpha", alpha, target_dtype=target_dtype)
+    v_rest = _check_scalar("v_rest", v_rest, target_dtype=target_dtype)
     ids = {k: _check_ids(k, kernel[k]) for k in ("src", "dst")}
     _check_weight(kernel["weight"])
     # Fixed arrays stay concrete inside jit, so the rule can check them there as well.
     arrays = {
         "src": _asarray_fixed(kernel["src"], jnp.int32),
         "dst": _asarray_fixed(kernel["dst"], jnp.int32),
-        "weight": _asarray_fixed(
-            kernel["weight"], jnp.float64 if bool(jax.config.jax_enable_x64) else jnp.float32),
+        "weight": _asarray_fixed(kernel["weight"], jnp.dtype(target_dtype)),
     }
     _check_weight(arrays["weight"])  # a finite float64 weight may overflow float32
     lengths = {k: a.shape for k, a in arrays.items() if k != "weight" or a.ndim > 0}
@@ -213,16 +231,21 @@ def ephaptic_rule_params(kernel, *, alpha, v_rest):
 
 def ephaptic_field(v, *, src, dst, weight, alpha, v_rest):
     """``Phi = alpha * M (v - v_rest)`` by segment sum over the kernel pairs."""
+    alpha_arr = jnp.asarray(alpha, v.dtype)
+    is_zero = alpha_arr == jnp.asarray(0.0, v.dtype)
     contrib = jnp.asarray(weight, v.dtype) * (v[src] - jnp.asarray(v_rest, v.dtype))
-    return jnp.asarray(alpha, v.dtype) * jax.ops.segment_sum(contrib, dst, num_segments=v.shape[0])
+    raw = jax.ops.segment_sum(contrib, dst, num_segments=v.shape[0])
+    safe_raw = jnp.where(is_zero & ~jnp.isfinite(raw), jnp.asarray(0.0, v.dtype), raw)
+    return alpha_arr * safe_raw
 
 
 def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     p = ctx.rule_params
     if any(p[k] is None for k in (*_KERNEL_KEYS, "v_rest")):
         raise ValueError("ephaptic_field needs src, dst, weight and v_rest; use ephaptic_rule_params")
-    _check_finite_real("alpha", p["alpha"])
-    _check_finite_real("v_rest", p["v_rest"])
+    target_dtype = np.dtype(ctx.v.dtype)
+    _check_finite_real("alpha", p["alpha"], target_dtype=target_dtype)
+    _check_finite_real("v_rest", p["v_rest"], target_dtype=target_dtype)
     _check_weight(p["weight"])
     n_model = int(ctx.n_neurons)
     n_kernel = _check_n(p.get("n"))

@@ -18,6 +18,9 @@ def plot_stdp_adaptation_suite(
     stimulus: np.ndarray,
     fig_dir: str,
     prefix: str = "",
+    *,
+    dt_ms: float = 0.5,
+    downsample: int = 10,
 ) -> None:
     """Generate and save the standard STDP adaptation visualization figures.
 
@@ -25,12 +28,18 @@ def plot_stdp_adaptation_suite(
     """
     import os
     import matplotlib.pyplot as plt
+    from .core import _validate_positive_real
+
+    dt_ms_f = _validate_positive_real(dt_ms, "dt_ms")
+    if isinstance(downsample, bool) or not isinstance(downsample, (int, np.integer)) or int(downsample) < 1:
+        raise ValueError(f"downsample must be a positive integer; got {downsample!r}")
+    downsample_i = int(downsample)
     os.makedirs(fig_dir, exist_ok=True)
 
     _ = trajectories["vm"]  # not plotted here, but required to be present in trajectories
     spk = trajectories["spk"]
-    dt_ms = 0.5 * 10  # Accounts for downsampling of 10
-    times = np.arange(spk.shape[0]) * dt_ms / 1000.0
+    eff_dt_ms = dt_ms_f * downsample_i  # Accounts for downsampling
+    times = np.arange(spk.shape[0]) * eff_dt_ms / 1000.0
 
     # 1. Raster
     fig, ax = plt.subplots(figsize=(11, 6))
@@ -47,10 +56,10 @@ def plot_stdp_adaptation_suite(
     bin_size_ms = 100.0
     from .._signals import _grid_step_index
 
-    bin_steps = _grid_step_index(bin_size_ms, dt_ms)
+    bin_steps = _grid_step_index(bin_size_ms, eff_dt_ms)
     rates = []
     for i in range(0, spk.shape[0], bin_steps):
-        rates.append(np.mean(spk[i:i + bin_steps]) * 1000.0 / dt_ms)
+        rates.append(np.mean(spk[i:i + bin_steps]) * 1000.0 / eff_dt_ms)
     ax.plot(np.arange(len(rates)) * bin_size_ms / 1000.0, rates, color="blue")
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Firing Rate (Hz)")
@@ -58,9 +67,11 @@ def plot_stdp_adaptation_suite(
     plt.savefig(os.path.join(fig_dir, f"{prefix}population_rates.png"), dpi=100)
     plt.close()
 
-    # 3. Stimulus Trace (First 2000 points of downsampled, equivalent to first 10s)
+    # 3. Stimulus Trace (First 2000 points of downsampled, equivalent to first 10s at default dt/downsample)
     fig, ax = plt.subplots(figsize=(11, 6))
-    ax.plot(times[:2000], stimulus[:2000 * 10:10], color="orange")
+    stim_ds = np.asarray(stimulus)[::downsample_i]
+    n_stim = min(len(times), len(stim_ds), 2000)
+    ax.plot(times[:n_stim], stim_ds[:n_stim], color="orange")
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Drive Current (a.u.)")
     ax.set_title("Triangular Stimulus Drive")

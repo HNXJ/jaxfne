@@ -34,6 +34,8 @@ from __future__ import annotations
 import math
 from typing import Any, Optional
 
+import numpy as np
+
 from .._param_handles import (
     HANDLE_SCHEME_VERSION,
     get_parameter,
@@ -55,6 +57,69 @@ from .core import (
 _HANDLE_OPTAX_SURROGATES = frozenset({"soft_rate"})
 
 
+def _is_bool_scalar(value: Any) -> bool:
+    if isinstance(value, (bool, np.bool_)):
+        return True
+    dtype = getattr(value, "dtype", None)
+    return dtype is not None and getattr(dtype, "kind", None) == "b"
+
+
+def _as_finite_real_scalar(value: Any, label: str) -> float:
+    """Convert a real scalar to a finite Python float; reject bool, complex, text, object, non-scalar."""
+    if _is_bool_scalar(value):
+        raise ValueError(f"{label} must be a finite real scalar, not bool; got {value!r}")
+    if isinstance(value, (str, bytes, bytearray, complex)):
+        raise ValueError(f"{label} must be a finite real scalar; got {value!r}")
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None and getattr(dtype, "kind", None) not in ("i", "u", "f"):
+        raise ValueError(f"{label} must be a finite real scalar; got {value!r}")
+    ndim = getattr(value, "ndim", None)
+    if ndim is not None and ndim != 0:
+        raise ValueError(f"{label} must be a scalar finite real value; got shape {tuple(value.shape)}")
+    try:
+        out = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{label} must be a finite real scalar; got {value!r}") from exc
+    if not math.isfinite(out):
+        raise ValueError(f"{label} must be finite; got {value!r}")
+    return out
+
+
+def _as_strict_int(value: Any, label: str, *, min_value: Optional[int] = 0) -> int:
+    """Convert a strict non-bool integer scalar, optionally enforcing ``>= min_value``."""
+    if _is_bool_scalar(value):
+        raise ValueError(f"{label} must be an int, not bool; got {value!r}")
+    if isinstance(value, (str, bytes, bytearray, complex, float)):
+        raise ValueError(f"{label} must be an int; got {value!r}")
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None and getattr(dtype, "kind", None) not in ("i", "u"):
+        raise ValueError(f"{label} must be an int; got {value!r}")
+    ndim = getattr(value, "ndim", None)
+    if ndim is not None and ndim != 0:
+        raise ValueError(f"{label} must be a scalar int; got shape {tuple(value.shape)}")
+    try:
+        out = int(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{label} must be an int; got {value!r}") from exc
+    if out != value or (min_value is not None and out < min_value):
+        bound_msg = f" >= {min_value}" if min_value is not None else ""
+        raise ValueError(f"{label} must be an int{bound_msg}; got {value!r}")
+    return out
+
+
+def _copy_group_indices(value: Any) -> Any:
+    """Return a detached copy of a mutable group index sequence/array."""
+    if isinstance(value, (list, tuple, range, set, frozenset)):
+        return list(value)
+    if isinstance(value, bytearray):
+        return bytearray(value)
+    if hasattr(value, "tolist") and hasattr(value, "shape"):
+        return value.tolist()
+    if hasattr(value, "copy"):
+        return value.copy()
+    return value
+
+
 def _normalize_handle_bounds(
     parameters: Any,
 ) -> dict[str, tuple]:
@@ -67,18 +132,16 @@ def _normalize_handle_bounds(
     normalized: dict[str, tuple] = {}
     for path, bounds in parameters.items():
         parse_handle(path)  # ValueError names the path when unknown
-        try:
-            items = list(bounds)
-        except TypeError as exc:
+        if not isinstance(bounds, (tuple, list)):
             raise ValueError(
                 f"Parameter path {path!r} needs a scalar (lo, hi) bound pair; "
                 f"got {bounds!r}"
-            ) from exc
-        if len(items) == 2:
-            lo_raw, hi_raw = items
+            )
+        if len(bounds) == 2:
+            lo_raw, hi_raw = bounds
             scale = "linear"
-        elif len(items) == 3:
-            lo_raw, hi_raw, scale = items
+        elif len(bounds) == 3:
+            lo_raw, hi_raw, scale = bounds
         else:
             raise ValueError(
                 f"Parameter path {path!r} needs a scalar (lo, hi) bound pair; "
@@ -89,30 +152,20 @@ def _normalize_handle_bounds(
                 f"Parameter path {path!r} has unknown bound scale {scale!r}; "
                 'expected "linear" or "log"'
             )
-        try:
-            lo, hi = float(lo_raw), float(hi_raw)
-        except (TypeError, ValueError) as exc:
-            raise ValueError(
-                f"Parameter path {path!r} needs a scalar (lo, hi) bound pair; "
-                f"got {bounds!r}"
-            ) from exc
+        lo = _as_finite_real_scalar(lo_raw, f"Parameter path {path!r} lower bound")
+        hi = _as_finite_real_scalar(hi_raw, f"Parameter path {path!r} upper bound")
         if scale == "log":
-            if not (math.isfinite(lo) and math.isfinite(hi) and 0.0 < lo < hi):
+            if not (0.0 < lo < hi):
                 raise ValueError(
                     f"Parameter path {path!r} has log-scale bounds needing "
                     f"finite 0 < lo < hi; got {bounds!r}"
                 )
             normalized[str(path)] = (lo, hi, scale)
         else:
-            if not (math.isfinite(lo) and math.isfinite(hi)):
+            if not (lo < hi):
                 raise ValueError(
-                    f"Parameter path {path!r} has non-finite bounds {(lo, hi)!r}"
-                )
-            if hi < lo:
-                lo, hi = hi, lo
-            if hi == lo:
-                raise ValueError(
-                    f"Parameter path {path!r} has degenerate bounds {(lo, hi)!r}"
+                    f"Parameter path {path!r} has linear-scale bounds needing "
+                    f"finite lo < hi; got {bounds!r}"
                 )
             normalized[str(path)] = (lo, hi)
     return normalized
@@ -157,8 +210,11 @@ def _rate_targets_groups(objective: Any) -> tuple[dict, dict]:
     for gate_spec in getattr(objective, "gates", []):
         meta = gate_spec.get("metadata", {}) if isinstance(gate_spec, dict) else {}
         if "groups" in meta and "targets_hz" in meta:
-            groups = dict(meta["groups"])
-            targets_hz = {k: float(v) for k, v in meta["targets_hz"].items()}
+            groups = {k: _copy_group_indices(v) for k, v in meta["groups"].items()}
+            targets_hz = {
+                k: _as_finite_real_scalar(v, f"targets_hz[{k!r}]")
+                for k, v in meta["targets_hz"].items()
+            }
             break
     return groups, targets_hz
 
@@ -264,6 +320,9 @@ def _evaluate_handle_candidate(
         reasons.append("failed_objective_gates")
     if not math.isfinite(score):
         reasons.append("non_finite_loss")
+    if not gates_pass or not math.isfinite(score):
+        score = float("inf")
+        candidate_report = {**candidate_report, "score_status": "positive_infinity"}
     return score, {**candidate_report, "rejection_reasons": reasons}, candidate_model
 
 
@@ -271,8 +330,9 @@ def _handle_initial_midpoint(bounds: tuple) -> float:
     """Arithmetic midpoint for linear bounds, geometric mean for log bounds."""
     lo, hi = float(bounds[0]), float(bounds[1])
     if len(bounds) > 2 and bounds[2] == "log":
-        return math.sqrt(lo * hi)
-    return 0.5 * (lo + hi)
+        return math.exp(0.5 * (math.log(lo) + math.log(hi)))
+    half_diff = 0.5 * (hi - lo)
+    return lo + half_diff if math.isfinite(half_diff) else 0.5 * lo + 0.5 * hi
 
 
 def _tune_handles_blackbox(
@@ -357,16 +417,18 @@ def _tune_handles_blackbox(
     best_parameters = agsdr_result["best_parameters"]
     best_score = agsdr_result["best_score"]
     generation_records = agsdr_result["generation_records"]
-    best_model = _apply_handle_values(model, best_parameters) if best_parameters else model
+    has_accepted_best = bool(best_parameters) and math.isfinite(best_score)
+    best_model = _apply_handle_values(model, best_parameters) if has_accepted_best else model
+    reported_parameters = best_parameters if has_accepted_best else {}
 
     report = {
         **base_report,
-        "same_model_unchanged": False,
+        "same_model_unchanged": not has_accepted_best,
         "tuning_status": "handles_blackbox_agsdr_v0.1",
-        "acceptance_decision": "ACCEPT_CANDIDATE" if math.isfinite(best_score) else "REVISE",
-        "best_parameters": best_parameters,
-        "theta_best": best_parameters,
-        "best_score": _finite_or_none(best_score),
+        "acceptance_decision": "ACCEPT_CANDIDATE" if has_accepted_best else "REVISE",
+        "best_parameters": reported_parameters,
+        "theta_best": reported_parameters,
+        "best_score": _finite_or_none(best_score) if has_accepted_best else None,
         "generation_records": generation_records,
         "all_scores": agsdr_result["all_scores"],
         "n_candidates_evaluated": len(agsdr_result["all_scores"]),
@@ -381,8 +443,8 @@ def _tune_handles_blackbox(
         ],
     }
     return TuneResult(
-        best_parameters=best_parameters,
-        best_score=float(best_score) if math.isfinite(best_score) else float("inf"),
+        best_parameters=reported_parameters,
+        best_score=float(best_score) if has_accepted_best else float("inf"),
         history=generation_records,
         summary=json_safe(report),
         model=best_model,
@@ -438,9 +500,20 @@ def _tune_handles_soft_rate_optax(
     names = sorted(bounds)
     lo = jnp.asarray([bounds[name][0] for name in names], dtype=jnp.float32)
     hi = jnp.asarray([bounds[name][1] for name in names], dtype=jnp.float32)
-    theta = jnp.asarray(
-        [0.5 * (bounds[name][0] + bounds[name][1]) for name in names],
-        dtype=jnp.float32,
+    if not (bool(jnp.all(jnp.isfinite(lo))) and bool(jnp.all(jnp.isfinite(hi)))):
+        raise ValueError(
+            f"soft-rate handle gradient loop bounds overflow float32: {bounds!r}"
+        )
+    if not bool(jnp.all(hi > lo)):
+        raise ValueError(
+            f"soft-rate handle gradient loop bounds collapse or invert in float32: {bounds!r}"
+        )
+    half_f32 = jnp.asarray(0.5, dtype=jnp.float32)
+    half_span = half_f32 * (hi - lo)
+    theta = jnp.where(
+        jnp.isfinite(half_span),
+        lo + half_span,
+        half_f32 * lo + half_f32 * hi,
     )
     rate_options = _soft_rate_options(objective)
 
@@ -480,16 +553,18 @@ def _tune_handles_soft_rate_optax(
         for item in raw_history
     ]
 
-    best_model = _apply_handle_values(
-        model, {name: value for name, value in zip(names, best_theta)}
+    has_finite_best = math.isfinite(best_loss)
+    reported_parameters = dict(zip(names, best_theta)) if has_finite_best else {}
+    best_model = (
+        _apply_handle_values(model, reported_parameters) if has_finite_best else model
     )
     report = {
         **base_report,
-        "same_model_unchanged": False,
+        "same_model_unchanged": not has_finite_best,
         "tuning_status": "handles_differentiable_soft_rate_loop_v0.1",
-        "acceptance_decision": "ACCEPT_CANDIDATE" if math.isfinite(best_loss) else "REVISE",
-        "best_parameter_value": dict(zip(names, best_theta)),
-        "best_score": best_loss if math.isfinite(best_loss) else None,
+        "acceptance_decision": "ACCEPT_CANDIDATE" if has_finite_best else "REVISE",
+        "best_parameter_value": reported_parameters,
+        "best_score": best_loss if has_finite_best else None,
         "tuning_path": "handles_differentiable_soft_rate_surrogate",
         "surrogate": "soft_rate",
         "gradient_history": history,
@@ -501,8 +576,8 @@ def _tune_handles_soft_rate_optax(
         ],
     }
     return TuneResult(
-        best_parameters=dict(zip(names, best_theta)),
-        best_score=best_loss if math.isfinite(best_loss) else float("inf"),
+        best_parameters=reported_parameters,
+        best_score=best_loss if has_finite_best else float("inf"),
         history=history,
         summary=json_safe(report),
         model=best_model,
@@ -660,18 +735,30 @@ def tune_handles(
     """
     from .._model import TuneResult
 
+    if objective is not None and objectives is not None:
+        raise ValueError(
+            "Pass either 'objectives' (public) or 'objective' (legacy), not both"
+        )
     if objectives is not None:
         objective = objectives
     elif objective is None:
         raise ValueError(
             "Either 'objective' (legacy) or 'objectives' (public) must be provided"
         )
+    seed = _as_strict_int(seed, "seed", min_value=None)
+    generations = _as_strict_int(generations, "generations", min_value=1)
+    population_size = _as_strict_int(population_size, "population_size", min_value=1)
+    steps = _as_strict_int(steps, "steps", min_value=0)
     if optimizer is None:
         from .core import agsdr as _agsdr_factory
 
         optimizer = _agsdr_factory()
     spec = _resolve_optimizer(optimizer)
-    sim = simulation or Simulation(duration_ms=10.0, dt_ms=0.1, seed=seed)
+    sim = (
+        Simulation(duration_ms=10.0, dt_ms=0.1, seed=seed)
+        if simulation is None
+        else simulation
+    )
     bounds = _normalize_handle_bounds(parameters)
     paths = sorted(bounds)
     for path in paths:
@@ -697,7 +784,7 @@ def tune_handles(
         unavailable = _optax_unavailable_result(base_report, model, strict)
         if unavailable is not None:
             return unavailable
-        n_steps = max(0, int(steps))
+        n_steps = steps
         if n_steps <= 0:
             report = {
                 **base_report,
@@ -752,6 +839,11 @@ def tune_handles(
             )
             if handled is not None:
                 return handled
+            raise ValueError(
+                f"Gradient tuning of parameter path {paths[0]!r} requires an explicit "
+                "surrogate=\"soft_rate\" for this objective; the exact single-handle "
+                "gradient loop does not apply"
+            )
         return _tune_handles_soft_rate_optax(
             model=model,
             simulation=sim,

@@ -8,6 +8,7 @@ perturbation offset is applied (no ongoing forcing)? See
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from typing import Any, Literal, Mapping, Sequence
 
 import jax
@@ -18,6 +19,30 @@ from jaxfne.emitters import EdgeList, IzhikevichParams, simulate_edge_recurrent_
 
 DecoderObservationKind = Literal["H", "X", "XH"]
 PRIMARY_DECODER_KINDS: tuple[DecoderObservationKind, ...] = ("H", "X", "XH")
+
+
+def _is_nonbool_int(value: Any) -> bool:
+    return isinstance(value, (int, np.integer)) and not isinstance(value, bool)
+
+
+def _is_finite_real(value: Any) -> bool:
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float, np.number))
+        and math.isfinite(float(value))
+    )
+
+
+def _validate_positive_int(value: Any, name: str) -> int:
+    if not _is_nonbool_int(value) or int(value) < 1:
+        raise ValueError(f"{name} must be an integer >= 1; got {value!r}")
+    return int(value)
+
+
+def _validate_positive_real(value: Any, name: str) -> float:
+    if not _is_finite_real(value) or float(value) <= 0.0:
+        raise ValueError(f"{name} must be finite and > 0; got {value!r}")
+    return float(value)
 
 
 @dataclass(frozen=True)
@@ -38,8 +63,30 @@ class H3ProtocolConfig:
     test_seeds: tuple[int, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
-        if self.train_seeds and self.test_seeds:
-            _validate_disjoint_seeds(self.train_seeds, self.test_seeds)
+        if not _is_finite_real(self.delta_h):
+            raise ValueError(f"delta_h must be finite; got {self.delta_h!r}")
+        _validate_positive_real(self.ridge_lambda, "ridge_lambda")
+        _validate_positive_int(self.n_shuffle, "n_shuffle")
+        _validate_positive_real(self.dt_ms, "dt_ms")
+        _validate_positive_real(self.tau_h_ms, "tau_h_ms")
+        if not _is_nonbool_int(self.perturbation_step) or int(self.perturbation_step) < 0:
+            raise ValueError(
+                f"perturbation_step must be an integer >= 0; got {self.perturbation_step!r}"
+            )
+        if not self.lag_steps:
+            raise ValueError("lag_steps must be non-empty")
+        for lag in self.lag_steps:
+            if not _is_nonbool_int(lag) or int(lag) < 0:
+                raise ValueError(f"lag_steps entries must be integers >= 0; got {lag!r}")
+        if not self.train_seeds or not self.test_seeds:
+            raise ValueError("train_seeds and test_seeds must be non-empty")
+        for label, seeds in (("train_seeds", self.train_seeds), ("test_seeds", self.test_seeds)):
+            for s in seeds:
+                if not _is_nonbool_int(s):
+                    raise ValueError(f"{label} entries must be integers; got {s!r}")
+            if len({int(s) for s in seeds}) != len(seeds):
+                raise ValueError(f"{label} must contain unique values")
+        _validate_disjoint_seeds(self.train_seeds, self.test_seeds)
 
 
 def _validate_disjoint_seeds(train: Sequence[int], test: Sequence[int]) -> None:
@@ -54,12 +101,21 @@ def trial_drive_schedule(
     seed: int,
 ) -> jax.Array:
     """Deterministic per-trial background drive (independent seeds, noise_scale=0)."""
-    rng = np.random.default_rng(int(seed) + 7919)
-    drive = np.zeros((n_steps, n_neurons), dtype=np.float32)
-    n_pulses = 2 + (int(seed) % 3)
+    if not _is_nonbool_int(n_steps) or int(n_steps) < 4:
+        raise ValueError(f"n_steps must be an integer >= 4; got {n_steps!r}")
+    if not _is_nonbool_int(n_neurons) or int(n_neurons) < 1:
+        raise ValueError(f"n_neurons must be an integer >= 1; got {n_neurons!r}")
+    if not _is_nonbool_int(seed) or int(seed) < -7919:
+        raise ValueError(f"seed must be an integer >= -7919; got {seed!r}")
+    n_steps_i = int(n_steps)
+    n_neurons_i = int(n_neurons)
+    seed_i = int(seed)
+    rng = np.random.default_rng(seed_i + 7919)
+    drive = np.zeros((n_steps_i, n_neurons_i), dtype=np.float32)
+    n_pulses = 2 + (seed_i % 3)
     for _ in range(n_pulses):
-        step = int(rng.integers(3, max(4, n_steps - 3)))
-        neu = int(rng.integers(0, n_neurons))
+        step = int(rng.integers(3, max(4, n_steps_i - 3)))
+        neu = int(rng.integers(0, n_neurons_i))
         drive[step, neu] = float(rng.uniform(25.0, 55.0))
     return jnp.asarray(drive)
 
@@ -91,12 +147,20 @@ def run_localized_rbs_trial(
     n_neurons = int(params.v0.shape[0])
     if not (0 <= int(perturbed_index) < n_neurons):
         raise ValueError(f"perturbed_index must be in [0, {n_neurons}); got {perturbed_index}")
+    if not _is_nonbool_int(n_steps):
+        raise ValueError(f"n_steps must be an integer; got {n_steps!r}")
+    n_steps_i = int(n_steps)
     t0 = int(cfg.perturbation_step)
-    if t0 < 0 or t0 >= n_steps:
-        raise ValueError(f"perturbation_step must be in [0, {n_steps}); got {t0}")
+    if t0 < 0 or t0 >= n_steps_i:
+        raise ValueError(f"perturbation_step must be in [0, {n_steps_i}); got {t0}")
+    max_lag = max(int(lag) for lag in cfg.lag_steps)
+    if n_steps_i <= t0 + max_lag:
+        raise ValueError(
+            f"n_steps must be > perturbation_step + max(lag_steps) ({t0 + max_lag}); got {n_steps_i}"
+        )
 
     if drive_schedule is None:
-        drive_schedule = trial_drive_schedule(n_steps, n_neurons, seed)
+        drive_schedule = trial_drive_schedule(n_steps_i, n_neurons, seed)
 
     key = jax.random.PRNGKey(int(seed))
     rbd_kw = dict(
@@ -135,9 +199,24 @@ def run_localized_rbs_trial(
             init_state={"H": jnp.ones((n_neurons,), dtype=jnp.float32)},
             **rbd_kw,
         )
+        raw_h = st0.get("H_final", st0.get("H"))
+        if raw_h is None:
+            raise ValueError("continuation state missing H_final/H")
+        h_base = jnp.asarray(raw_h, dtype=jnp.float32)
+        if h_base.shape != (n_neurons,):
+            raise ValueError(
+                f"continuation H state must have shape ({n_neurons},); got {h_base.shape}"
+            )
+        h_pert_cont = (
+            h_base
+            if float(cfg.delta_h) == 0.0
+            else h_base.at[int(perturbed_index)].add(
+                jnp.asarray(float(cfg.delta_h), dtype=h_base.dtype)
+            )
+        )
         cont = dict(st0)
-        cont["H"] = h_pert
-        cont["H_final"] = h_pert
+        cont["H"] = h_pert_cont
+        cont["H_final"] = h_pert_cont
         key, key2 = jax.random.split(key)
         v1, s1, q1, st1 = simulate_edge_recurrent_izhikevich_rbd(
             params,
@@ -250,15 +329,24 @@ def _fit_ridge_ovr(
     *,
     ridge_lambda: float,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """One-vs-rest ridge classifier weights ``(n_classes, n_features)``."""
-    n_features = X.shape[1]
-    W = np.zeros((n_classes, n_features), dtype=np.float64)
-    b = np.zeros((n_classes,), dtype=np.float64)
-    for c in range(n_classes):
-        y_bin = (y == c).astype(np.float64)
-        XtX = X.T @ X + ridge_lambda * np.eye(n_features)
-        W[c] = np.linalg.solve(XtX, X.T @ y_bin)
-        b[c] = 0.0
+    """One-vs-rest ridge classifier weights ``(n_classes, n_features)`` and intercepts."""
+    n_cls = _validate_positive_int(n_classes, "n_classes")
+    lam = _validate_positive_real(ridge_lambda, "ridge_lambda")
+    X_arr = np.asarray(X, dtype=np.float64)
+    if X_arr.ndim != 2 or not np.all(np.isfinite(X_arr)):
+        raise ValueError("X must be a finite 2D array")
+    y_arr = np.asarray(y)
+    n_features = X_arr.shape[1]
+    x_mean = X_arr.mean(axis=0, keepdims=True)
+    X_c = X_arr - x_mean
+    XtX = X_c.T @ X_c + lam * np.eye(n_features)
+    W = np.zeros((n_cls, n_features), dtype=np.float64)
+    b = np.zeros((n_cls,), dtype=np.float64)
+    for c in range(n_cls):
+        y_bin = (y_arr == c).astype(np.float64)
+        y_mean = float(y_bin.mean())
+        W[c] = np.linalg.solve(XtX, X_c.T @ (y_bin - y_mean))
+        b[c] = y_mean - float((x_mean @ W[c]).item())
     return W, b
 
 
@@ -275,19 +363,27 @@ def linear_decode_accuracy(
     n_classes: int,
     ridge_lambda: float,
 ) -> float:
-    mu = X_train.mean(axis=0, keepdims=True)
-    sigma = X_train.std(axis=0, keepdims=True)
+    n_cls = _validate_positive_int(n_classes, "n_classes")
+    lam = _validate_positive_real(ridge_lambda, "ridge_lambda")
+    X_tr_raw = np.asarray(X_train, dtype=np.float64)
+    X_te_raw = np.asarray(X_test, dtype=np.float64)
+    if X_tr_raw.ndim != 2 or not np.all(np.isfinite(X_tr_raw)):
+        raise ValueError("X_train must be a finite 2D array")
+    if X_te_raw.ndim != 2 or not np.all(np.isfinite(X_te_raw)):
+        raise ValueError("X_test must be a finite 2D array")
+    mu = X_tr_raw.mean(axis=0, keepdims=True)
+    sigma = X_tr_raw.std(axis=0, keepdims=True)
     sigma = np.where(sigma < 1e-8, 1.0, sigma)
-    Xtr = (X_train - mu) / sigma
-    Xte = (X_test - mu) / sigma
-    W, b = _fit_ridge_ovr(Xtr, y_train, n_classes, ridge_lambda=ridge_lambda)
+    Xtr = (X_tr_raw - mu) / sigma
+    Xte = (X_te_raw - mu) / sigma
+    W, b = _fit_ridge_ovr(Xtr, y_train, n_cls, ridge_lambda=lam)
     scores = _predict_scores(Xte, W, b)
     pred = np.argmax(scores, axis=1)
     return float(np.mean(pred == y_test))
 
 
 def chance_accuracy(n_classes: int) -> float:
-    return 1.0 / float(n_classes)
+    return 1.0 / float(_validate_positive_int(n_classes, "n_classes"))
 
 
 def build_trial_dataset(
@@ -300,6 +396,7 @@ def build_trial_dataset(
     drive_schedule: jax.Array | None = None,
 ) -> list[dict[str, Any]]:
     n_neurons = int(params.v0.shape[0])
+    seed_stride = max(1000, n_neurons)
     trials: list[dict[str, Any]] = []
     for seed in seeds:
         drive = (
@@ -314,7 +411,7 @@ def build_trial_dataset(
                     edges,
                     n_steps=n_steps,
                     perturbed_index=k,
-                    seed=int(seed) * 1000 + int(k) + 1,
+                    seed=int(seed) * seed_stride + int(k) + 1,
                     cfg=cfg,
                     drive_schedule=drive,
                 )

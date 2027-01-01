@@ -24,9 +24,16 @@ from .emitters import (
     izhikevich_params_from_labels,
     refresh_v_coefs,
 )
-from ._config import Configuration, _counts_from_fractions, edge_seed_from_metadata
+from ._config import (
+    Configuration,
+    _check_cell_type_fractions,
+    _check_str_key_collisions,
+    _counts_from_fractions,
+    _validate_layer_cell_types,
+    edge_seed_from_metadata,
+)
 from ._construct_connectivity import _empty_edge_list, _interarea_W
-from ._runtime_config import is_real_scalar, refuse_float64_without_x64
+from ._runtime_config import is_finite_real_scalar, refuse_float64_without_x64
 
 
 # P-029: the _SUITE2_* tables below are versioned suite-2 experiment presets,
@@ -92,10 +99,10 @@ def _layer_ranges_for(layers: Sequence[str], metadata: Mapping[str, Any]) -> dic
 def _area_layer_cell_type_map(metadata: Mapping[str, Any], area: str) -> dict[str, dict[str, float]]:
     per_area = metadata.get("area_layer_cell_types", {}) or {}
     if area in per_area:
-        return {str(k): {str(kk): float(vv) for kk, vv in v.items()} for k, v in per_area[area].items()}
+        return _validate_layer_cell_types(per_area[area], f"area_layer_cell_types[{area!r}]")
     base = metadata.get("layer_cell_types", None)
     if base:
-        return {str(k): {str(kk): float(vv) for kk, vv in v.items()} for k, v in base.items()}
+        return _validate_layer_cell_types(base, "layer_cell_types")
     # A flat cell_types() declaration (metadata["cell_types"]) was previously
     # invisible here -- Configuration.cell_types() writes that key, but this
     # resolver only ever checked area_layer_cell_types/layer_cell_types, so a
@@ -108,7 +115,9 @@ def _area_layer_cell_type_map(metadata: Mapping[str, Any], area: str) -> dict[st
     # cell_types()'s own write behavior.
     flat = metadata.get("cell_types", None)
     if flat:
-        clean = {str(k): float(v) for k, v in flat.items()}
+        if not isinstance(flat, Mapping):
+            raise ValueError(f"cell_types must be a mapping; got {type(flat).__name__}")
+        clean = _check_cell_type_fractions(flat)
         layers = metadata.get("layer_fractions") or _SUITE2_LAYER_FRACTIONS
         return {str(layer): dict(clean) for layer in layers}
     return _default_layer_cell_types()
@@ -125,10 +134,15 @@ def _area_layer_count_frac(metadata: Mapping[str, Any], area: str) -> dict[str, 
     """
     per_area = metadata.get("area_layer_count_frac", {}) or {}
     if area in per_area:
-        return {str(k): float(v) for k, v in per_area[area].items()}
+        raw = per_area[area]
+        if not isinstance(raw, Mapping):
+            raise ValueError(f"area_layer_count_frac[{area!r}] must be a mapping; got {type(raw).__name__}")
+        return _check_cell_type_fractions(raw)
     base = metadata.get("layer_count_frac", None)
     if base:
-        return {str(k): float(v) for k, v in base.items()}
+        if not isinstance(base, Mapping):
+            raise ValueError(f"layer_count_frac must be a mapping; got {type(base).__name__}")
+        return _check_cell_type_fractions(base)
     return None
 
 
@@ -178,7 +192,7 @@ def _refuse_unmatched_baseline_drive(
     the entry is a count artifact, not a dropped declaration."""
     present = set(labels)
     for cell_type, value in (baseline or {}).items():
-        if not is_real_scalar(value) or not math.isfinite(value):
+        if not is_finite_real_scalar(value):
             raise ValueError(
                 f"drive(baseline_drive_by_cell_type={{{cell_type!r}: {value!r}}}) is not realized: "
                 "it takes a finite real number"
@@ -322,9 +336,22 @@ def _apply_cell_params(
                         f"cell_params(selector={dict(selector)!r}): {key!r} has {len(value)} values but the "
                         f"selector matches {matched} neurons; give one value per matched neuron or a scalar"
                     )
-                arrays[key][hits] = np.asarray(value, dtype=float)
-            elif matched:
-                arrays[key][hits] = float(value)
+                for idx, elem in enumerate(value):
+                    if not is_finite_real_scalar(elem):
+                        raise ValueError(
+                            f"cell_params(selector={dict(selector)!r}): {key!r}[{idx}] must be a "
+                            f"finite real number; got {elem!r}"
+                        )
+                if matched:
+                    arrays[key][hits] = np.asarray([float(elem) for elem in value], dtype=float)
+            else:
+                if not is_finite_real_scalar(value):
+                    raise ValueError(
+                        f"cell_params(selector={dict(selector)!r}): {key!r} must be a "
+                        f"finite real number; got {value!r}"
+                    )
+                if matched:
+                    arrays[key][hits] = float(value)
         if not matched:
             if "cell_type" in selector and str(selector["cell_type"]) in declared:
                 continue
@@ -412,7 +439,7 @@ def _refuse_dropped_layer_tables(metadata: Mapping[str, Any], columns: Sequence[
                 )
 
 
-def _neuron_population_from_config(cfg: "Configuration", *, dtype: str = "float32") -> tuple[IzhikevichParams, jax.Array, dict[str, Any]]:
+def _neuron_population_from_config(cfg: "Configuration", *, dtype: str = "float32") -> tuple[IzhikevichParams, jax.Array, dict[str, Any], EdgeList | None]:
     """Build explicit Suite No. 2 neuron metadata and reduced emitter arrays."""
     import numpy as np
 
@@ -424,7 +451,13 @@ def _neuron_population_from_config(cfg: "Configuration", *, dtype: str = "float3
     seed = int(metadata.get("seed", 0))
     uniform_3d = bool(metadata.get("uniform_3d", False))
     _refuse_dropped_layer_tables(metadata, columns, uniform_3d)
-    global_cell_types = {str(k): float(v) for k, v in net.get("cell_types", {"E": 0.8, "PV": 0.1, "SST": 0.07, "VIP": 0.03}).items()}
+    raw_global_cell_types = net.get("cell_types", {"E": 0.8, "PV": 0.1, "SST": 0.07, "VIP": 0.03})
+    if not isinstance(raw_global_cell_types, Mapping):
+        raise ValueError(
+            f"network(cell_types=...) must be a mapping; got {type(raw_global_cell_types).__name__}"
+        )
+    _check_str_key_collisions(raw_global_cell_types, "network(cell_types=...)")
+    global_cell_types = raw_global_cell_types
 
     labels: list[str] = []
     layer_labels: list[str] = []
@@ -477,9 +510,28 @@ def _neuron_population_from_config(cfg: "Configuration", *, dtype: str = "float3
             or {}
         )
         count_frac = _area_layer_count_frac(metadata, area)
-        if count_frac is not None and sum(count_frac.get(layer, 0.0) for layer in layers) > 0.0:
-            # Population-fraction allocation (decoupled from thickness).
-            alloc = {layer: float(count_frac.get(layer, 0.0)) for layer in layers}
+        if count_frac is not None:
+            alloc = {}
+            for layer in layers:
+                raw_share = count_frac.get(layer, 0.0)
+                if not is_finite_real_scalar(raw_share):
+                    raise ValueError(
+                        f"population count_frac for area {area!r}, layer {layer!r} "
+                        f"must be a finite real number; got {raw_share!r}"
+                    )
+                share = float(raw_share)
+                if share < 0.0:
+                    raise ValueError(
+                        f"population count_frac for area {area!r}, layer {layer!r} "
+                        f"must be non-negative (>= 0); got {raw_share!r}"
+                    )
+                alloc[layer] = share
+            total_share = sum(alloc.values())
+            if not math.isfinite(total_share) or total_share <= 0.0:
+                raise ValueError(
+                    f"population count_frac for area {area!r} has non-positive or non-finite "
+                    f"total mass ({total_share!r}) over layers {layers!r}"
+                )
         else:
             # Historical fallback: allocate neurons proportional to layer thickness.
             alloc = {layer: max(0.0, layer_ranges[layer][1] - layer_ranges[layer][0]) for layer in layers}
@@ -586,6 +638,39 @@ _DENSE_CONNECTIVITY_WARN_N = 5000
 _SPARSE_DIRECT_N = 5000
 
 
+def _sample_unique_ordered_pairs(rng, m: int, n_edges: int):
+    """Sample ``n_edges`` distinct ordered non-self pairs (pre, post) in [0, m)."""
+    import numpy as _np
+
+    total = m * (m - 1)
+    if n_edges >= total:
+        pairs = _np.arange(total, dtype=_np.int64)
+    else:
+        target = n_edges if n_edges <= total // 2 else (total - n_edges)
+        chosen = _np.empty(0, dtype=_np.int64)
+        while chosen.size < target:
+            need = target - chosen.size
+            draw_size = max(need, int(need * 1.15) + 16)
+            draw = _np.unique(rng.integers(0, total, size=draw_size, dtype=_np.int64))
+            if chosen.size == 0:
+                cand = draw
+            else:
+                cand = draw[~_np.isin(draw, chosen, assume_unique=True)]
+            if cand.size > need:
+                cand = rng.choice(cand, size=need, replace=False)
+            chosen = _np.concatenate((chosen, cand))
+        if n_edges <= total // 2:
+            pairs = chosen
+        else:
+            mask = _np.ones(total, dtype=bool)
+            mask[chosen] = False
+            pairs = _np.flatnonzero(mask)
+    pre_loc = pairs // (m - 1)
+    post_raw = pairs % (m - 1)
+    post_loc = post_raw + (post_raw >= pre_loc)
+    return pre_loc, post_loc
+
+
 def _make_sparse_within_area_edges(area_labels, sign, n, *, within_gain, p_connect, seed, jdtype):
     """Build a within-area sparse EdgeList directly (no dense (n,n) materialization).
 
@@ -597,7 +682,10 @@ def _make_sparse_within_area_edges(area_labels, sign, n, *, within_gain, p_conne
     ``seed``. Statistically equivalent to the dense path; NOT bit-identical.
     """
     import numpy as _np
-    rng = _np.random.default_rng(int(seed) + 4242)
+    raw_seed = int(seed) + 4242
+    rng = _np.random.default_rng(
+        raw_seed if raw_seed >= 0 else _np.random.SeedSequence([1, -raw_seed])
+    )
     codes = _np.unique(_np.asarray(area_labels), return_inverse=True)[1]
     sign_np = _np.asarray(sign, dtype=_np.float64)
     sqrt_n = float(max(n, 1)) ** 0.5
@@ -611,12 +699,7 @@ def _make_sparse_within_area_edges(area_labels, sign, n, *, within_gain, p_conne
         n_edges = int(rng.binomial(m * (m - 1), p))
         if n_edges == 0:
             continue
-        pre_loc = rng.integers(0, m, n_edges)
-        post_loc = rng.integers(0, m, n_edges)
-        self_loop = pre_loc == post_loc
-        while self_loop.any():                      # resample i==j (no self-edges)
-            post_loc[self_loop] = rng.integers(0, m, int(self_loop.sum()))
-            self_loop = pre_loc == post_loc
+        pre_loc, post_loc = _sample_unique_ordered_pairs(rng, m, n_edges)
         pre_g = idx[pre_loc]
         post_g = idx[post_loc]
         rnd = rng.uniform(0.25, 1.0, n_edges)
@@ -662,6 +745,17 @@ def _apply_connectivity(params: IzhikevichParams, area_labels: Sequence[str], la
         )
     connectivity_spec = metadata.get("connectivity", {}) or {}
     p_connect = connectivity_spec.get("p_connect")
+    p_val: float | None = None
+    if p_connect is not None:
+        if not is_finite_real_scalar(p_connect):
+            raise ValueError(
+                f"connectivity(p_connect) must be a finite real number in [0, 1]; got {p_connect!r}"
+            )
+        p_val = float(p_connect)
+        if p_val < 0.0 or p_val > 1.0:
+            raise ValueError(
+                f"connectivity(p_connect) must be in [0, 1]; got {p_connect!r}"
+            )
     base_gain = float(connectivity_spec.get("within_gain", 0.45))
 
     # ── Sparse-direct path ────────────────────────────────────────────────────
@@ -674,18 +768,17 @@ def _apply_connectivity(params: IzhikevichParams, area_labels: Sequence[str], la
     _tcm = bool(metadata.get("tcm_v1_6pop", False)) or bool(connectivity_spec.get("tcm_v1_6pop", False))
     _interarea = bool(metadata.get("suite2_interarea", False))
     _inter_col = bool(metadata.get("inter_column_connectivity"))
-    if (p_connect is not None and float(p_connect) == 0.0
-            and not (_tcm or _interarea or _inter_col)):
+    if p_val == 0.0 and not (_tcm or _interarea or _inter_col):
         # Zero within-area recurrence: skip the O(N^2) dense allocation entirely.
         # Declared .connections() rules supply realized topology on the edge_list
         # backend; dynamics do not read emitter.W (W10 U_k dynamics=0 on this path).
         placeholder_W = jnp.zeros((0, 0), dtype=jdtype)
         return replace(params, W=placeholder_W), None
-    if (p_connect is not None and 0.0 < float(p_connect) < 1.0
+    if (p_val is not None and 0.0 < p_val < 1.0
             and n >= _SPARSE_DIRECT_N and not (_tcm or _interarea or _inter_col)):
         edges = _make_sparse_within_area_edges(
             area_labels, params.sign, n,
-            within_gain=base_gain, p_connect=float(p_connect), seed=seed, jdtype=jdtype)
+            within_gain=base_gain, p_connect=p_val, seed=seed, jdtype=jdtype)
         placeholder_W = jnp.zeros((0, 0), dtype=jdtype)
         return replace(params, W=placeholder_W), edges
 
@@ -713,7 +806,7 @@ def _apply_connectivity(params: IzhikevichParams, area_labels: Sequence[str], la
     # whenever any of them is active at scale, independent of p_connect (Phase 3
     # 0.4.8-0.4.48 roadmap; closes plans::multiarea-wadd-dense-alloc-o-n2-risk).
     if n >= _DENSE_CONNECTIVITY_WARN_N and (
-        (p_connect is None or float(p_connect) >= 1.0) or _tcm or _interarea or _inter_col
+        (p_val is None or p_val >= 1.0) or _tcm or _interarea or _inter_col
     ):
         import warnings as _warnings
         _mb = (n * n * (8 if jdtype == jnp.float64 else 4)) / 1e6
@@ -736,9 +829,10 @@ def _apply_connectivity(params: IzhikevichParams, area_labels: Sequence[str], la
             RuntimeWarning,
             stacklevel=2,
         )
-    if p_connect is not None:
-        p_val = float(p_connect)
-        if 0.0 < p_val < 1.0:
+    if p_val is not None:
+        if p_val == 0.0:
+            W = jnp.zeros_like(W)
+        elif 0.0 < p_val < 1.0:
             mask_key = jax.random.fold_in(key, 999)
             mask = jax.random.bernoulli(mask_key, p_val, (n, n)).astype(jdtype)
             W = W * mask / p_val

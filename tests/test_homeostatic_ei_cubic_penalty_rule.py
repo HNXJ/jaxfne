@@ -54,6 +54,7 @@ def _make_params(n: int, G_max: float | None = None):
         tau_x_ms=jnp.array(5.0), tau_G_ms=jnp.array(200.0), tau_H_ms=jnp.array(1000.0),
         G_min=jnp.array(-G_max), G_max=jnp.array(G_max), H_min=jnp.array(0.1), H_max=jnp.array(10.0),
         source_scale=jnp.full((n,), 1.0),
+        labels=("E",) * n_e + ("I",) * n_i,
     )
 
 

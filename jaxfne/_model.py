@@ -22,6 +22,7 @@ from __future__ import annotations
 import functools
 import json
 import math
+import operator
 import warnings
 from dataclasses import asdict, dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Callable, Mapping, Optional, Sequence
@@ -160,6 +161,74 @@ def matrix_parameter(
     )
 
 
+_MAX_EDGE_INDEX = np.iinfo(np.int64).max
+
+
+def _coerce_edge_bound(value: Any, raw_bounds: Any) -> float:
+    if isinstance(value, (bool, np.bool_, str, bytes, bytearray, complex, np.complexfloating)):
+        raise ValueError(
+            "EdgeParameterSpec.bounds must be finite positive "
+            f"(lower, upper), got {raw_bounds!r}"
+        )
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None:
+        try:
+            np_dtype = np.dtype(dtype)
+        except TypeError:
+            np_dtype = None
+        if np_dtype is not None and np_dtype.kind in ("b", "U", "S", "O", "c"):
+            raise ValueError(
+                "EdgeParameterSpec.bounds must be finite positive "
+                f"(lower, upper), got {raw_bounds!r}"
+            )
+        if getattr(value, "ndim", 0) != 0:
+            raise ValueError(
+                "EdgeParameterSpec.bounds must be finite positive "
+                f"(lower, upper), got {raw_bounds!r}"
+            )
+    try:
+        return float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(
+            "EdgeParameterSpec.bounds must be finite positive "
+            f"(lower, upper), got {raw_bounds!r}"
+        ) from exc
+
+
+def _coerce_nonneg_index(value: Any, name: str) -> int:
+    if isinstance(value, (bool, np.bool_, str, bytes, bytearray, complex, np.complexfloating)):
+        raise ValueError(
+            f"EdgeParameterSpec.{name} entries must be non-negative integers, got {value!r}"
+        )
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None:
+        try:
+            np_dtype = np.dtype(dtype)
+        except TypeError:
+            np_dtype = None
+        if np_dtype is not None and (
+            np.issubdtype(np_dtype, np.bool_) or not np.issubdtype(np_dtype, np.integer)
+        ):
+            raise ValueError(
+                f"EdgeParameterSpec.{name} entries must be non-negative integers, got {value!r}"
+            )
+        if getattr(value, "ndim", 0) != 0:
+            raise ValueError(
+                f"EdgeParameterSpec.{name} entries must be non-negative integer scalars, got {value!r}"
+            )
+    try:
+        idx = operator.index(value)
+    except TypeError as exc:
+        raise ValueError(
+            f"EdgeParameterSpec.{name} entries must be non-negative integers, got {value!r}"
+        ) from exc
+    if idx < 0 or idx > _MAX_EDGE_INDEX:
+        raise ValueError(
+            f"EdgeParameterSpec.{name} entries must be integers in [0, {_MAX_EDGE_INDEX}], got {value!r}"
+        )
+    return int(idx)
+
+
 @dataclass(frozen=True)
 class EdgeParameterSpec:
     """Declarative grouped parameter over executable ``EdgeList.weight`` entries.
@@ -194,13 +263,40 @@ class EdgeParameterSpec:
         for name in ("receptor_indices", "edge_indices"):
             value = getattr(self, name)
             if value is not None:
-                object.__setattr__(self, name, tuple(int(x) for x in value))
-        if isinstance(self.bounds, (tuple, list)) and len(self.bounds) != 2:
+                if isinstance(value, (str, bytes, bytearray)):
+                    raise ValueError(
+                        f"EdgeParameterSpec.{name} must be a sequence of non-negative integers, "
+                        f"got {value!r}"
+                    )
+                try:
+                    items = tuple(value)
+                except TypeError as exc:
+                    raise ValueError(
+                        f"EdgeParameterSpec.{name} must be a sequence of non-negative integers, "
+                        f"got {value!r}"
+                    ) from exc
+                object.__setattr__(
+                    self, name, tuple(_coerce_nonneg_index(x, name) for x in items)
+                )
+        if isinstance(self.bounds, (str, bytes, bytearray)):
             raise ValueError(
                 "EdgeParameterSpec.bounds must be a (lower, upper) pair; "
                 f"got {self.bounds!r}"
             )
-        lo, hi = (float(self.bounds[0]), float(self.bounds[1]))
+        try:
+            bounds_t = tuple(self.bounds)
+        except TypeError as exc:
+            raise ValueError(
+                "EdgeParameterSpec.bounds must be a (lower, upper) pair; "
+                f"got {self.bounds!r}"
+            ) from exc
+        if len(bounds_t) != 2:
+            raise ValueError(
+                "EdgeParameterSpec.bounds must be a (lower, upper) pair; "
+                f"got {self.bounds!r}"
+            )
+        lo = _coerce_edge_bound(bounds_t[0], self.bounds)
+        hi = _coerce_edge_bound(bounds_t[1], self.bounds)
         if not (math.isfinite(lo) and math.isfinite(hi) and 0.0 < lo <= hi):
             raise ValueError(
                 "EdgeParameterSpec.bounds must be finite positive "
@@ -210,8 +306,8 @@ class EdgeParameterSpec:
         if (
             self.pre is None
             and self.post is None
-            and self.receptor_indices is None
-            and self.edge_indices is None
+            and not self.receptor_indices
+            and not self.edge_indices
         ):
             raise ValueError(
                 "EdgeParameterSpec requires a pre/post selector, receptor_indices, "
@@ -249,8 +345,8 @@ def edge_parameter(
     return EdgeParameterSpec(
         pre=pre,
         post=post,
-        receptor_indices=tuple(receptor_indices) if receptor_indices is not None else None,
-        edge_indices=tuple(edge_indices) if edge_indices is not None else None,
+        receptor_indices=receptor_indices,
+        edge_indices=edge_indices,
         bounds=bounds,
         init=init,
         trainable=trainable,
@@ -403,6 +499,14 @@ def stimulus_schedule(
 
     No calibrated-current or physical-amplitude claim is made.
     """
+    n_neurons_int = int(n_neurons)
+    if layer_labels is not None:
+        layer_labels = tuple(layer_labels)
+        if len(layer_labels) != n_neurons_int:
+            raise ValueError(
+                f"layer_labels must have one label per neuron (expected {n_neurons_int}, "
+                f"got {len(layer_labels)})."
+            )
     ev_dicts: list[dict[str, Any]] = []
     for e in events:
         if isinstance(e, ParadigmEvent):
@@ -462,7 +566,7 @@ def stimulus_schedule(
             ev_dicts.append(d)
     return StimulusSchedule(
         events=tuple(ev_dicts),
-        n_neurons=int(n_neurons),
+        n_neurons=n_neurons_int,
     )
 
 
@@ -631,15 +735,20 @@ class Model:
             if triple is None:
                 return ()
             unit = "pA"
-            values = [float(v) for v in _np.asarray(triple, dtype=float).tolist()]
+            values = [
+                float(v) for v in _np.atleast_1d(_np.asarray(triple, dtype=float)).tolist()
+            ]
         else:
             drive = getattr(params.get("emitter"), "drive", None)
             if drive is None:
                 return ()
             unit = "native_current"
-            values = [float(v) for v in _np.asarray(drive, dtype=float).tolist()]
-        rows = static.get("neuron_metadata")
-        if rows is None or len(list(rows)) != len(values):
+            values = [
+                float(v) for v in _np.atleast_1d(_np.asarray(drive, dtype=float)).tolist()
+            ]
+        raw_rows = static.get("neuron_metadata")
+        rows = list(raw_rows) if raw_rows is not None else None
+        if rows is None or len(rows) != len(values):
             emitter = params.get("emitter")
             labels = tuple(getattr(emitter, "labels", ()) or ())
             if len(labels) != len(values):
@@ -744,7 +853,7 @@ class Model:
                 "status": r.get("status"),
                 "compiled_n_edges": r.get("compiled_n_edges"),
             }
-            for r in (self.cfg.metadata.get("circuit", {}) or {}).get("connections", [])
+            for r in (self.cfg.metadata.get("circuit", {}) or {}).get("connections") or []
         ]
         rule_edges = sum(int(r["compiled_n_edges"] or 0) for r in rules)
         out: dict[str, Any] = {
@@ -763,6 +872,11 @@ class Model:
         if 0 < n_edges <= self._CONNECTIVITY_EXACT_STATS_MAX_EDGES:
             pre = _np.asarray(edge_list.pre).astype(_np.int64)
             post = _np.asarray(edge_list.post).astype(_np.int64)
+            if _np.any(post < 0):
+                raise ValueError(
+                    "EdgeList.post contains negative neuron indices; "
+                    f"got min={int(post.min())}"
+                )
             unique_pairs = int(_np.unique(pre * (int(post.max()) + 1) + post).size)
             out.update(
                 {
@@ -950,8 +1064,12 @@ class Model:
         emitter = self._require_izhikevich_emitter("checkpoint")
         edge_list: EdgeList = self.params["edge_list"]
         positions = self.params["positions"]
-        _np.savez(
-            p.with_suffix(".npz"),
+        wm_np = (
+            _np.asarray(edge_list.weight_magnitude)
+            if edge_list.weight_magnitude is not None
+            else None
+        )
+        npz_payload: dict[str, Any] = {
             **{
                 f"emitter_{f}": _np.asarray(getattr(emitter, f))
                 for f in ("a", "b", "c", "d", "drive", "sign", "W", "v0", "u0", "source_scale")
@@ -969,8 +1087,21 @@ class Model:
                 f"edge_{f}": _np.asarray(getattr(edge_list, f))
                 for f in ("pre", "post", "weight", "receptor_index", "tau_ms", "delay_steps")
             },
-            positions=_np.asarray(positions),
-        )
+            "positions": _np.asarray(positions),
+        }
+        if edge_list.mechanism_tau_table is not None:
+            npz_payload["edge_mechanism_tau_table"] = _np.asarray(
+                edge_list.mechanism_tau_table
+            )
+        if wm_np is not None and wm_np.size:
+            npz_payload["edge_weight_magnitude"] = wm_np
+        if edge_list.mechanism_weight_magnitude_table is not None:
+            npz_payload["edge_mechanism_weight_magnitude_table"] = _np.asarray(
+                edge_list.mechanism_weight_magnitude_table
+            )
+        for _k in ("hdp_initial_H", "hdp_initial_w"):
+            if self.params.get(_k) is not None:
+                npz_payload[_k] = _np.asarray(self.params[_k])
         _placeholder_w = is_placeholder_dense_W(emitter.W, emitter.n_neurons)
         meta = {
             "schema": "model_checkpoint_v2",
@@ -987,26 +1118,36 @@ class Model:
             "edge_uniform_delay_steps": int(edge_list.uniform_delay_steps),
             "edge_receptor_index_storage": edge_list.receptor_index_storage,
             "edge_mechanism_tau_table": (
-                [float(x) for x in np.asarray(edge_list.mechanism_tau_table)]
+                json_safe(_np.asarray(edge_list.mechanism_tau_table).tolist())
                 if edge_list.mechanism_tau_table is not None
                 else None
             ),
             "edge_weight_storage": edge_list.weight_storage,
             "edge_weight_magnitude": (
-                float(np.asarray(edge_list.weight_magnitude))
-                if edge_list.weight_magnitude is not None
-                and np.asarray(edge_list.weight_magnitude).size
-                else None
+                json_safe(float(wm_np.item()))
+                if wm_np is not None and wm_np.size == 1
+                else (json_safe(wm_np.tolist()) if wm_np is not None and wm_np.size else None)
             ),
             "edge_mechanism_weight_magnitude_table": (
-                [float(x) for x in np.asarray(edge_list.mechanism_weight_magnitude_table)]
+                json_safe(_np.asarray(edge_list.mechanism_weight_magnitude_table).tolist())
                 if edge_list.mechanism_weight_magnitude_table is not None
                 else None
             ),
             "static": json_safe(self.static),
             "cfg_metadata": json_safe(self.cfg.metadata),
         }
-        p.with_suffix(".json").write_text(_json.dumps(meta, indent=2))
+        if (
+            wm_np is not None
+            and wm_np.size == 1
+            and wm_np.ndim > 0
+            and meta["edge_weight_magnitude"] is not None
+        ):
+            meta["edge_weight_magnitude_shape"] = list(wm_np.shape)
+        if self.params.get("column_height_mm") is not None:
+            meta["column_height_mm"] = json_safe(float(self.params["column_height_mm"]))
+        meta_json = _json.dumps(meta, indent=2, allow_nan=False)
+        _np.savez(p.with_suffix(".npz"), **npz_payload)
+        p.with_suffix(".json").write_text(meta_json)
         return p
 
     @classmethod
@@ -1014,10 +1155,12 @@ class Model:
         """Inverse of :meth:`checkpoint`.
 
         ``cfg`` must be a fresh, cheap (no ``construct()`` call) ``Configuration``
-        built with the same kwargs used to build the checkpointed model -- its
-        ``metadata`` is overwritten in place with the saved post-construct
-        metadata (construct() mutates metadata; the checkpoint captured that
-        mutated state, not the pre-construct declaration).
+        built with the same kwargs used to build the checkpointed model. The
+        caller's ``cfg`` is not mutated; the restored model receives a copy
+        created via ``dataclasses.replace(cfg, metadata=...)`` carrying the
+        saved post-construct metadata (construct() mutates metadata; the
+        checkpoint captured that mutated state, not the pre-construct
+        declaration).
         """
         import dataclasses
         import json as _json
@@ -1032,6 +1175,17 @@ class Model:
                 f"(supported: {sorted(_CHECKPOINT_SCHEMAS)})"
             )
         with _np.load(p.with_suffix(".npz")) as z:
+            def _restore_compact_table(key: str):
+                if key in z.files:
+                    return jnp.array(z[key])
+                if meta.get(key) is not None:
+                    arr = jnp.asarray(meta[key])
+                    shape = meta.get(f"{key}_shape")
+                    if shape is not None:
+                        arr = arr.reshape(tuple(int(d) for d in shape))
+                    return arr
+                return None
+
             emitter = IzhikevichParams(
                 a=jnp.array(z["emitter_a"]),
                 b=jnp.array(z["emitter_b"]),
@@ -1068,25 +1222,20 @@ class Model:
                 delay_storage=meta.get("edge_delay_storage", "per_edge"),
                 uniform_delay_steps=int(meta.get("edge_uniform_delay_steps", 0)),
                 receptor_index_storage=meta.get("edge_receptor_index_storage", "per_edge_int32"),
-                mechanism_tau_table=(
-                    jnp.asarray(meta["edge_mechanism_tau_table"], dtype=jnp.float32)
-                    if meta.get("edge_mechanism_tau_table") is not None
-                    else None
-                ),
+                mechanism_tau_table=_restore_compact_table("edge_mechanism_tau_table"),
                 weight_storage=meta.get("edge_weight_storage", "per_edge"),
-                weight_magnitude=(
-                    jnp.asarray(meta["edge_weight_magnitude"], dtype=jnp.float32)
-                    if meta.get("edge_weight_magnitude") is not None
-                    else None
-                ),
-                mechanism_weight_magnitude_table=(
-                    jnp.asarray(meta["edge_mechanism_weight_magnitude_table"], dtype=jnp.float32)
-                    if meta.get("edge_mechanism_weight_magnitude_table") is not None
-                    else None
+                weight_magnitude=_restore_compact_table("edge_weight_magnitude"),
+                mechanism_weight_magnitude_table=_restore_compact_table(
+                    "edge_mechanism_weight_magnitude_table"
                 ),
             )
             positions = jnp.array(z["positions"])
-        params = {"emitter": emitter, "positions": positions, "edge_list": edge_list}
+            params = {"emitter": emitter, "positions": positions, "edge_list": edge_list}
+            for _k in ("hdp_initial_H", "hdp_initial_w"):
+                if _k in z.files:
+                    params[_k] = jnp.array(z[_k])
+        if meta.get("column_height_mm") is not None:
+            params["column_height_mm"] = float(meta["column_height_mm"])
         restored_cfg = dataclasses.replace(cfg, metadata=meta["cfg_metadata"])
         return cls(cfg=restored_cfg, params=params, static=meta["static"])
 
@@ -1113,8 +1262,8 @@ class Model:
         circuit = dict(self.cfg.metadata.get("circuit", {}))
         return compile_connection_rules(
             self.neuron_table(),
-            circuit.get("connections", []),
-            circuit.get("mechanisms", []),
+            circuit.get("connections") or [],
+            circuit.get("mechanisms") or [],
             seed=seed,
             **kwargs,
         )

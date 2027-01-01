@@ -3,13 +3,141 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from typing import Any, Callable
 
 import jax
 import jax.numpy as jnp
+import numpy as np
+
+from ..validation import _asarray_fixed, _holds_tracer
 
 _VALID_SPIKE_MODES = frozenset({"hard", "ste", "smooth"})
 _VALID_INTEGRATORS = frozenset({"semi_implicit", "exponential_midpoint"})
+
+
+def _as_float_array(value: Any, dtype: Any = None) -> jax.Array:
+    arr = jnp.asarray(value)
+    if jnp.issubdtype(arr.dtype, jnp.floating):
+        return arr if dtype is None else arr.astype(dtype)
+    target = (jnp.float64 if jax.config.read("jax_enable_x64") else jnp.float32) if dtype is None else dtype
+    return arr.astype(target)
+
+
+def _has_bool_leaf(value: Any) -> bool:
+    for leaf in jax.tree_util.tree_leaves(value):
+        if isinstance(leaf, (bool, np.bool_)):
+            return True
+        if hasattr(leaf, "dtype") and bool(jnp.issubdtype(leaf.dtype, jnp.bool_)):
+            return True
+    return False
+
+
+def _has_complex_leaf(value: Any) -> bool:
+    for leaf in jax.tree_util.tree_leaves(value):
+        if isinstance(leaf, (complex, np.complexfloating)):
+            return True
+        dtype = getattr(leaf, "dtype", None)
+        if dtype is not None:
+            try:
+                if bool(jnp.issubdtype(dtype, jnp.complexfloating)):
+                    return True
+            except TypeError:
+                pass
+        elif np.iscomplexobj(leaf):
+            return True
+    return False
+
+
+def _require_finite_scalar(
+    value: Any,
+    name: str,
+    *,
+    gt_zero: bool = False,
+    ge_zero: bool = False,
+) -> float:
+    if _has_bool_leaf(value):
+        raise ValueError(f"{name} must not be boolean, got {value!r}")
+    if isinstance(value, (complex, np.complexfloating)):
+        raise ValueError(f"{name} must be a real scalar, got {value!r}")
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None and getattr(value, "ndim", None) == 0:
+        try:
+            np_dtype = np.dtype(dtype)
+        except TypeError:
+            np_dtype = None
+        if np_dtype is not None and np_dtype.kind in {"b", "c"}:
+            raise ValueError(f"{name} must be a real scalar, got {value!r}")
+    if isinstance(value, jax.core.Tracer):
+        raise ValueError(f"{name} must be a concrete scalar, got tracer")
+    try:
+        val = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite real scalar, got {value!r}") from exc
+    if not math.isfinite(val):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    if gt_zero and val <= 0.0:
+        raise ValueError(f"{name} must be finite and > 0, got {value!r}")
+    if ge_zero and val < 0.0:
+        raise ValueError(f"{name} must be finite and >= 0, got {value!r}")
+    return val
+
+
+def _require_valence(value: Any, name: str) -> int:
+    if _has_bool_leaf(value):
+        raise ValueError(f"{name} must be a non-zero integer, not boolean {value!r}")
+    if isinstance(value, (int, np.integer)):
+        z = int(value)
+    elif (
+        hasattr(value, "ndim")
+        and value.ndim == 0
+        and hasattr(value, "dtype")
+        and bool(jnp.issubdtype(value.dtype, jnp.integer))
+    ):
+        if isinstance(value, jax.core.Tracer):
+            raise ValueError(f"{name} must be a concrete non-zero integer, got tracer")
+        z = int(value)
+    else:
+        raise ValueError(f"{name} must be a non-zero integer, got {value!r}")
+    if z == 0:
+        raise ValueError(f"{name} must be non-zero")
+    try:
+        z_faraday = float(z) * FARADAY_C_MOL
+    except OverflowError as exc:
+        raise ValueError(f"{name} must fit in finite floating point, got {value!r}") from exc
+    if not math.isfinite(z_faraday):
+        raise ValueError(f"{name} must fit in finite floating point, got {value!r}")
+    return z
+
+
+def _check_fixed_array(
+    value: Any,
+    name: str,
+    dtype: Any,
+    predicate: Callable[[jax.Array], jax.Array],
+    desc: str,
+) -> None:
+    if _has_bool_leaf(value):
+        raise ValueError(f"{name} must not be boolean, got {value!r}")
+    if _has_complex_leaf(value):
+        raise ValueError(f"{name} must not be complex, got {value!r}")
+    if _holds_tracer(value):
+        return
+    try:
+        arr = _asarray_fixed(value, dtype=dtype)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be {desc}, got {value!r}") from exc
+    with jax.ensure_compile_time_eval():
+        if not bool(jnp.all(predicate(arr))):
+            raise ValueError(f"{name} must be {desc}, got {value!r}")
+
+
+def _check_unique_channel_names(channels: tuple[ChannelSpec, ...]) -> None:
+    seen: set[str] = set()
+    for ch in channels:
+        if ch.name in seen:
+            raise ValueError(f"Duplicate channel name {ch.name!r}")
+        seen.add(ch.name)
 
 
 @dataclass(frozen=True)
@@ -95,15 +223,23 @@ def step_kinetic_synapse(
     ``T(V_pre) = sigmoid((V_pre - v_half_mV) / slope_mV)``.
     Unconditionally bounded in ``[0, 1]`` and smooth in ``V_pre`` for all ``dt_ms > 0``.
     """
-    dtype = s.dtype
+    s_arr = _as_float_array(s)
+    dtype = s_arr.dtype
+    _check_fixed_array(dt_ms, "dt_ms", dtype, lambda a: jnp.isfinite(a) & (a >= 0.0), "finite and >= 0")
+    _check_fixed_array(alpha_per_ms, "alpha_per_ms", dtype, lambda a: jnp.isfinite(a) & (a >= 0.0), "finite and >= 0")
+    _check_fixed_array(beta_per_ms, "beta_per_ms", dtype, lambda a: jnp.isfinite(a) & (a >= 0.0), "finite and >= 0")
+    _check_fixed_array(slope_mV, "slope_mV", dtype, lambda a: jnp.isfinite(a) & (a != 0.0), "finite and != 0")
     dt = jnp.asarray(dt_ms, dtype=dtype)
     alpha = jnp.asarray(alpha_per_ms, dtype=dtype)
     beta = jnp.asarray(beta_per_ms, dtype=dtype)
-    t_rel = jax.nn.sigmoid((jnp.asarray(v_pre_mV, dtype=dtype) - jnp.asarray(v_half_mV, dtype=dtype)) / jnp.asarray(slope_mV, dtype=dtype))
+    t_rel = jax.nn.sigmoid(
+        (jnp.asarray(v_pre_mV, dtype=dtype) - jnp.asarray(v_half_mV, dtype=dtype))
+        / jnp.asarray(slope_mV, dtype=dtype)
+    )
     rate = alpha * t_rel + beta
     safe_rate = jnp.where(rate > jnp.asarray(1e-12, dtype=dtype), rate, jnp.asarray(1.0, dtype=dtype))
-    s_inf = jnp.where(rate > jnp.asarray(1e-12, dtype=dtype), (alpha * t_rel) / safe_rate, jnp.zeros_like(s))
-    return s_inf + (s - s_inf) * jnp.exp(-rate * dt)
+    s_inf = jnp.where(rate > jnp.asarray(1e-12, dtype=dtype), (alpha * t_rel) / safe_rate, jnp.zeros_like(s_arr))
+    return s_inf + (s_arr - s_inf) * jnp.exp(-rate * dt)
 
 
 def _upward_spike_event(
@@ -152,18 +288,25 @@ def build_conductance_cell_step(
         raise ValueError(f"spike_mode must be one of {sorted(_VALID_SPIKE_MODES)}, got {spike_mode!r}")
     if integrator not in _VALID_INTEGRATORS:
         raise ValueError(f"integrator must be one of {sorted(_VALID_INTEGRATORS)}, got {integrator!r}")
-    if c_m_uF_cm2 <= 0.0 or c_m_d_uF_cm2 <= 0.0:
-        raise ValueError("Membrane capacitances must be positive")
-    if area_cm2 <= 0.0:
-        raise ValueError("area_cm2 must be positive")
+    c_m_uF_cm2 = _require_finite_scalar(c_m_uF_cm2, "c_m_uF_cm2", gt_zero=True)
+    c_m_d_uF_cm2 = _require_finite_scalar(c_m_d_uF_cm2, "c_m_d_uF_cm2", gt_zero=True)
+    area_cm2 = _require_finite_scalar(area_cm2, "area_cm2", gt_zero=True)
+    g_leak_mS_cm2 = _require_finite_scalar(g_leak_mS_cm2, "g_leak_mS_cm2", ge_zero=True)
+    g_leak_d_mS_cm2 = _require_finite_scalar(g_leak_d_mS_cm2, "g_leak_d_mS_cm2", ge_zero=True)
+    e_leak_mV = _require_finite_scalar(e_leak_mV, "e_leak_mV")
+    e_leak_d_mV = _require_finite_scalar(e_leak_d_mV, "e_leak_d_mV")
+    g_axial_mS_cm2 = _require_finite_scalar(g_axial_mS_cm2, "g_axial_mS_cm2", ge_zero=True)
+    spike_thresh_mV = _require_finite_scalar(spike_thresh_mV, "spike_thresh_mV")
+    surrogate_beta = _require_finite_scalar(surrogate_beta, "surrogate_beta", gt_zero=True)
     ch_tuple = tuple(channels)
+    _check_unique_channel_names(ch_tuple)
 
     def init_fn(v_init_mV: jax.Array, params: dict[str, Any]) -> dict[str, Any]:
-        v_s = jnp.asarray(v_init_mV)
+        v_s = _as_float_array(v_init_mV)
         gates = {ch.name: ch.init_gates(v_s, params.get(ch.name, {})) for ch in ch_tuple}
         state: dict[str, Any] = {"v_soma_mV": v_s, "gates": gates}
         if g_axial_mS_cm2 > 0.0:
-            state["v_dend_mV"] = jnp.asarray(v_init_mV)
+            state["v_dend_mV"] = _as_float_array(v_init_mV, dtype=v_s.dtype)
         return state
 
     def step_fn(
@@ -172,7 +315,8 @@ def build_conductance_cell_step(
         dt_ms: float,
         params: dict[str, Any],
     ) -> tuple[dict[str, Any], dict[str, jax.Array]]:
-        v_s = state["v_soma_mV"]
+        v_s = _as_float_array(state["v_soma_mV"])
+        _check_fixed_array(dt_ms, "dt_ms", v_s.dtype, lambda a: jnp.isfinite(a) & (a > 0.0), "finite and > 0")
         dt = jnp.asarray(dt_ms, dtype=v_s.dtype)
         i_ext_s = inputs.get("i_ext_uA_cm2", jnp.zeros_like(v_s))
 
@@ -209,7 +353,7 @@ def build_conductance_cell_step(
                 v_d_next = None
                 i_ax_nA = jnp.zeros_like(v_s_next)
             else:
-                v_d = state["v_dend_mV"]
+                v_d = jnp.asarray(state["v_dend_mV"], dtype=v_s.dtype)
                 i_ext_d = inputs.get("i_ext_dend_uA_cm2", jnp.zeros_like(v_d))
                 g_tot_d = jnp.full_like(v_d, g_leak_d_mS_cm2)
                 g_e_d = jnp.full_like(v_d, g_leak_d_mS_cm2 * e_leak_d_mV)
@@ -257,7 +401,7 @@ def build_conductance_cell_step(
                 v_d_next = None
                 i_ax_nA = jnp.zeros_like(v_s_next)
             else:
-                v_d = state["v_dend_mV"]
+                v_d = jnp.asarray(state["v_dend_mV"], dtype=v_s.dtype)
                 i_ext_d = inputs.get("i_ext_dend_uA_cm2", jnp.zeros_like(v_d))
                 g_tot_d = jnp.full_like(v_d, g_leak_d_mS_cm2)
                 g_e_d = jnp.full_like(v_d, g_leak_d_mS_cm2 * e_leak_d_mV)
@@ -301,21 +445,32 @@ def nernst_potential_mV(
     c_in_mM: float | jax.Array,
     *,
     valence: int = 1,
-    temperature_K: float = 310.15,
+    temperature_K: float | jax.Array = 310.15,
 ) -> jax.Array:
     """Exact Nernst equilibrium potential (mV): ``(R * T / (z * F)) * ln(c_out / c_in) * 1e3``."""
-    z = int(valence)
-    if z == 0:
-        raise ValueError("valence must be non-zero")
-    if float(temperature_K) <= 0.0:
-        raise ValueError(f"temperature_K must be > 0, got {temperature_K}")
-    c_out = jnp.asarray(c_out_mM)
+    z = _require_valence(valence, "valence")
+    if _has_bool_leaf((c_out_mM, c_in_mM)):
+        raise ValueError("concentrations c_out_mM and c_in_mM must not be boolean")
+    if _has_complex_leaf(c_out_mM):
+        raise ValueError(f"c_out_mM must not be complex, got {c_out_mM!r}")
+    if _has_complex_leaf(c_in_mM):
+        raise ValueError(f"c_in_mM must not be complex, got {c_in_mM!r}")
+    if _has_complex_leaf(temperature_K):
+        raise ValueError(f"temperature_K must not be complex, got {temperature_K!r}")
+    try:
+        c_out = _as_float_array(c_out_mM)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"c_out_mM must be finite and strictly positive, got {c_out_mM!r}") from exc
+    _check_fixed_array(
+        c_out_mM, "c_out_mM", c_out.dtype, lambda a: jnp.isfinite(a) & (a > 0.0), "finite and strictly positive"
+    )
+    _check_fixed_array(
+        c_in_mM, "c_in_mM", c_out.dtype, lambda a: jnp.isfinite(a) & (a > 0.0), "finite and strictly positive"
+    )
+    _check_fixed_array(temperature_K, "temperature_K", c_out.dtype, lambda a: jnp.isfinite(a) & (a > 0.0), "finite and > 0")
     c_in = jnp.asarray(c_in_mM, dtype=c_out.dtype)
-    if not isinstance(c_out, jax.core.Tracer) and not isinstance(c_in, jax.core.Tracer):
-        with jax.ensure_compile_time_eval():
-            if not bool(jnp.all(c_out > 0.0) and jnp.all(c_in > 0.0)):
-                raise ValueError("concentrations c_out_mM and c_in_mM must be strictly positive")
-    rt_zf_mv = jnp.asarray((GAS_CONSTANT_J_MOL_K * float(temperature_K) / (z * FARADAY_C_MOL)) * 1e3, dtype=c_out.dtype)
+    temp_k = jnp.asarray(temperature_K, dtype=c_out.dtype)
+    rt_zf_mv = jnp.asarray((GAS_CONSTANT_J_MOL_K / (z * FARADAY_C_MOL)) * 1e3, dtype=c_out.dtype) * temp_k
     return rt_zf_mv * jnp.log(c_out / c_in)
 
 
@@ -336,14 +491,13 @@ class IonPoolSpec:
     def __post_init__(self) -> None:
         if not self.ion_name:
             raise ValueError("IonPoolSpec.ion_name must be non-empty")
-        if int(self.valence) == 0:
-            raise ValueError("IonPoolSpec.valence must be non-zero")
-        if float(self.c_rest_mM) <= 0.0 or float(self.c_other_mM) <= 0.0 or float(self.c_min_mM) <= 0.0:
-            raise ValueError("IonPoolSpec concentrations must be strictly positive")
-        if float(self.tau_clear_ms) <= 0.0:
-            raise ValueError(f"IonPoolSpec.tau_clear_ms must be > 0, got {self.tau_clear_ms}")
-        if float(self.temperature_K) <= 0.0:
-            raise ValueError(f"IonPoolSpec.temperature_K must be > 0, got {self.temperature_K}")
+        _require_valence(self.valence, "IonPoolSpec.valence")
+        _require_finite_scalar(self.c_rest_mM, "IonPoolSpec.c_rest_mM", gt_zero=True)
+        _require_finite_scalar(self.c_other_mM, "IonPoolSpec.c_other_mM", gt_zero=True)
+        _require_finite_scalar(self.c_min_mM, "IonPoolSpec.c_min_mM", gt_zero=True)
+        _require_finite_scalar(self.tau_clear_ms, "IonPoolSpec.tau_clear_ms", gt_zero=True)
+        _require_finite_scalar(self.flux_scale_mM_per_uA_cm2_ms, "IonPoolSpec.flux_scale_mM_per_uA_cm2_ms")
+        _require_finite_scalar(self.temperature_K, "IonPoolSpec.temperature_K", gt_zero=True)
 
 
 def step_ion_concentration(
@@ -353,7 +507,7 @@ def step_ion_concentration(
     spec: IonPoolSpec,
 ) -> tuple[jax.Array, jax.Array]:
     """Exact exponential step for an ionic pool returning ``(c_next_mM, e_rev_mV)``."""
-    c = jnp.asarray(c_mM)
+    c = _as_float_array(c_mM)
     dtype = c.dtype
     dt = jnp.asarray(dt_ms, dtype=dtype)
     tau = jnp.asarray(spec.tau_clear_ms, dtype=dtype)
@@ -387,7 +541,7 @@ def step_neurotransmitter_pool(
 
     Returns ``(nt_next_mM, r_next)`` with ``r_next`` unconditionally bounded in ``[0, 1]``.
     """
-    nt = jnp.asarray(nt_mM)
+    nt = _as_float_array(nt_mM)
     dtype = nt.dtype
     r = jnp.asarray(r_occ, dtype=dtype)
     dt = jnp.asarray(dt_ms, dtype=dtype)
@@ -427,32 +581,52 @@ def simulate_voltage_clamp(
     ``g_clamp = 1e-3 / (r_series_mohm * area_cm2)`` (mS/cm^2) so
     ``i_clamp_nA = (v_cmd - v_m) / r_series_mohm`` exactly.
     """
-    if float(dt_ms) <= 0.0:
-        raise ValueError(f"dt_ms must be > 0, got {dt_ms}")
-    if float(c_m_uF_cm2) <= 0.0:
-        raise ValueError(f"c_m_uF_cm2 must be > 0, got {c_m_uF_cm2}")
-    if float(area_cm2) <= 0.0:
-        raise ValueError(f"area_cm2 must be > 0, got {area_cm2}")
-    if float(r_series_mohm) < 0.0:
-        raise ValueError(f"r_series_mohm must be >= 0, got {r_series_mohm}")
+    dt_val = _require_finite_scalar(dt_ms, "dt_ms", gt_zero=True)
+    cm_val = _require_finite_scalar(c_m_uF_cm2, "c_m_uF_cm2", gt_zero=True)
+    area_val = _require_finite_scalar(area_cm2, "area_cm2", gt_zero=True)
+    rs_val = _require_finite_scalar(r_series_mohm, "r_series_mohm", ge_zero=True)
+    gl_val = _require_finite_scalar(g_leak_mS_cm2, "g_leak_mS_cm2", ge_zero=True)
+    el_val = _require_finite_scalar(e_leak_mV, "e_leak_mV")
 
-    v_cmd = jnp.asarray(v_cmd_mV)
+    v_cmd = _as_float_array(v_cmd_mV)
     if v_cmd.ndim != 1 or v_cmd.shape[0] < 1:
         raise ValueError(f"v_cmd_mV must be non-empty 1D [T], got shape {v_cmd.shape}")
     dtype = v_cmd.dtype
-    dt = jnp.asarray(dt_ms, dtype=dtype)
-    cm = jnp.asarray(c_m_uF_cm2, dtype=dtype)
-    gl = jnp.asarray(g_leak_mS_cm2, dtype=dtype)
-    el = jnp.asarray(e_leak_mV, dtype=dtype)
-    area_scale = jnp.asarray(area_cm2 * 1e3, dtype=dtype)  # (uA/cm^2) * area_scale -> nA
+    dt = jnp.asarray(dt_val, dtype=dtype)
+    cm = jnp.asarray(cm_val, dtype=dtype)
+    gl = jnp.asarray(gl_val, dtype=dtype)
+    el = jnp.asarray(el_val, dtype=dtype)
+    area_scale = jnp.asarray(area_val * 1e3, dtype=dtype)  # (uA/cm^2) * area_scale -> nA
     ch_tuple = tuple(channels)
+    _check_unique_channel_names(ch_tuple)
     p = {} if params is None else params
 
     v0 = v_cmd[0]
     g0 = {ch.name: ch.init_gates(v0, p.get(ch.name, {})) for ch in ch_tuple}
-    ideal = float(r_series_mohm) == 0.0
-    g_clamp = jnp.asarray(0.0 if ideal else 1e-3 / (float(r_series_mohm) * float(area_cm2)), dtype=dtype)
-    r_s = jnp.asarray(float(r_series_mohm), dtype=dtype)
+    ideal = rs_val == 0.0
+    if ideal:
+        g_clamp_val = 0.0
+    else:
+        denom = rs_val * area_val
+        if not math.isfinite(denom) or denom <= 0.0:
+            raise ValueError(
+                f"g_clamp must be finite with positive r_series_mohm * area_cm2, "
+                f"got r_series_mohm={rs_val!r}, area_cm2={area_val!r}"
+            )
+        g_clamp_val = 1e-3 / denom
+    if not math.isfinite(g_clamp_val):
+        raise ValueError(
+            f"g_clamp must be finite, got {g_clamp_val!r} for r_series_mohm={rs_val!r}, area_cm2={area_val!r}"
+        )
+    g_clamp = jnp.asarray(g_clamp_val, dtype=dtype)
+    r_s = jnp.asarray(rs_val, dtype=dtype)
+    if not ideal:
+        with jax.ensure_compile_time_eval():
+            if not bool(jnp.isfinite(g_clamp) & jnp.isfinite(r_s) & (r_s > 0.0)):
+                raise ValueError(
+                    f"g_clamp and r_series_mohm must be finite with r_series_mohm > 0 in {dtype}, "
+                    f"got g_clamp={g_clamp}, r_s={r_s}"
+                )
 
     def _step(carry: tuple[jax.Array, dict[str, jax.Array]], vc: jax.Array):
         v_prev, gates_prev = carry
@@ -462,7 +636,7 @@ def simulate_voltage_clamp(
         ge_tot = gl * el
         for ch in ch_tuple:
             ch_p = p.get(ch.name, {})
-            gv = ch.step_gates(gates_prev[ch.name], v_prev, dt_ms, ch_p)
+            gv = ch.step_gates(gates_prev[ch.name], v_prev, dt_val, ch_p)
             next_gates[ch.name] = gv
             cond = ch.conductance(gv, v_prev, ch_p)
             g_ch[ch.name] = cond
@@ -515,36 +689,6 @@ def register_ion_nernst_hdp_rule(name: str = ION_NERNST_RULE_NAME) -> Any:
     """
     from ..hdp_rule import HDPRuleContext, HDPRuleDescriptor, HDPRuleUpdate, _REGISTRY, register_hdp_rule
 
-    if name in _REGISTRY:
-        return _REGISTRY[name][0]
-
-    def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
-        p = ctx.rule_params
-        dtype = ctx.v.dtype
-        dt = ctx.dt
-        k_rest = jnp.asarray(p["k_rest_mM"], dtype=dtype)
-        k_in = jnp.asarray(p["k_in_mM"], dtype=dtype)
-        tau_k = jnp.asarray(p["tau_k_ms"], dtype=dtype)
-        delta_k = jnp.asarray(p["delta_k_mM"], dtype=dtype)
-        gain = jnp.asarray(p["gain_bias_per_mV"], dtype=dtype)
-        temp_k = float(p["temperature_K"])
-
-        k_prev = jnp.where(ctx.aux[:, 0] > 0.0, ctx.aux[:, 0], k_rest)
-        prev_bias = ctx.aux[:, 1]
-        k_next = jnp.maximum(
-            jnp.asarray(1e-6, dtype=dtype),
-            k_rest + (k_prev - k_rest) * jnp.exp(-dt / tau_k) + ctx.spikes.astype(dtype) * delta_k,
-        )
-        e_now = nernst_potential_mV(k_next, k_in, valence=1, temperature_K=temp_k)
-        e_rest = nernst_potential_mV(k_rest, k_in, valence=1, temperature_K=temp_k)
-        bias_next = gain * (e_now - e_rest)
-        j_aux = jnp.stack([k_next - ctx.aux[:, 0], bias_next - prev_bias], axis=-1)
-        return HDPRuleUpdate(
-            dH=jnp.zeros_like(ctx.H),
-            j_aux=j_aux,
-            j_theta={"drive_bias": bias_next - prev_bias},
-        )
-
     desc = HDPRuleDescriptor(
         name=name,
         h_coords=("H",),
@@ -562,5 +706,40 @@ def register_ion_nernst_hdp_rule(name: str = ION_NERNST_RULE_NAME) -> Any:
             "temperature_K": 310.15,
         },
     )
+    if name in _REGISTRY:
+        existing_desc, existing_step = _REGISTRY[name]
+        if existing_desc != desc or not getattr(existing_step, "_is_ion_nernst_hdp_rule", False):
+            raise ValueError(f"HDP rule {name!r} is already registered with a different definition")
+        return existing_desc
+
+    def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
+        p = ctx.rule_params
+        dtype = ctx.v.dtype
+        dt = ctx.dt
+        _check_fixed_array(p["tau_k_ms"], "tau_k_ms", dtype, lambda a: jnp.isfinite(a) & (a > 0.0), "finite and > 0")
+        k_rest = jnp.asarray(p["k_rest_mM"], dtype=dtype)
+        k_in = jnp.asarray(p["k_in_mM"], dtype=dtype)
+        tau_k = jnp.asarray(p["tau_k_ms"], dtype=dtype)
+        delta_k = jnp.asarray(p["delta_k_mM"], dtype=dtype)
+        gain = jnp.asarray(p["gain_bias_per_mV"], dtype=dtype)
+        temp_k = p["temperature_K"]
+
+        k_prev = jnp.where(ctx.aux[:, 0] > 0.0, ctx.aux[:, 0], k_rest)
+        prev_bias = ctx.aux[:, 1]
+        k_next = jnp.maximum(
+            jnp.asarray(1e-6, dtype=dtype),
+            k_rest + (k_prev - k_rest) * jnp.exp(-dt / tau_k) + ctx.spikes.astype(dtype) * delta_k,
+        )
+        e_now = nernst_potential_mV(k_next, k_in, valence=1, temperature_K=temp_k)
+        e_rest = nernst_potential_mV(k_rest, k_in, valence=1, temperature_K=temp_k)
+        bias_next = gain * (e_now - e_rest)
+        j_aux = jnp.stack([k_next - ctx.aux[:, 0], bias_next - prev_bias], axis=-1)
+        return HDPRuleUpdate(
+            dH=jnp.zeros_like(ctx.H),
+            j_aux=j_aux,
+            j_theta={"drive_bias": bias_next - prev_bias},
+        )
+
+    setattr(_step, "_is_ion_nernst_hdp_rule", True)
     register_hdp_rule(desc, _step)
     return desc

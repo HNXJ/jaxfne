@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -261,6 +262,7 @@ def scan(*, docs_only: bool = False) -> dict:
     cluster_hits = Counter()
     discouraged_hits = Counter()
     occurrence: dict[str, list[tuple[str, int]]] = {}
+    unreadable_files: list[dict[str, str]] = []
     word_re = re.compile(r"[A-Za-z][A-Za-z'-]*")
     cluster_pat = re.compile(
         r"\b(" + "|".join(sorted({w for grp in CLUSTERS.values() for w in grp})) + r")\b",
@@ -282,7 +284,9 @@ def scan(*, docs_only: bool = False) -> dict:
             continue  # the audit's own word lists must not flag themselves
         try:
             text = p.read_text(encoding="utf-8")
-        except Exception:
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"WARNING: unreadable file {rel}: {exc}", file=sys.stderr)
+            unreadable_files.append({"path": rel, "error": str(exc)})
             continue
         for m in word_re.finditer(text):
             total_words[m.group(0).lower()] += 1
@@ -333,6 +337,8 @@ def scan(*, docs_only: bool = False) -> dict:
         "reportable_cluster_hits": reportable,
         "occurrences": {w: occ[:200] for w, occ in occurrence.items() if w in reportable},
         "protected_terms": sorted(protected),
+        "unreadable_file_count": len(unreadable_files),
+        "unreadable_files": unreadable_files,
     }
 
 
@@ -349,8 +355,12 @@ def main(argv: list[str] | None = None) -> int:
     data = scan(docs_only=args.check)
     if args.check:
         bad = data["discouraged_hits"]
+        unreadable = data["unreadable_files"]
+        if unreadable:
+            print(f"unreadable files ({len(unreadable)}): {[item['path'] for item in unreadable]}")
         if bad:
             print(f"discouraged words outside allowlist: {dict(bad)}")
+        if unreadable or bad:
             return 1
         print("vocabulary check: pass")
         return 0
@@ -363,8 +373,10 @@ def main(argv: list[str] | None = None) -> int:
         "discouraged_hits": data["discouraged_hits"],
         "protected_terms": data["protected_terms"],
         "occurrences": data["occurrences"],
+        "unreadable_file_count": data["unreadable_file_count"],
+        "unreadable_files": data["unreadable_files"],
     }, indent=2, ensure_ascii=False))
-    return 0
+    return 1 if data["unreadable_files"] else 0
 
 
 if __name__ == "__main__":

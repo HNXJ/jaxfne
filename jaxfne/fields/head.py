@@ -20,6 +20,7 @@ units; an absolute dipole needs an explicit, declared scale.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -27,9 +28,27 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from ..validation import _holds_tracer
+from ..validation import _holds_tracer, _is_bool_like
 
 MU0 = 4e-7 * np.pi
+
+
+def _check_axis(axis: int) -> None:
+    if _is_bool_like(axis) or axis not in (0, 1, 2):
+        raise ValueError(f"axis must be 0, 1 or 2, got {axis}")
+
+
+def _finite_real_scalar(value: Any, name: str) -> float:
+    """Convert value to a finite float, rejecting booleans."""
+    if _is_bool_like(value):
+        raise ValueError(f"{name} must be a finite real number, not bool; got {value!r}")
+    try:
+        out = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite real number; got {value!r}") from exc
+    if not math.isfinite(out):
+        raise ValueError(f"{name} must be finite; got {value!r}")
+    return out
 
 
 def column_dipole(source: jax.Array, positions: jax.Array, axis: int = 2) -> jax.Array:
@@ -41,10 +60,9 @@ def column_dipole(source: jax.Array, positions: jax.Array, axis: int = 2) -> jax
     """
     q = jnp.asarray(source)
     pos = jnp.asarray(positions)
-    if q.ndim != 2 or pos.ndim != 2 or pos.shape[0] != q.shape[1]:
+    if q.ndim != 2 or pos.ndim != 2 or pos.shape[1] != 3 or pos.shape[0] != q.shape[1]:
         raise ValueError(f"source [T, N] and positions [N, 3] required, got {q.shape} and {pos.shape}")
-    if axis not in (0, 1, 2):
-        raise ValueError(f"axis must be 0, 1 or 2, got {axis}")
+    _check_axis(axis)
     z = pos[:, axis]
     return jnp.matmul(q, z - z.mean(), precision=jax.lax.Precision.HIGHEST)
 
@@ -105,11 +123,17 @@ def signals_dipole(
     params = getattr(model, "params", None)
     if not isinstance(params, dict) or "positions" not in params:
         raise ValueError("model must carry params['positions'] (a constructed jaxfne Model)")
+    _check_axis(axis)
     if dendrite_length is not None:
         q = jnp.asarray(sources)
+        pos = jnp.asarray(params["positions"])
         if q.ndim != 2:
             raise ValueError(f"signals.sources must be [T, N], got {q.shape}")
-        length = _validate_dendrite_length(dendrite_length, q.shape[1], q.dtype)
+        if pos.ndim != 2 or pos.shape[1] != 3 or pos.shape[0] != q.shape[1]:
+            raise ValueError(f"source [T, N] and positions [N, 3] required, got {q.shape} and {pos.shape}")
+        work_dtype = jnp.result_type(q, jnp.float32)
+        q = jnp.asarray(q, dtype=work_dtype)
+        length = _validate_dendrite_length(dendrite_length, q.shape[1], work_dtype)
         return -0.5 * jnp.matmul(q, length, precision=jax.lax.Precision.HIGHEST)
     return column_dipole(sources, params["positions"], axis=axis)
 
@@ -145,24 +169,47 @@ def line_source_lfp(
     pos = jnp.asarray(positions)
     if q.ndim != 2 or pos.ndim != 2 or pos.shape[1] != 3 or pos.shape[0] != q.shape[1]:
         raise ValueError(f"source [T, N] and positions [N, 3] required, got {q.shape} and {pos.shape}")
-    if axis not in (0, 1, 2):
-        raise ValueError(f"axis must be 0, 1 or 2, got {axis}")
-    if not conductivity > 0:
-        raise ValueError(f"conductivity must be > 0, got {conductivity}")
-    if not min_distance > 0:
-        raise ValueError(f"min_distance must be > 0, got {min_distance}")
+    if _host_bool(lambda: jnp.all(jnp.isfinite(jnp.asarray(positions))), positions) is False:
+        raise ValueError("positions must be finite")
+    _check_axis(axis)
+    cond_arr = jnp.asarray(conductivity)
+    if _is_bool_like(conductivity) or cond_arr.ndim != 0 or _host_bool(
+        lambda: jnp.isfinite(jnp.asarray(conductivity)) & (jnp.asarray(conductivity) > 0),
+        conductivity,
+    ) is False:
+        raise ValueError(f"conductivity must be finite and > 0, got {conductivity}")
+    md_arr = jnp.asarray(min_distance)
+    if _is_bool_like(min_distance) or md_arr.ndim != 0 or _host_bool(
+        lambda: jnp.isfinite(jnp.asarray(min_distance)) & (jnp.asarray(min_distance) > 0),
+        min_distance,
+    ) is False:
+        raise ValueError(f"min_distance must be finite and > 0, got {min_distance}")
     n = pos.shape[0]
-    length = _validate_dendrite_length(dendrite_length, n, pos.dtype)
+    work_dtype = jnp.result_type(pos, jnp.float32)
+    pos = jnp.asarray(pos, dtype=work_dtype)
+    length = _validate_dendrite_length(dendrite_length, n, work_dtype)
     lateral = [k for k in range(3) if k != axis]
     xy = pos[:, lateral]
-    exy = xy.mean(axis=0) if electrode_xy is None else jnp.asarray(electrode_xy, dtype=pos.dtype)
+    if electrode_xy is None:
+        exy = xy.mean(axis=0)
+    else:
+        exy = jnp.asarray(electrode_xy, dtype=work_dtype)
+        if exy.shape != (2,):
+            raise ValueError(f"electrode_xy must have shape (2,), got {exy.shape}")
+        if _host_bool(lambda: jnp.all(jnp.isfinite(jnp.asarray(electrode_xy, dtype=work_dtype))), electrode_xy) is False:
+            raise ValueError("electrode_xy must be finite")
     dxy = xy - exy
     r2 = jnp.sum(dxy * dxy, axis=1)
     safe_r2 = jnp.where(r2 > 0.0, r2, 1.0)
     r_xy = jnp.where(r2 > 0.0, jnp.sqrt(safe_r2), 0.0)
     rho = jnp.maximum(r_xy, min_distance)[None, :]
     z = pos[:, axis][None, :]
-    zc = jnp.asarray(contact_depths, dtype=pos.dtype).reshape(-1, 1)
+    zc_raw = jnp.asarray(contact_depths, dtype=work_dtype)
+    if zc_raw.ndim > 1 or zc_raw.size == 0:
+        raise ValueError(f"contact_depths must be a non-empty 1D sequence, got shape {zc_raw.shape}")
+    if _host_bool(lambda: jnp.all(jnp.isfinite(jnp.asarray(contact_depths, dtype=work_dtype))), contact_depths) is False:
+        raise ValueError("contact_depths must be finite")
+    zc = zc_raw.reshape(-1, 1)
     dz = z - zc
     r0 = jnp.sqrt(rho**2 + dz**2)
     soma = 1.0 / r0
@@ -171,11 +218,11 @@ def line_source_lfp(
     _gl_u = jnp.asarray([
         -0.93246951420315202781, -0.66120938646626451366, -0.23861918608319690863,
          0.23861918608319690863,  0.66120938646626451366,  0.93246951420315202781,
-    ], dtype=pos.dtype)
+    ], dtype=work_dtype)
     _gl_w = jnp.asarray([
         0.17132449237917034504, 0.36076157304813860757, 0.46791393457269104739,
         0.46791393457269104739, 0.36076157304813860757, 0.17132449237917034504,
-    ], dtype=pos.dtype) * 0.5
+    ], dtype=work_dtype) * 0.5
     t_gl = (0.5 * (_gl_u + 1.0))[:, None, None]
     w_gl = _gl_w[:, None, None]
     s_gl = t_gl * len_2d[None, :, :]
@@ -210,20 +257,23 @@ def folded_sphere_surface(
     layers, so folding sets each column's orientation (radial on crowns,
     tangential on sulcal walls). A synthetic cortex, not an individual anatomy.
     """
-    if n_columns < 1:
+    if _is_bool_like(n_columns) or n_columns < 1:
         raise ValueError(f"n_columns must be >= 1, got {n_columns}")
-    if radius_m <= 0 or fold_amplitude_m < 0 or fold_amplitude_m >= radius_m:
+    radius = _finite_real_scalar(radius_m, "radius_m")
+    fold_amp = _finite_real_scalar(fold_amplitude_m, "fold_amplitude_m")
+    if radius <= 0 or fold_amp < 0 or fold_amp >= radius:
         raise ValueError("need radius_m > 0 and 0 <= fold_amplitude_m < radius_m")
-    if not 0.0 < max_polar_deg <= 180.0:
+    polar_deg = _finite_real_scalar(max_polar_deg, "max_polar_deg")
+    if not 0.0 < polar_deg <= 180.0:
         raise ValueError(f"max_polar_deg must be in (0, 180], got {max_polar_deg}")
     k_phi, k_theta = (int(k) for k in fold_frequencies)
 
     def surf(th, ph):
-        r = radius_m + fold_amplitude_m * jnp.cos(k_phi * ph + 2.5 * jnp.sin(3 * th)) * jnp.sin(k_theta * th)
+        r = radius + fold_amp * jnp.cos(k_phi * ph + 2.5 * jnp.sin(3 * th)) * jnp.sin(k_theta * th)
         return jnp.stack([r * jnp.sin(th) * jnp.cos(ph), r * jnp.sin(th) * jnp.sin(ph), r * jnp.cos(th)], -1)
 
     i = jnp.arange(n_columns) + 0.5
-    cos_max = float(np.cos(np.radians(max_polar_deg)))
+    cos_max = float(np.cos(np.radians(polar_deg)))
     th = jnp.arccos(1.0 - i / n_columns * (1.0 - cos_max))
     ph = jnp.pi * (1.0 + 5.0**0.5) * i
     pos = surf(th, ph)
@@ -256,9 +306,11 @@ def tile_column_dipoles(
     if r.ndim != 2:
         raise ValueError(f"realizations must be [K, T], got {r.shape}")
     k_real, t_len = r.shape
-    if n_columns < 1:
+    if _is_bool_like(n_columns) or n_columns < 1:
         raise ValueError(f"n_columns must be >= 1, got {n_columns}")
-    if not 0 <= in_phase_realization < k_real:
+    if t_len < 1:
+        raise ValueError(f"realizations must have T >= 1, got shape {r.shape}")
+    if _is_bool_like(in_phase_realization) or not 0 <= in_phase_realization < k_real:
         raise ValueError(f"in_phase_realization must index one of {k_real} realizations")
     if in_phase is None and in_phase_realization != 0:
         raise ValueError("in_phase_realization needs an in_phase mask")
@@ -277,14 +329,20 @@ def tile_column_dipoles(
 
 def sphere_sensor_cap(n: int, radius_m: float, max_polar_deg: float = 98.6) -> tuple[jax.Array, jax.Array]:
     """``n`` sensors on a spherical cap (Fibonacci lattice) and their radial normals."""
-    if n < 1 or radius_m <= 0:
-        raise ValueError("need n >= 1 and radius_m > 0")
+    if _is_bool_like(n) or n < 1:
+        raise ValueError("need n >= 1 and finite radius_m > 0")
+    radius = _finite_real_scalar(radius_m, "radius_m")
+    if radius <= 0:
+        raise ValueError("need n >= 1 and finite radius_m > 0")
+    polar_deg = _finite_real_scalar(max_polar_deg, "max_polar_deg")
+    if not 0.0 < polar_deg <= 180.0:
+        raise ValueError(f"max_polar_deg must be in (0, 180], got {max_polar_deg}")
     j = jnp.arange(n) + 0.5
-    cos_max = float(np.cos(np.radians(max_polar_deg)))
+    cos_max = float(np.cos(np.radians(polar_deg)))
     th = jnp.arccos(1.0 - j / n * (1.0 - cos_max))
     ph = jnp.pi * (1.0 + 5.0**0.5) * j
     nrm = jnp.stack([jnp.sin(th) * jnp.cos(ph), jnp.sin(th) * jnp.sin(ph), jnp.cos(th)], -1)
-    return radius_m * nrm, nrm
+    return radius * nrm, nrm
 
 
 def _check_dipoles(dipole_pos: jax.Array, dipole_ori: jax.Array) -> tuple[jax.Array, jax.Array]:
@@ -360,8 +418,11 @@ def eeg_sphere_leadfield(
     ``average_reference`` subtracts the electrode mean. A single shell: skull
     and scalp layers are not modelled.
     """
-    if not np.isfinite(conductivity_s_per_m) or conductivity_s_per_m <= 0:
-        raise ValueError(f"conductivity_s_per_m must be finite and > 0, got {conductivity_s_per_m}")
+    if not isinstance(conductivity_s_per_m, jax.core.Tracer):
+        cond = _finite_real_scalar(conductivity_s_per_m, "conductivity_s_per_m")
+        if cond <= 0:
+            raise ValueError(f"conductivity_s_per_m must be finite and > 0, got {conductivity_s_per_m}")
+        conductivity_s_per_m = cond
     re = jnp.asarray(electrode_pos)
     if re.ndim != 2 or re.shape[1] != 3:
         raise ValueError(f"electrode_pos must be [E, 3], got {re.shape}")
@@ -385,7 +446,8 @@ def eeg_sphere_leadfield(
     ) is True:
         raise ValueError("electrodes must lie on one sphere centred at the origin")
     if _host_bool(
-        lambda: _number(jnp.max(jnp.linalg.norm(jnp.asarray(dipole_pos), axis=1))) >= _number(host_radii()[1]),
+        lambda: _number(jnp.max(jnp.linalg.norm(jnp.asarray(dipole_pos), axis=1)))
+        >= _number(jnp.min(host_radii()[0])),
         dipole_pos, electrode_pos,
     ) is True:
         raise ValueError("every dipole must lie inside the electrode sphere")

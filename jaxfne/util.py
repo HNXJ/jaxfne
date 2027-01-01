@@ -13,6 +13,7 @@ from dataclasses import fields, replace
 from typing import Any
 
 import math
+import numbers
 
 from .core import Configuration, EdgeList, Model, RuntimeConfig
 from .neuronal_tensor import NeuronalTensor
@@ -162,13 +163,35 @@ def validate_neuronal_tensor(nt: NeuronalTensor, *, strict: bool = False) -> lis
             warnings.append(f"Area {area.name!r}: duplicate Layer names: {sorted(layer_dupes)}")
 
         for layer in area.layers:
-            if layer.n_neurons <= 0:
+            if isinstance(layer.n_neurons, bool) or not isinstance(layer.n_neurons, numbers.Integral):
+                warnings.append(
+                    f"Area {area.name!r} Layer {layer.name!r}: n_neurons={layer.n_neurons!r} "
+                    "must be an integer"
+                )
+            elif layer.n_neurons <= 0:
                 warnings.append(
                     f"Area {area.name!r} Layer {layer.name!r}: n_neurons={layer.n_neurons} <= 0"
                 )
             fractions = [nt_.fraction for nt_ in layer.neuron_types]
-            if fractions and all(f is not None for f in fractions):
-                total = sum(fractions)
+            invalid_fraction = False
+            for nt_ in layer.neuron_types:
+                f = nt_.fraction
+                if f is None:
+                    continue
+                if isinstance(f, bool) or not isinstance(f, numbers.Real) or not math.isfinite(float(f)):
+                    warnings.append(
+                        f"Area {area.name!r} Layer {layer.name!r}: NeuronType {nt_.name!r} "
+                        f"has non-finite or non-numeric fraction={f!r}"
+                    )
+                    invalid_fraction = True
+                elif float(f) < 0.0:
+                    warnings.append(
+                        f"Area {area.name!r} Layer {layer.name!r}: NeuronType {nt_.name!r} "
+                        f"has negative fraction={f!r}"
+                    )
+                    invalid_fraction = True
+            if not invalid_fraction and fractions and all(f is not None for f in fractions):
+                total = sum(float(f) for f in fractions)
                 if total > 1.0 + 1e-6:
                     warnings.append(
                         f"Area {area.name!r} Layer {layer.name!r}: NeuronType fractions "
@@ -180,6 +203,20 @@ def validate_neuronal_tensor(nt: NeuronalTensor, *, strict: bool = False) -> lis
     return warnings
 
 
+def _emitter_n_units(emitter: Any) -> int | None:
+    """Return population size for a built emitter parameter container."""
+    if emitter is None:
+        return None
+    n_neurons = getattr(emitter, "n_neurons", None)
+    if n_neurons is not None:
+        return int(n_neurons)
+    for attr in ("v0", "drive", "C_pF", "Cs_pF", "gNa_mS_cm2"):
+        arr = getattr(emitter, attr, None)
+        if arr is not None and hasattr(arr, "shape") and len(arr.shape) >= 1:
+            return int(arr.shape[0])
+    return None
+
+
 def validate_model(model: Model, *, strict: bool = False) -> list[str]:
     """Return structural/numerical consistency warnings for a built ``Model``.
 
@@ -188,8 +225,14 @@ def validate_model(model: Model, *, strict: bool = False) -> list[str]:
     check) -- neither inspects the actually-built numerical state. This does:
 
     - ``params["edge_list"]`` (when present, sparse/edge_list backend): every
-      ``pre``/``post`` index in bounds for the emitter's neuron count, and
-      ``weight``/``tau_ms`` finite (no NaN/inf).
+      ``pre``/``post`` index in bounds for the emitter's neuron count,
+      ``weight``/``tau_ms`` finite (no NaN/inf), compact weight metadata
+      (``weight_magnitude`` / ``mechanism_weight_magnitude_table``) present
+      and finite for ``sign_from_receptor`` and
+      ``magnitude_times_presynaptic_sign`` storage, ``mechanism_tau_table``
+      present and finite for ``from_mechanism_table`` tau storage (skipping
+      derivable ``sign_from_receptor``), and ``uniform_delay_steps >= 0``
+      for ``uniform`` delay storage.
     - ``params["emitter"].v0`` finite (catches a blown-up/NaN initial state
       before a single simulate() call wastes compute on it).
 
@@ -200,12 +243,13 @@ def validate_model(model: Model, *, strict: bool = False) -> list[str]:
     warnings: list[str] = []
 
     emitter = model.params.get("emitter")
-    if emitter is not None and hasattr(emitter, "v0"):
-        n_units = int(emitter.v0.shape[0])
-        if not bool(jnp.all(jnp.isfinite(emitter.v0))):
-            warnings.append("params['emitter'].v0 contains non-finite values")
-    else:
-        n_units = None
+    n_units = _emitter_n_units(emitter)
+    if emitter is not None:
+        for attr in ("v0", "drive", "C_pF", "Cs_pF", "gNa_mS_cm2"):
+            if hasattr(emitter, attr):
+                val = getattr(emitter, attr)
+                if hasattr(val, "shape") and not bool(jnp.all(jnp.isfinite(jnp.asarray(val)))):
+                    warnings.append(f"params['emitter'].{attr} contains non-finite values")
 
     edge_list = model.params.get("edge_list")
     if isinstance(edge_list, EdgeList):
@@ -216,9 +260,97 @@ def validate_model(model: Model, *, strict: bool = False) -> list[str]:
                         f"edge_list.{name} has an index out of bounds for "
                         f"n_units={n_units} (range [{int(jnp.min(idx))}, {int(jnp.max(idx))}])"
                     )
-        for name, arr in (("weight", edge_list.weight), ("tau_ms", edge_list.tau_ms)):
-            if arr.size and not bool(jnp.all(jnp.isfinite(arr))):
-                warnings.append(f"edge_list.{name} contains non-finite values")
+        if edge_list.weight_storage == "sign_from_receptor":
+            if edge_list.weight_magnitude is None:
+                if edge_list.n_edges:
+                    warnings.append(
+                        "edge_list.weight_magnitude is missing for "
+                        "weight_storage='sign_from_receptor'"
+                    )
+            else:
+                wm = jnp.asarray(edge_list.weight_magnitude)
+                if wm.size == 0:
+                    if edge_list.n_edges:
+                        warnings.append(
+                            "edge_list.weight_magnitude is empty for "
+                            "weight_storage='sign_from_receptor'"
+                        )
+                elif not bool(jnp.all(jnp.isfinite(wm))):
+                    warnings.append("edge_list.weight_magnitude contains non-finite values")
+        elif edge_list.weight_storage == "magnitude_times_presynaptic_sign":
+            if edge_list.mechanism_weight_magnitude_table is not None:
+                mwt = jnp.asarray(edge_list.mechanism_weight_magnitude_table)
+                if mwt.size == 0:
+                    if edge_list.n_edges:
+                        warnings.append(
+                            "edge_list.mechanism_weight_magnitude_table is empty for "
+                            "weight_storage='magnitude_times_presynaptic_sign'"
+                        )
+                elif not bool(jnp.all(jnp.isfinite(mwt))):
+                    warnings.append(
+                        "edge_list.mechanism_weight_magnitude_table contains non-finite values"
+                    )
+            elif edge_list.weight_magnitude is not None:
+                wm = jnp.asarray(edge_list.weight_magnitude)
+                if wm.size == 0:
+                    if edge_list.n_edges:
+                        warnings.append(
+                            "edge_list.weight_magnitude is empty for "
+                            "weight_storage='magnitude_times_presynaptic_sign'"
+                        )
+                elif not bool(jnp.all(jnp.isfinite(wm))):
+                    warnings.append("edge_list.weight_magnitude contains non-finite values")
+            elif edge_list.n_edges:
+                warnings.append(
+                    "edge_list has no weight magnitude metadata for "
+                    "weight_storage='magnitude_times_presynaptic_sign'"
+                )
+        elif edge_list.weight.size and not bool(jnp.all(jnp.isfinite(edge_list.weight))):
+            warnings.append("edge_list.weight contains non-finite values")
+        from .emitters import _VALID_DELAY_STORAGE, _VALID_TAU_STORAGE
+
+        if edge_list.tau_storage not in _VALID_TAU_STORAGE:
+            warnings.append(
+                f"unsupported edge_list.tau_storage={edge_list.tau_storage!r}; "
+                f"expected one of {_VALID_TAU_STORAGE}"
+            )
+        elif edge_list.tau_storage == "from_mechanism_table":
+            if edge_list.mechanism_tau_table is None:
+                if edge_list.n_edges:
+                    warnings.append(
+                        "edge_list.mechanism_tau_table is missing for "
+                        "tau_storage='from_mechanism_table'"
+                    )
+            else:
+                mech_tau = jnp.asarray(edge_list.mechanism_tau_table)
+                if mech_tau.size == 0:
+                    if edge_list.n_edges:
+                        warnings.append(
+                            "edge_list.mechanism_tau_table is empty for "
+                            "tau_storage='from_mechanism_table'"
+                        )
+                elif not bool(jnp.all(jnp.isfinite(mech_tau))):
+                    warnings.append("edge_list.mechanism_tau_table contains non-finite values")
+        elif edge_list.tau_storage == "sign_from_receptor":
+            pass
+        elif edge_list.tau_ms.size and not bool(jnp.all(jnp.isfinite(edge_list.tau_ms))):
+            warnings.append("edge_list.tau_ms contains non-finite values")
+        if edge_list.delay_storage not in _VALID_DELAY_STORAGE:
+            warnings.append(
+                f"unsupported edge_list.delay_storage={edge_list.delay_storage!r}; "
+                f"expected one of {_VALID_DELAY_STORAGE}"
+            )
+        elif edge_list.delay_storage == "uniform":
+            if edge_list.uniform_delay_steps is None:
+                warnings.append(
+                    "edge_list.uniform_delay_steps is missing for "
+                    "delay_storage='uniform'"
+                )
+            elif int(edge_list.uniform_delay_steps) < 0:
+                warnings.append(
+                    f"edge_list.uniform_delay_steps must be >= 0 for "
+                    f"delay_storage='uniform' (got {int(edge_list.uniform_delay_steps)})"
+                )
 
     if strict and warnings:
         raise ValueError(f"validate_model: {warnings[0]}")
@@ -240,10 +372,9 @@ def model_diff(a: Model, b: Model, *, atol: float = 1e-6) -> dict[str, Any]:
     diff: dict[str, Any] = {}
 
     ea, eb = a.params.get("emitter"), b.params.get("emitter")
-    if ea is not None and eb is not None and hasattr(ea, "v0") and hasattr(eb, "v0"):
-        na, nb = int(ea.v0.shape[0]), int(eb.v0.shape[0])
-        if na != nb:
-            diff["n_units"] = (na, nb)
+    na, nb = _emitter_n_units(ea), _emitter_n_units(eb)
+    if na is not None and nb is not None and na != nb:
+        diff["n_units"] = (na, nb)
 
     la, lb = a.params.get("edge_list"), b.params.get("edge_list")
     has_a, has_b = isinstance(la, EdgeList), isinstance(lb, EdgeList)
@@ -253,7 +384,19 @@ def model_diff(a: Model, b: Model, *, atol: float = 1e-6) -> dict[str, Any]:
         if la.n_edges != lb.n_edges:
             diff["n_edges"] = (la.n_edges, lb.n_edges)
         if la.n_edges and lb.n_edges:
-            mean_a, mean_b = float(jnp.mean(la.weight)), float(jnp.mean(lb.weight))
+            from .emitters import resolve_edge_weight
+
+            wa = resolve_edge_weight(
+                la,
+                la.weight.dtype,
+                presynaptic_sign=getattr(ea, "sign", None) if ea is not None else None,
+            )
+            wb = resolve_edge_weight(
+                lb,
+                lb.weight.dtype,
+                presynaptic_sign=getattr(eb, "sign", None) if eb is not None else None,
+            )
+            mean_a, mean_b = float(jnp.mean(wa)), float(jnp.mean(wb))
             if not math.isclose(mean_a, mean_b, abs_tol=atol):
                 diff["mean_edge_weight"] = (mean_a, mean_b)
 
@@ -670,10 +813,13 @@ def canonical_compact_summary(
             if h_state_dim and h_state_dim > 0:
                 if h_locality == "population":
                     rows = model.neuron_table() if callable(getattr(model, "neuron_table", None)) else []
-                    pops = len({(r.get("layer"), r.get("cell_type")) for r in rows}) if rows else 1
+                    if rows:
+                        pops = len({(r.get("layer"), r.get("cell_type")) for r in rows})
+                    else:
+                        pops = 1
+                        H_size_guessed = True
+                        H_evidence.append("hdp_params fallback: population count unknown, assuming one")
                     H_size = int(h_state_dim * pops)
-                    if not h_locality:
-                        h_locality = "population"
                 else:
                     H_size = int(h_state_dim * n_neurons_realized)
                     if not h_locality:
@@ -709,7 +855,15 @@ def canonical_compact_summary(
     edge_list = model.params.get("edge_list")
     n_edges_realized = int(edge_list.n_edges) if edge_list is not None and hasattr(edge_list, "n_edges") else 0
     W_size = n_edges_realized  # weights; tau catalog kept separate
-    tau_catalog_size = int(jnp.asarray(edge_list.tau_ms).size) if edge_list is not None else 0
+    if edge_list is None:
+        tau_catalog_size = 0
+    elif getattr(edge_list, "tau_storage", "per_edge") == "from_mechanism_table":
+        _tau_table = getattr(edge_list, "mechanism_tau_table", None)
+        tau_catalog_size = int(jnp.asarray(_tau_table).size) if _tau_table is not None else 0
+    elif getattr(edge_list, "tau_storage", "per_edge") == "sign_from_receptor":
+        tau_catalog_size = 2
+    else:
+        tau_catalog_size = int(jnp.asarray(edge_list.tau_ms).size)
 
     # positions: geometry (N,3) – existing API: params['positions']
     positions = model.params.get("positions")
@@ -934,12 +1088,24 @@ def canonical_compact_summary(
     _history_delay_buffer = 0
     _history_delay_unknown_reason: Any = None
     try:
-        import numpy as _np_hist
-        if edge_list is not None and getattr(edge_list, "delay_steps", None) is not None:
-            _dh = _np_hist.asarray(edge_list.delay_steps)
-            if _dh.size:
-                _history_delay_max = int(_np_hist.max(_dh))
-                _history_delay_buffer = int((_history_delay_max + 1) * n_neurons_realized) if _history_delay_max > 0 else 0
+        if edge_list is not None:
+            _ds = getattr(edge_list, "delay_steps", None)
+            _ds_mode = getattr(edge_list, "delay_storage", None)
+            if _ds_mode is not None and _ds_mode != "uniform_zero":
+                from .emitters import _edge_max_delay_steps
+
+                _history_delay_max = int(_edge_max_delay_steps(edge_list))
+            elif _ds is not None:
+                import numpy as _np_hist
+
+                _dh = _np_hist.asarray(_ds)
+                if _dh.size:
+                    _history_delay_max = int(_np_hist.max(_dh))
+            _history_delay_buffer = (
+                int((_history_delay_max + 1) * n_neurons_realized)
+                if _history_delay_max > 0
+                else 0
+            )
     except (AttributeError, TypeError, ValueError) as exc:
         # Unknown delay, never "no delay": 0 is the real no-delay value.
         _history_delay_max = None
@@ -1185,7 +1351,12 @@ def format_canonical_text_bundle(summary: dict[str, Any]) -> str:
     H_ev = summary.get("H_evidence") or H.get("evidence") or []
     ev_str = f" evidence={','.join(H_ev[:2])}" if H_ev else ""
     lines.append(f"  H:        {H.get('size')} (h_state_dim={H.get('h_state_dim')} locality={H.get('locality')} H_status={H_status_txt}{ev_str}; RBS exists independently of HDP — HDP is only one F_W(H); 0 when absent)")
-    lines.append(f"  W:        {W.get('n_edges')} weights (+τ catalog {W.get('tau_catalog')})  total Θ size ≈ {N_static + (X.get('per_step') or 0) + (H.get('size') or 0) + (W.get('n_edges') or 0)} scalars per snapshot (positions {Theta.get('positions',{}).get('size')} extra geometry)")
+    total_theta_scalars = (
+        f"{N_static + (X.get('per_step') or 0) + (H.get('size') or 0) + (W.get('n_edges') or 0)}"
+        if isinstance(N_static, (int, float)) and not isinstance(N_static, bool)
+        else "?"
+    )
+    lines.append(f"  W:        {W.get('n_edges')} weights (+τ catalog {W.get('tau_catalog')})  total Θ size ≈ {total_theta_scalars} scalars per snapshot (positions {Theta.get('positions',{}).get('size')} extra geometry)")
     tax = summary.get("taxonomy", {})
     if tax:
         lines.append("")
@@ -1235,13 +1406,6 @@ def format_canonical_text_bundle(summary: dict[str, Any]) -> str:
             if isinstance(block, dict):
                 items = ", ".join(f"{name}{':'+str(v.get('shape')) if v.get('shape') else ''}" for name, v in block.items())
                 lines.append(f"  {k}: {items}")
-    for k in ("STATE", "SOURCE", "FIELD", "PROBE", "DERIVED"):
-        block = ob.get(k, {})
-        if isinstance(block, dict) and k not in (nodes or {}):
-            if nodes:
-                continue
-            items = ", ".join(f"{name}{':'+str(v.get('shape')) if v.get('shape') else ''}" for name, v in block.items())
-            lines.append(f"  {k}: {items}")
     if nodes:
         for k in ("STATE", "SOURCE", "FIELD", "PROBE", "DERIVED"):
             block = ob.get(k, {})

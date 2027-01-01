@@ -28,9 +28,10 @@ from jaxfne.vis.script_reports import spectrolaminar_motif_heatmap
 from jaxfne.vis.tutorial_array_plots import plot_laminar_readout_array
 from scripts._eol import write_text_keep_eol  # noqa: E402
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+if "site-packages" in (getattr(sys.modules["jaxfne"], "__file__", None) or ""):
+    raise RuntimeError(
+        "P-025: expected the repo jaxfne on sys.path, not site-packages"
+    )
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "artifacts" / "etudes" / "multiscale_observation"
@@ -56,7 +57,13 @@ Y_DISTINCT_RTOL = 1e-3
 
 
 def _git_head() -> str:
-    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    return subprocess.check_output(
+        ["git", "rev-parse", "HEAD"],
+        cwd=ROOT,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    ).strip()
 
 
 def _sha256_bytes(data: bytes) -> str:

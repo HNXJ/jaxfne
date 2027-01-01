@@ -34,6 +34,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from ._runtime_config import is_finite_real_scalar
 from .hdp_rule import HDPRuleContext, HDPRuleDescriptor, HDPRuleUpdate, register_hdp_rule
 
 #: Registry name of the rule.
@@ -72,21 +73,39 @@ def resolve_istdp_params(params: Mapping[str, Any]) -> dict[str, float]:
     merged = {"eta": ETA_DEFAULT, "tau_stdp_ms": TAU_STDP_MS_DEFAULT,
               "rho0_hz": RHO0_HZ_DEFAULT}
     merged.update(dict(params))
-    eta = float(merged["eta"])
-    tau = float(merged["tau_stdp_ms"])
-    rho0 = float(merged["rho0_hz"])
-    if not np.isfinite(eta) or not eta >= 0.0:
-        raise ValueError(f"istdp_vogels2011 eta must be a finite float >= 0; got {merged['eta']!r}")
-    if not np.isfinite(tau) or not tau > 0.0:
+    raw_eta = merged["eta"]
+    raw_tau = merged["tau_stdp_ms"]
+    raw_rho0 = merged["rho0_hz"]
+    if not is_finite_real_scalar(raw_eta):
+        raise ValueError(f"istdp_vogels2011 eta must be a finite float >= 0; got {raw_eta!r}")
+    eta = float(raw_eta)
+    if not eta >= 0.0:
+        raise ValueError(f"istdp_vogels2011 eta must be a finite float >= 0; got {raw_eta!r}")
+    if not is_finite_real_scalar(raw_tau):
         raise ValueError(
-            f"istdp_vogels2011 tau_stdp_ms must be a finite float > 0; got {merged['tau_stdp_ms']!r}"
+            f"istdp_vogels2011 tau_stdp_ms must be a finite float > 0; got {raw_tau!r}"
         )
-    if not np.isfinite(rho0) or not rho0 >= 0.0:
+    tau = float(raw_tau)
+    if not tau > 0.0:
         raise ValueError(
-            f"istdp_vogels2011 rho0_hz must be a finite float >= 0; got {merged['rho0_hz']!r}"
+            f"istdp_vogels2011 tau_stdp_ms must be a finite float > 0; got {raw_tau!r}"
         )
-    return {"eta": eta, "tau_stdp_ms": tau, "rho0_hz": rho0,
-            "alpha": istdp_alpha(rho0_hz=rho0, tau_stdp_ms=tau)}
+    if not is_finite_real_scalar(raw_rho0):
+        raise ValueError(
+            f"istdp_vogels2011 rho0_hz must be a finite float >= 0; got {raw_rho0!r}"
+        )
+    rho0 = float(raw_rho0)
+    if not rho0 >= 0.0:
+        raise ValueError(
+            f"istdp_vogels2011 rho0_hz must be a finite float >= 0; got {raw_rho0!r}"
+        )
+    alpha = istdp_alpha(rho0_hz=rho0, tau_stdp_ms=tau)
+    if not np.isfinite(alpha):
+        raise ValueError(
+            f"istdp_vogels2011 derived alpha must be finite; got {alpha!r} "
+            f"from rho0_hz={raw_rho0!r}, tau_stdp_ms={raw_tau!r}"
+        )
+    return {"eta": eta, "tau_stdp_ms": tau, "rho0_hz": rho0, "alpha": alpha}
 
 
 def istdp_plasticity_mask(pre_is_inhibitory: Any, post_is_excitatory: Any) -> jax.Array:
@@ -98,8 +117,13 @@ def istdp_plasticity_mask(pre_is_inhibitory: Any, post_is_excitatory: Any) -> ja
     edge order. An empty selection (no True) is refused: plasticity over no
     edge would run silently static.
     """
-    pre = np.asarray(pre_is_inhibitory, dtype=bool)
-    post = np.asarray(post_is_excitatory, dtype=bool)
+    pre = np.asarray(pre_is_inhibitory)
+    post = np.asarray(post_is_excitatory)
+    if not np.issubdtype(pre.dtype, np.bool_) or not np.issubdtype(post.dtype, np.bool_):
+        raise ValueError(
+            "istdp_plasticity_mask needs two 1-D per-edge boolean arrays of equal length; "
+            f"got dtypes {pre.dtype} and {post.dtype}"
+        )
     if pre.ndim != 1 or post.ndim != 1 or pre.shape != post.shape:
         raise ValueError(
             "istdp_plasticity_mask needs two 1-D per-edge boolean arrays of equal length; "
@@ -116,11 +140,26 @@ def istdp_plasticity_mask(pre_is_inhibitory: Any, post_is_excitatory: Any) -> ja
 
 def _istdp_vogels2011_step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     """One registered-rule step of Vogels 2011 inhibitory STDP."""
-    cfg = resolve_istdp_params(ctx.rule_params)
+    defaults = {
+        "eta": ETA_DEFAULT,
+        "tau_stdp_ms": TAU_STDP_MS_DEFAULT,
+        "rho0_hz": RHO0_HZ_DEFAULT,
+    }
+    merged = {**defaults, **ctx.rule_params}
     dtype = ctx.H.dtype
-    eta = jnp.asarray(cfg["eta"], dtype=dtype)
-    tau = jnp.asarray(cfg["tau_stdp_ms"], dtype=dtype)
-    alpha = jnp.asarray(cfg["alpha"], dtype=dtype)
+    if any(
+        isinstance(merged[k], jax.core.Tracer)
+        for k in ("eta", "tau_stdp_ms", "rho0_hz")
+    ):
+        eta = jnp.asarray(merged["eta"], dtype=dtype)
+        tau = jnp.asarray(merged["tau_stdp_ms"], dtype=dtype)
+        rho0 = jnp.asarray(merged["rho0_hz"], dtype=dtype)
+        alpha = 2.0 * rho0 * (tau / 1000.0)
+    else:
+        cfg = resolve_istdp_params(ctx.rule_params)
+        eta = jnp.asarray(cfg["eta"], dtype=dtype)
+        tau = jnp.asarray(cfg["tau_stdp_ms"], dtype=dtype)
+        alpha = jnp.asarray(cfg["alpha"], dtype=dtype)
     dt = ctx.dt
     # Delayed presynaptic arrivals drive the pre trace at time t (the
     # qualified chain event_{t-d} -> H_t holds); the zero-delay path passes

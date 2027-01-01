@@ -131,6 +131,8 @@ def load_registry(root: Path) -> list[dict]:
         raw = json.loads((root / SOURCES_REL).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise SystemExit(f"error: cannot read {SOURCES_REL.as_posix()}: {exc}")
+    if not isinstance(raw, dict):
+        raise SystemExit(f"error: {SOURCES_REL.as_posix()} holds no JSON object")
     papers = raw.get("papers")
     if not isinstance(papers, list):
         raise SystemExit(f"error: {SOURCES_REL.as_posix()} holds no papers list")
@@ -149,14 +151,17 @@ def _artifact_paths(paper: dict) -> list[str]:
     return paths
 
 
-def _paper_name(path: str) -> str | None:
-    """The ``<name>`` segment of an etudes path, or None when unmappable.
-
-    ``artifacts/etudes/papers/<name>/...`` and ``artifacts/etudes/<name>/...``
-    both vote for ``<name>``. The working tree is never consulted: the paths
-    are pinned to the lane SHA, only their folder segment is read here.
-    """
-    parts = Path(path).parts
+def _etudes_rest_parts(path: str) -> tuple[str, ...] | None:
+    """Segments after ``artifacts/etudes/[papers/]``, rejecting traversal and NUL."""
+    if not path or "\x00" in path:
+        return None
+    norm = path.replace("\\", "/")
+    if Path(path).is_absolute() or norm.startswith("/") or PureWindowsPath(path).drive:
+        return None
+    raw_segs = norm.split("/")
+    if any(seg in (".", "..") for seg in raw_segs):
+        return None
+    parts = tuple(seg for seg in raw_segs if seg)
     if len(parts) < 3 or parts[0] != "artifacts" or parts[1] != "etudes":
         return None
     rest = parts[2:]
@@ -164,7 +169,35 @@ def _paper_name(path: str) -> str | None:
         rest = rest[1:]
     if len(rest) < 2 or not rest[0]:
         return None
-    return rest[0]
+    return rest
+
+
+def _safe_repo_file(rel_path: str, root: Path) -> bool:
+    """Whether a relative repo path resolves to a file strictly inside ``root``."""
+    if not rel_path or "\x00" in rel_path:
+        return False
+    norm = rel_path.replace("\\", "/")
+    if Path(rel_path).is_absolute() or norm.startswith("/") or PureWindowsPath(rel_path).drive:
+        return False
+    if ".." in norm.split("/"):
+        return False
+    try:
+        base = root.resolve()
+        candidate = (root / rel_path).resolve()
+    except (OSError, ValueError):
+        return False
+    return candidate.is_relative_to(base) and candidate.is_file()
+
+
+def _paper_name(path: str) -> str | None:
+    """The ``<name>`` segment of an etudes path, or None when unmappable.
+
+    ``artifacts/etudes/papers/<name>/...`` and ``artifacts/etudes/<name>/...``
+    both vote for ``<name>``. The working tree is never consulted: the paths
+    are pinned to the lane SHA, only their folder segment is read here.
+    """
+    rest = _etudes_rest_parts(path)
+    return rest[0] if rest is not None else None
 
 
 def paper_names(paper: dict) -> set[str]:
@@ -188,8 +221,23 @@ def paper_folder(paper: dict, root: Path) -> str | None:
         return "artifacts/etudes/papers/" + next(iter(names))
     pid = paper.get("id", "")
     candidates = [pid, pid.split("-")[0]] if isinstance(pid, str) else []
+    papers_base = (root / PAPERS_REL).resolve()
     for cand in dict.fromkeys(candidates):
-        if cand and (root / PAPERS_REL / cand).is_dir():
+        if (
+            not cand
+            or "\x00" in cand
+            or "/" in cand
+            or "\\" in cand
+            or cand in (".", "..")
+            or Path(cand).is_absolute()
+            or PureWindowsPath(cand).drive
+        ):
+            continue
+        try:
+            target = (root / PAPERS_REL / cand).resolve()
+        except (OSError, ValueError):
+            continue
+        if target.is_relative_to(papers_base) and target.is_dir():
             return (PAPERS_REL / cand).as_posix()
     return None
 
@@ -201,16 +249,16 @@ def _r1_missing(folder: Path, stage: str) -> list[str]:
         missing.append("SOURCE_P1.md")
     if stage == "P2" and not (folder / "PORT_SPEC.md").is_file():
         missing.append("PORT_SPEC.md")
-    if stage == "P3" and not list(folder.glob("PREREG_P3*.md")) and not list(
-        (folder / "prereg").glob("P3_*.md")
+    if stage == "P3" and not any(p.is_file() for p in folder.glob("PREREG_P3*.md")) and not any(
+        p.is_file() for p in (folder / "prereg").glob("P3_*.md")
     ):
         missing.append("PREREG_P3*.md (or prereg/P3_*.md)")
     if stage == "P5":
         if not (folder / "LEDGER.md").is_file():
             missing.append("LEDGER.md")
-        if not list(folder.glob("RESULT_P3*.md")):
+        if not any(p.is_file() for p in folder.glob("RESULT_P3*.md")):
             missing.append("RESULT_P3*.md")
-    if stage == "P6" and not list(folder.glob("RESULT_P6*.md")):
+    if stage == "P6" and not any(p.is_file() for p in folder.glob("RESULT_P6*.md")):
         missing.append("RESULT_P6*.md")
     return missing
 
@@ -269,10 +317,10 @@ def check_r1(papers: list[dict], root: Path) -> list[tuple[str, str, str]]:
 
 
 def paper_folders(root: Path) -> list[Path]:
-    """Every paper folder, sorted; absent papers root means nothing to check."""
+    """Every paper folder, sorted (fail-closed when papers root is missing)."""
     base = root / PAPERS_REL
     if not base.is_dir():
-        return []
+        raise SystemExit(f"error: {PAPERS_REL.as_posix()} is missing under {root}")
     return sorted(
         (p for p in base.iterdir() if p.is_dir() and p.name != "__pycache__"),
         key=lambda p: p.name,
@@ -536,9 +584,9 @@ def _resolve_expr(node: ast.AST, bindings: dict[str, ast.AST], here: Path, depth
 
 #: Read-only git subcommands a replication may call to stamp its provenance.
 GIT_READ_SUBCOMMANDS = ("rev-parse", "status", "log", "show", "describe", "ls-files")
-#: Element prefixes that let git run a command or load config (attached ``-cX=Y`` included).
+#: Element prefixes that let git run a command, load config, or redirect repo dir.
 GIT_BANNED_PREFIXES = ("-c", "--config", "--exec-path", "--upload-pack", "--receive-pack",
-                       "--ext-diff", "--textconv", "-u")
+                       "--ext-diff", "--textconv", "-u", "--git-dir", "--work-tree")
 GIT_BANNED_KEYWORDS = ("shell", "executable", "env", "preexec_fn")
 
 
@@ -582,27 +630,55 @@ def _is_git_literal_call(node: ast.Call) -> bool:
     return True
 
 
+_RISKY_MODS = frozenset({"subprocess", "os", "sys", "pty", "runpy", "importlib", "builtins"})
+
+
 def _collect_imports(tree: ast.Module) -> tuple[dict[str, str], dict[str, str]]:
     """(module aliases, name aliases) for one module.
 
     ``mods`` maps the bound name to the full module (``import os as o`` gives
     ``o -> os``); ``names`` maps it to the dotted source (``from os import
     system as s`` gives ``s -> os.system``). Function-level imports count:
-    a bypass inside a function is still a bypass.
+    a bypass inside a function is still a bypass, and a benign import in
+    another scope never overwrites a risky binding.
     """
-    mods: dict[str, str] = {}
-    names: dict[str, str] = {}
+    mod_sets: dict[str, set[str]] = {}
+    name_sets: dict[str, set[str]] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for a in node.names:
-                mods[a.asname or a.name.split(".")[0]] = a.name
+                mod_sets.setdefault(a.asname or a.name.split(".")[0], set()).add(a.name)
         elif isinstance(node, ast.ImportFrom):
             if node.module is None:
                 continue
             for a in node.names:
                 if a.name == "*":
                     continue
-                names[a.asname or a.name] = node.module + "." + a.name
+                name_sets.setdefault(a.asname or a.name, set()).add(node.module + "." + a.name)
+
+    def _mod_rank(mod: str) -> tuple[int, str]:
+        top = mod.split(".")[0]
+        if top == "subprocess":
+            return (-2, mod)
+        if top in _RISKY_MODS:
+            return (-1, mod)
+        return (0, mod)
+
+    def _name_rank(src: str) -> tuple[int, str]:
+        mod, _, attr = src.rpartition(".")
+        top = mod.split(".")[0] if mod else ""
+        if top == "subprocess":
+            return (-4, src)
+        if top == "os" and _os_import_dangerous(attr):
+            return (-3, src)
+        if top in ("runpy", "pty", "importlib", "builtins", "sys"):
+            return (-2, src)
+        if top in _RISKY_MODS:
+            return (-1, src)
+        return (0, src)
+
+    mods = {alias: min(targets, key=_mod_rank) for alias, targets in mod_sets.items()}
+    names = {alias: min(targets, key=_name_rank) for alias, targets in name_sets.items()}
     return mods, names
 
 
@@ -671,11 +747,19 @@ def _subprocess_use(
     return (found, any(not e for e in exempt))
 
 
-def _within_root(resolved: Path, root: Path) -> bool:
+def _within_root(resolved: Path | PurePosixPath | PureWindowsPath, root: Path) -> bool:
+    if "\x00" in str(resolved) or "\x00" in str(root):
+        return False
     if not resolved.is_absolute():
         return False
-    norm = Path(os.path.normcase(os.path.normpath(str(resolved))))
-    base = Path(os.path.normcase(os.path.normpath(str(root))))
+    try:
+        if isinstance(resolved, Path):
+            norm = Path(os.path.normcase(str(resolved.resolve())))
+        else:
+            norm = Path(os.path.normcase(os.path.normpath(str(resolved))))
+        base = Path(os.path.normcase(str(root.resolve())))
+    except (OSError, ValueError):
+        return False
     return norm == base or base in norm.parents
 
 
@@ -892,15 +976,8 @@ def _label_oracle_rel(path: str) -> str | None:
     way R1 maps it (the folders moved there), so a stale pinned path still
     maps. Only ``.py`` entries count.
     """
-    if Path(path).suffix != ".py":
-        return None
-    parts = Path(path).parts
-    if len(parts) < 3 or parts[0] != "artifacts" or parts[1] != "etudes":
-        return None
-    rest = parts[2:]
-    if rest[0] == "papers":
-        rest = rest[1:]
-    if len(rest) < 2 or not rest[0]:
+    rest = _etudes_rest_parts(path)
+    if rest is None or Path(rest[-1]).suffix != ".py":
         return None
     return PAPERS_REL.joinpath(*rest).as_posix()
 
@@ -1141,7 +1218,14 @@ def check_e1(papers: list[dict], root: Path) -> list[tuple[str, str, str]]:
         for module in modules:
             try:
                 tree = ast.parse(module.read_bytes().decode("utf-8"))
-            except (OSError, ValueError, SyntaxError):
+            except (OSError, ValueError, SyntaxError) as exc:
+                findings.append(
+                    (
+                        "E1",
+                        _rel(module, root),
+                        f"does not parse; construct(/.simulate( cannot be checked ({exc.__class__.__name__})",
+                    )
+                )
                 continue
             has_construct, has_simulate = _e1_calls(tree)
             saw_construct = saw_construct or has_construct
@@ -1299,7 +1383,14 @@ def check_p4(papers: list[dict], root: Path) -> list[tuple[str, str, str]]:
         for module in modules:
             try:
                 tree = ast.parse(module.read_bytes().decode("utf-8"))
-            except (OSError, ValueError, SyntaxError):
+            except (OSError, ValueError, SyntaxError) as exc:
+                findings.append(
+                    (
+                        "P4",
+                        _rel(module, root),
+                        f"does not parse; manifest writer cannot be checked ({exc.__class__.__name__})",
+                    )
+                )
                 continue
             for lineno, col, keys in _p4_writers(tree):
                 covered = {
@@ -1343,7 +1434,7 @@ def check_r4(papers: list[dict], root: Path) -> list[tuple[str, str, str]]:
             if isinstance(items, list)
             else []
         )
-        if any((root / path).is_file() for path in paths):
+        if any(_safe_repo_file(path, root) for path in paths):
             continue
         folder_rel = paper_folder(paper, root)
         findings.append(
@@ -1399,8 +1490,8 @@ def analysis_names(root: Path) -> set[str]:
         for module in modules:
             try:
                 tree = ast.parse(module.read_bytes().decode("utf-8"))
-            except (OSError, ValueError, SyntaxError):
-                continue
+            except (OSError, ValueError, SyntaxError) as exc:
+                raise SystemExit(f"error: cannot parse {_rel(module, root)}: {exc}")
             for node in tree.body:
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     if not node.name.startswith("_"):
@@ -1475,14 +1566,16 @@ def collect_findings(root: Path) -> list[tuple[str, str, str]]:
 
 
 def load_known(root: Path, known_path: Path | None = None) -> list[dict]:
-    """Known-violation entries (absent file means none)."""
+    """Known-violation entries (absent file means none; unreadable fails closed)."""
     path = known_path if known_path is not None else (
         root / "scripts" / "replication_known_violations.json"
     )
+    if not path.exists() and not path.is_symlink():
+        return []
     try:
         raw = path.read_text(encoding="utf-8")
-    except OSError:
-        return []
+    except (OSError, UnicodeDecodeError) as exc:
+        raise SystemExit(f"error: cannot read {path}: {exc}")
     try:
         entries = json.loads(raw)
     except ValueError as exc:

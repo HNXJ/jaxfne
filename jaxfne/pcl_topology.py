@@ -44,7 +44,52 @@ from typing import Any
 
 import numpy as np
 
-from ._runtime_config import is_real_scalar
+from ._runtime_config import is_finite_real_scalar
+
+_INT64_MAX = int(np.iinfo(np.int64).max)
+
+
+def _checked_int_array(arr: Any, *, name: str, label: str, ndim: int | None = 1) -> np.ndarray:
+    """Validate an integer (non-bool) array and convert to int64 without uint64 wraparound."""
+    a = np.asarray(arr)
+    if ndim is not None and a.ndim != ndim:
+        raise ValueError(f"{label} {name} must be {ndim}-D; got shape {a.shape}")
+    if a.dtype.kind not in "iu":
+        raise ValueError(f"{label} {name} must hold integers; got {a.dtype}")
+    if a.dtype == np.uint64 and a.size and bool((a > np.uint64(_INT64_MAX)).any()):
+        raise ValueError(
+            f"{label} {name} holds uint64 value exceeding int64 max ({_INT64_MAX})"
+        )
+    return a.astype(np.int64)
+
+
+def _checked_dt_us(dt_ms: Any, *, label: str) -> int:
+    """Validate ``dt_ms`` resolves to positive whole microseconds (mirrors emitters_lif)."""
+    if not is_finite_real_scalar(dt_ms):
+        raise ValueError(f"{label} dt_ms must be a finite real number; got {dt_ms!r}")
+    dt_f = float(dt_ms)
+    if dt_f <= 0.0:
+        raise ValueError(f"{label} dt_ms must be finite and > 0; got {dt_ms!r}")
+    dt_us_f = dt_f * 1000.0
+    if not math.isfinite(dt_us_f):
+        raise ValueError(f"{label} dt_ms must resolve to whole microseconds; got {dt_ms!r}")
+    dt_us_r = round(dt_us_f)
+    if abs(dt_us_f - dt_us_r) > 1e-9 or dt_us_r < 1:
+        raise ValueError(f"{label} dt_ms must resolve to whole microseconds; got {dt_ms!r}")
+    return int(dt_us_r)
+
+
+def _check_int_pair(item: Any, *, msg: str) -> tuple[int, int]:
+    if isinstance(item, (str, bytes, bytearray)) or not isinstance(item, Sequence):
+        raise ValueError(msg)
+    items = list(item)
+    if len(items) != 2:
+        raise ValueError(msg)
+    a, b = items
+    if (isinstance(a, (bool, np.bool_)) or not isinstance(a, numbers.Integral)
+            or isinstance(b, (bool, np.bool_)) or not isinstance(b, numbers.Integral)):
+        raise ValueError(msg)
+    return (int(a), int(b))
 
 #: Weight-sharing modes with a core consumer. ``"patch"`` is the oracle's
 #: ``sharingType`` (one plastic weight per receiving depth). Anything else is
@@ -153,24 +198,30 @@ def pcl_grid_origins(patch: float, size: float, overlap: float, n: int) -> list[
 
     ``origin[i] = patch + i * (size - overlap)`` (``SpikingNetwork.cpp:297-300``).
     """
-    return [int(patch) + i * (int(size) - int(overlap)) for i in range(int(n))]
+    n_i = _scan_whole(n, name="n", label="pcl_grid_origins")
+    if n_i < 0:
+        raise ValueError(f"pcl_grid_origins n must be >= 0; got {n!r}")
+    return [int(patch) + i * (int(size) - int(overlap)) for i in range(n_i)]
 
 
 def _checked_pair(value: Any, *, name: str, label: str, positive: bool) -> tuple[float, float]:
-    if isinstance(value, bool) or isinstance(value, str) or not isinstance(value, Sequence):
+    if (isinstance(value, (bool, str, bytes, bytearray))
+            or not isinstance(value, Sequence)):
         raise ValueError(f"{label} footprint {name} must be a pair of numbers; got {value!r}")
     items = list(value)
     if len(items) != 2:
         raise ValueError(f"{label} footprint {name} must be a pair of numbers; got {value!r}")
     out = []
     for item in items:
-        if not is_real_scalar(item):
-            raise ValueError(f"{label} footprint {name} must be a pair of numbers; got {value!r}")
-        number = float(item)
-        if not math.isfinite(number) or (positive and number <= 0.0):
+        if not is_finite_real_scalar(item):
             want = "finite and > 0" if positive else "finite"
             raise ValueError(
                 f"{label} footprint {name} must be {want}; got {value!r}"
+            )
+        number = float(item)
+        if positive and number <= 0.0:
+            raise ValueError(
+                f"{label} footprint {name} must be finite and > 0; got {value!r}"
             )
         out.append(number)
     return (out[0], out[1])
@@ -318,13 +369,27 @@ def accumulate_shared_update(
     patch-sharing equivalent of applying the group's STDP once.
     """
     table = np.asarray(shared, dtype=float)
-    groups = np.asarray(list(group_of_edge), dtype=np.int64)
-    delta = np.asarray(edge_delta, dtype=float)
     if table.ndim != 2:
         raise ValueError(f"shared must be a 2-D (n_groups, n_syn) table; got shape {table.shape}")
-    if groups.ndim != 1 or delta.ndim != 2 or groups.shape[0] != delta.shape[0]:
+    if isinstance(group_of_edge, (str, bytes, bytearray)):
+        raise ValueError("group_of_edge must be a non-empty 1-D sequence of integers")
+    raw_groups = np.asarray(
+        group_of_edge if isinstance(group_of_edge, np.ndarray) else list(group_of_edge)
+    )
+    if raw_groups.ndim != 1 or raw_groups.size == 0:
+        raise ValueError("group_of_edge must be a non-empty 1-D sequence")
+    groups = _checked_int_array(raw_groups, name="group_of_edge", label="accumulate_shared_update", ndim=1)
+    if bool((groups < 0).any()) or bool((groups >= table.shape[0]).any()):
         raise ValueError(
-            f"group_of_edge {groups.shape} and edge_delta {delta.shape} disagree"
+            f"group_of_edge holds ids outside [0, {table.shape[0]}); got range "
+            f"({int(groups.min())}, {int(groups.max())})"
+        )
+    delta = np.asarray(edge_delta, dtype=float)
+    if (delta.ndim != 2 or groups.shape[0] != delta.shape[0]
+            or delta.shape[1] != table.shape[1]):
+        raise ValueError(
+            f"group_of_edge {groups.shape}, edge_delta {delta.shape} and "
+            f"shared {table.shape} disagree"
         )
     out = table.copy()
     for g in range(table.shape[0]):
@@ -387,6 +452,8 @@ def resolve_local_inhibition(
     vec = np.asarray(v, dtype=float).ravel().copy()
     if vec.size == 0:
         raise ValueError(f"{label} v must hold at least one depth")
+    if not bool(np.all(np.isfinite(vec))):
+        raise ValueError(f"{label} v must be finite")
     dep = vec.size
     last = np.asarray(t_last, dtype=float).ravel().copy()
     spk = np.asarray(t_spike, dtype=float).ravel().copy()
@@ -395,19 +462,30 @@ def resolve_local_inhibition(
             f"{label} t_last {last.shape} and t_spike {spk.shape} must "
             f"both match v ({dep},)"
         )
+    if not bool(np.all(np.isfinite(last))):
+        raise ValueError(f"{label} t_last must be finite")
+    if not bool(np.all(np.isfinite(spk))):
+        raise ValueError(f"{label} t_spike must be finite")
     if adaptive:
         if adapt is None:
             raise ValueError(f"{label} adaptive=True needs adapt state")
         ada = np.asarray(adapt, dtype=float).ravel().copy()
         if ada.shape != (dep,):
             raise ValueError(f"{label} adapt {ada.shape} must match v ({dep},)")
+        if not bool(np.all(np.isfinite(ada))):
+            raise ValueError(f"{label} adapt must be finite")
     else:
         ada = np.zeros(dep)
-    th = np.asarray(thr, dtype=float).ravel()
+    thr_raw = np.asarray(thr)
+    if thr_raw.dtype == np.bool_:
+        raise ValueError(f"{label} thr must hold real numbers; got {thr_raw.dtype}")
+    th = thr_raw.astype(float).ravel()
     if th.size == 1:
         th = np.full(dep, float(th[0]))
     if th.shape != (dep,):
         raise ValueError(f"{label} thr {th.shape} must be scalar or ({dep},)")
+    if not bool(np.all(np.isfinite(th))):
+        raise ValueError(f"{label} thr must be finite")
     seq = np.asarray(inputs, dtype=float)
     if seq.ndim == 1:
         seq = seq[None, :]
@@ -415,27 +493,39 @@ def resolve_local_inhibition(
         raise ValueError(
             f"{label} inputs {seq.shape} must be (M, {dep}) in visit order"
         )
+    if not bool(np.all(np.isfinite(seq))):
+        raise ValueError(f"{label} inputs must be finite")
     mat = np.asarray(inhib, dtype=float)
     if mat.shape != (dep, dep):
         raise ValueError(f"{label} inhib {mat.shape} must be ({dep}, {dep})")
+    if not bool(np.all(np.isfinite(mat))):
+        raise ValueError(f"{label} inhib must be finite")
     if bool((np.diag(mat) != 0.0).any()):
         raise ValueError(f"{label} inhib must carry a zero diagonal (no self-inhibition)")
     for name, number in (
-        ("tau_m", tau_m), ("tau_rp", tau_rp), ("v_reset", v_reset),
-        ("neg_limit", neg_limit),
+        ("tau_m", tau_m), ("tau_rp", tau_rp), ("delta_rp", delta_rp),
+        ("v_reset", v_reset), ("neg_limit", neg_limit),
     ):
-        if not is_real_scalar(number):
-            raise ValueError(f"{label} {name} must be a real number; got {number!r}")
+        if not is_finite_real_scalar(number):
+            raise ValueError(f"{label} {name} must be a finite real number; got {number!r}")
     tau_m = float(tau_m)
     tau_rp = float(tau_rp)
-    if not (math.isfinite(tau_m) and tau_m > 0.0):
+    delta_rp = float(delta_rp)
+    v_reset = float(v_reset)
+    neg_limit = float(neg_limit)
+    if tau_m <= 0.0:
         raise ValueError(f"{label} tau_m must be finite and > 0; got {tau_m!r}")
-    if not (math.isfinite(tau_rp) and tau_rp > 0.0):
+    if tau_rp <= 0.0:
         raise ValueError(f"{label} tau_rp {tau_rp} must be finite and > 0")
-    if adaptive and not (math.isfinite(float(tau_adapt)) and float(tau_adapt) > 0.0):
-        raise ValueError(f"{label} tau_adapt must be finite and > 0; got {tau_adapt!r}")
-    if not is_real_scalar(t_now):
-        raise ValueError(f"{label} t_now must be a real timestamp; got {t_now!r}")
+    if adaptive:
+        if not is_finite_real_scalar(tau_adapt) or float(tau_adapt) <= 0.0:
+            raise ValueError(f"{label} tau_adapt must be finite and > 0; got {tau_adapt!r}")
+        if not is_finite_real_scalar(delta_adapt):
+            raise ValueError(
+                f"{label} delta_adapt must be a finite real number; got {delta_adapt!r}"
+            )
+    if not is_finite_real_scalar(t_now):
+        raise ValueError(f"{label} t_now must be a finite real timestamp; got {t_now!r}")
     t_now = float(t_now)
     winners = np.zeros(dep, dtype=bool)
     n_winners = 0
@@ -446,7 +536,11 @@ def resolve_local_inhibition(
             dt = t_now - float(last[d])
             if dt < 0:
                 raise ValueError(
-                    f"local_inhibition t_now={t_now} precedes t_last[{d}]={last[d]}"
+                    f"{label} t_now={t_now} precedes t_last[{d}]={last[d]}"
+                )
+            if spk[d] != 0.0 and t_now < float(spk[d]):
+                raise ValueError(
+                    f"{label} t_now={t_now} precedes t_spike[{d}]={spk[d]}"
                 )
             vec[d] *= math.exp(-dt / tau_m)
             if adaptive:
@@ -470,6 +564,14 @@ def resolve_local_inhibition(
                     if e == d:
                         continue
                     dte = t_now - float(last[e])
+                    if dte < 0:
+                        raise ValueError(
+                            f"{label} t_now={t_now} precedes t_last[{e}]={last[e]}"
+                        )
+                    if spk[e] != 0.0 and t_now < float(spk[e]):
+                        raise ValueError(
+                            f"{label} t_now={t_now} precedes t_spike[{e}]={spk[e]}"
+                        )
                     vec[e] *= math.exp(-dte / tau_m)
                     if adaptive:
                         ada[e] *= math.exp(-dte / float(tau_adapt))
@@ -514,17 +616,7 @@ def _checked_feed_inputs(
     :func:`dvs_feed_arrays` and :func:`dvs_feed_ranks` build from, so the
     two agree on which (step, cell) pairs the stream touches.
     """
-    if not is_real_scalar(dt_ms):
-        raise ValueError(f"{label} dt_ms must be a real number; got {dt_ms!r}")
-    dt_ms_f = float(dt_ms)
-    if not math.isfinite(dt_ms_f) or dt_ms_f <= 0.0:
-        raise ValueError(f"{label} dt_ms must be finite and > 0; got {dt_ms!r}")
-    dt_us = dt_ms_f * 1000.0
-    if dt_us != math.floor(dt_us):
-        raise ValueError(
-            f"{label} dt_ms must resolve to whole microseconds; got {dt_ms!r}"
-        )
-    dt_us_i = int(dt_us)
+    dt_us_i = _checked_dt_us(dt_ms, label=label)
     if isinstance(n_steps, bool) or not isinstance(n_steps, numbers.Integral):
         raise ValueError(f"{label} n_steps must be a positive integer; got {n_steps!r}")
     n_steps_i = int(n_steps)
@@ -536,16 +628,22 @@ def _checked_feed_inputs(
                 f"{label} {name} must be a positive integer; got {value!r}"
             )
     nx_i, ny_i, nd_i = int(nx), int(ny), int(nd)
-    ox = np.asarray(list(origins_x), dtype=float)
-    oy = np.asarray(list(origins_y), dtype=float)
-    if ox.shape != (nx_i,) or not np.all(np.isfinite(ox)):
+    if isinstance(origins_x, (str, bytes, bytearray)):
+        raise ValueError(f"{label} origins_x must hold {nx_i} whole numbers; got {origins_x!r}")
+    if isinstance(origins_y, (str, bytes, bytearray)):
+        raise ValueError(f"{label} origins_y must hold {ny_i} whole numbers; got {origins_y!r}")
+    ox_list = list(origins_x)
+    oy_list = list(origins_y)
+    if len(ox_list) != nx_i:
         raise ValueError(
-            f"{label} origins_x must hold {nx_i} finite values; got shape {ox.shape}"
+            f"{label} origins_x must hold {nx_i} finite whole values; got length {len(ox_list)}"
         )
-    if oy.shape != (ny_i,) or not np.all(np.isfinite(oy)):
+    if len(oy_list) != ny_i:
         raise ValueError(
-            f"{label} origins_y must hold {ny_i} finite values; got shape {oy.shape}"
+            f"{label} origins_y must hold {ny_i} finite whole values; got length {len(oy_list)}"
         )
+    ox = [_scan_origin(v, name=f"origins_x[{k}]", label=label) for k, v in enumerate(ox_list)]
+    oy = [_scan_origin(v, name=f"origins_y[{k}]", label=label) for k, v in enumerate(oy_list)]
     sx, sy = _checked_pair(size, name="'size'", label=label, positive=True)
     if sx != math.floor(sx) or sy != math.floor(sy):
         raise ValueError(
@@ -559,17 +657,15 @@ def _checked_feed_inputs(
             f"{label} weights must be a finite array of shape "
             f"({nd_i}, 2, {sx_i}, {sy_i}); got shape {w.shape}"
         )
-    t = np.asarray(event_t_us).ravel()
-    x = np.asarray(event_x).ravel()
-    y = np.asarray(event_y).ravel()
-    p = np.asarray(event_p).ravel()
+    t = _checked_int_array(event_t_us, name="event_t_us", label=label, ndim=1)
+    x = _checked_int_array(event_x, name="event_x", label=label, ndim=1)
+    y = _checked_int_array(event_y, name="event_y", label=label, ndim=1)
+    p = _checked_int_array(event_p, name="event_p", label=label, ndim=1)
     if not (t.shape == x.shape == y.shape == p.shape):
         raise ValueError(
             f"{label} event arrays disagree in length: "
             f"t{t.shape} x{x.shape} y{y.shape} p{p.shape}"
         )
-    if t.size and not np.all(np.isfinite(t)):
-        raise ValueError(f"{label} event_t_us must be finite")
     if t.size and ((x < 0).any() or (y < 0).any()):
         bad = int(np.flatnonzero((x < 0) | (y < 0))[0])
         raise ValueError(
@@ -581,21 +677,39 @@ def _checked_feed_inputs(
         raise ValueError(
             f"{label} event {bad} has polarity {p[bad]!r}; expected 0 or 1"
         )
-    if not isinstance(t0_us, numbers.Integral) or isinstance(t0_us, bool):
+    if not isinstance(t0_us, numbers.Integral) or isinstance(t0_us, (bool, np.bool_)):
         raise ValueError(f"{label} t0_us must be an integer; got {t0_us!r}")
-    bins = ((t.astype(np.int64) - int(t0_us)) // dt_us_i) if t.size else t.astype(np.int64)
-    if t.size and (bool((bins < 0).any()) or bool((bins >= n_steps_i).any())):
-        bad = int(np.flatnonzero((bins < 0) | (bins >= n_steps_i))[0])
-        raise ValueError(
-            f"{label} event {bad} falls outside the {n_steps_i}-step grid "
-            f"(t={t[bad]!r}, bin={bins[bad]!r})"
-        )
+    t0_i = int(t0_us)
+    if t.size:
+        lo_bound = t0_i
+        hi_bound = t0_i + n_steps_i * dt_us_i
+        t_min = int(t.min())
+        t_max = int(t.max())
+        if t_min < lo_bound or t_max >= hi_bound:
+            for idx_e in range(int(t.size)):
+                tv = int(t[idx_e])
+                if tv < lo_bound or tv >= hi_bound:
+                    bad_bin = (tv - t0_i) // dt_us_i
+                    raise ValueError(
+                        f"{label} event {idx_e} falls outside the {n_steps_i}-step grid "
+                        f"(t={tv!r}, bin={bad_bin!r})"
+                    )
+        if (-_INT64_MAX - 1 <= t0_i <= _INT64_MAX
+                and (t_max - t0_i) <= _INT64_MAX):
+            if dt_us_i > _INT64_MAX:
+                bins = np.zeros(t.shape, dtype=np.int64)
+            else:
+                bins = (t - np.int64(t0_i)) // np.int64(dt_us_i)
+        else:
+            bins = np.array([(int(v) - t0_i) // dt_us_i for v in t], dtype=np.int64)
+    else:
+        bins = np.empty((0,), dtype=np.int64)
     ns = nx_i * ny_i * nd_i
     return {
         "t": t, "x": x, "y": y, "p": p, "bins": bins,
         "ox": ox, "oy": oy, "sx_i": sx_i, "sy_i": sy_i, "w": w,
         "ns": ns, "nx_i": nx_i, "ny_i": ny_i, "nd_i": nd_i,
-        "dt_us_i": dt_us_i, "n_steps_i": n_steps_i, "t0": int(t0_us),
+        "dt_us_i": dt_us_i, "n_steps_i": n_steps_i, "t0": t0_i,
     }
 
 
@@ -833,6 +947,14 @@ def inhibition_visit_order(
             f"{label} blocks members/mask must share one (G, D) shape; got "
             f"{members.shape} and {mask.shape}"
         )
+    if members.dtype.kind not in "iu":
+        raise ValueError(
+            f"{label} blocks 'members' must hold integers; got {members.dtype}"
+        )
+    if mask.dtype != np.bool_:
+        raise ValueError(
+            f"{label} blocks 'member_mask' must have bool dtype; got {mask.dtype}"
+        )
     n_cells = int(np.asarray(blocks.get("cell_group", members.reshape(-1)[:0])).shape[0])
     if r.ndim != 2 or not np.all(np.isfinite(r)):
         raise ValueError(f"{label} ranks must be a finite 2-D array; got shape {r.shape}")
@@ -843,23 +965,20 @@ def inhibition_visit_order(
         )
     n_steps, ng, depth = int(r.shape[0]), int(members.shape[0]), int(members.shape[1])
     order = np.full((n_steps, ng, depth), -1, dtype=np.int32)
-    r64 = np.asarray(r, dtype=np.float64)
+    r_sort = r if r.dtype.kind in "iu" else np.asarray(r, dtype=np.float64)
     for g in range(ng):
         mem = members[g][mask[g]]
         if mem.shape[0] == 0:
             continue
-        if bool((mem < 0).any()) or bool((mem >= n).any()):
+        if (mem.dtype == np.uint64 and bool((mem >= np.uint64(n)).any())) or (
+            mem.dtype != np.uint64 and (bool((mem < 0).any()) or bool((mem >= n).any()))
+        ):
             raise ValueError(
                 f"{label} blocks member ids must lie in [0, {n}); "
                 f"group {g} holds {mem!r}"
             )
         loc = np.flatnonzero(mask[g])
-        # One C argsort per position (not one lexsort per step): the key
-        # ``rank * depth + local`` sorts by (rank, local index) exactly;
-        # whole-microsecond ranks times depth stay integral in float64.
-        seq = loc[np.argsort(
-            r64[:, mem] * float(depth) + loc[None, :].astype(np.float64),
-            axis=1, kind="stable")]
+        seq = loc[np.argsort(r_sort[:, mem], axis=1, kind="stable")]
         order[:, g, :seq.shape[1]] = seq.astype(np.int32)
     return order
 
@@ -887,23 +1006,23 @@ def local_inhibition_blocks(
     inhibition is within-position); anything misshapen, non-finite,
     out of range or cross-group is refused by name.
     """
-    grp = np.asarray(groups)
-    if grp.ndim != 1:
-        raise ValueError(
-            f"{label} groups must have shape (N,); got {grp.shape}"
-        )
+    grp = _checked_int_array(groups, name="groups", label=label, ndim=1)
     n = int(grp.shape[0])
-    pre = np.asarray(li_pre).ravel()
-    post = np.asarray(li_post).ravel()
-    wgt = np.asarray(li_weight, dtype=np.float64).ravel()
+    pre = _checked_int_array(li_pre, name="li_pre", label=label, ndim=1)
+    post = _checked_int_array(li_post, name="li_post", label=label, ndim=1)
+    wgt_raw = np.asarray(li_weight)
+    if wgt_raw.ndim != 1:
+        raise ValueError(f"{label} li_weight must be 1-D; got shape {wgt_raw.shape}")
+    if wgt_raw.dtype.kind not in "iuf":
+        raise ValueError(f"{label} li_weight must hold real numbers; got {wgt_raw.dtype}")
+    wgt = wgt_raw.astype(np.float64)
     if not (pre.shape == post.shape == wgt.shape):
         raise ValueError(
             f"{label} inhibition pre/post/weight disagree in length: "
             f"{pre.shape} {post.shape} {wgt.shape}"
         )
     if pre.shape[0] and (
-        not np.all(np.isfinite(pre)) or not np.all(np.isfinite(post))
-        or bool((pre < 0).any()) or bool((post < 0).any())
+        bool((pre < 0).any()) or bool((post < 0).any())
         or bool((pre >= n).any()) or bool((post >= n).any())
     ):
         raise ValueError(
@@ -916,8 +1035,8 @@ def local_inhibition_blocks(
             f"{label} inhibition weights must hold non-negative magnitudes "
             "(the cascade subtracts them; negate executed edge weights)"
         )
-    pre_i = pre.astype(np.int64)
-    post_i = post.astype(np.int64)
+    pre_i = pre
+    post_i = post
     if pre_i.shape[0] and bool((grp[pre_i] != grp[post_i]).any()):
         bad = int(np.flatnonzero(grp[pre_i] != grp[post_i])[0])
         raise ValueError(
@@ -966,10 +1085,10 @@ def _scan_whole(value: Any, *, name: str, label: str) -> int:
 
 def _scan_origin(value: Any, *, name: str, label: str) -> int:
     """A whole-number grid origin (``2.0`` admits; NaN/fractions refused)."""
-    if not is_real_scalar(value):
+    if not is_finite_real_scalar(value):
         raise ValueError(f"{label} {name} must be a whole number; got {value!r}")
     number = float(value)
-    if not math.isfinite(number) or number != math.floor(number):
+    if number != math.floor(number):
         raise ValueError(f"{label} {name} must be a whole number; got {value!r}")
     return int(number)
 
@@ -1031,13 +1150,19 @@ def event_scan_tables(
                      ("cy", cy_i), ("cd", cd_i), ("vw", vw_i), ("vh", vh_i)):
         if val < 1:
             raise ValueError(f"{name} {tag} must be >= 1; got {val!r}")
-    if not isinstance(origins_x, Sequence) or len(list(origins_x)) != nx_i:
+    if (isinstance(origins_x, (str, bytes, bytearray))
+            or not isinstance(origins_x, Sequence)
+            or len(list(origins_x)) != nx_i):
         raise ValueError(f"{name} origins_x must hold nx={nx_i} origins; got {origins_x!r}")
-    if not isinstance(origins_y, Sequence) or len(list(origins_y)) != ny_i:
+    if (isinstance(origins_y, (str, bytes, bytearray))
+            or not isinstance(origins_y, Sequence)
+            or len(list(origins_y)) != ny_i):
         raise ValueError(f"{name} origins_y must hold ny={ny_i} origins; got {origins_y!r}")
     ox = [_scan_origin(v, name=f"origins_x[{k}]", label=name) for k, v in enumerate(list(origins_x))]
     oy = [_scan_origin(v, name=f"origins_y[{k}]", label=name) for k, v in enumerate(list(origins_y))]
-    if not isinstance(size, Sequence) or len(list(size)) != 2:
+    if (isinstance(size, (str, bytes, bytearray))
+            or not isinstance(size, Sequence)
+            or len(list(size)) != 2):
         raise ValueError(f"{name} size must be a pair of whole pixels; got {size!r}")
     sx, sy = (_scan_whole(v, name=f"size[{k}]", label=name) for k, v in enumerate(list(size)))
     sx, sy = int(sx), int(sy)
@@ -1049,13 +1174,19 @@ def event_scan_tables(
             f"{name} weights must have shape ({nd_i}, 2, {sx}, {sy}); got {w_s.shape}")
     if not bool(np.all(np.isfinite(w_s))):
         raise ValueError(f"{name} weights must be finite")
-    if not isinstance(c_ox, Sequence) or len(list(c_ox)) != cx_i:
+    if (isinstance(c_ox, (str, bytes, bytearray))
+            or not isinstance(c_ox, Sequence)
+            or len(list(c_ox)) != cx_i):
         raise ValueError(f"{name} c_ox must hold cx={cx_i} origins; got {c_ox!r}")
-    if not isinstance(c_oy, Sequence) or len(list(c_oy)) != cy_i:
+    if (isinstance(c_oy, (str, bytes, bytearray))
+            or not isinstance(c_oy, Sequence)
+            or len(list(c_oy)) != cy_i):
         raise ValueError(f"{name} c_oy must hold cy={cy_i} origins; got {c_oy!r}")
     cox = [_scan_origin(v, name=f"c_ox[{k}]", label=name) for k, v in enumerate(list(c_ox))]
     coy = [_scan_origin(v, name=f"c_oy[{k}]", label=name) for k, v in enumerate(list(c_oy))]
-    if not isinstance(c_size, Sequence) or len(list(c_size)) != 2:
+    if (isinstance(c_size, (str, bytes, bytearray))
+            or not isinstance(c_size, Sequence)
+            or len(list(c_size)) != 2):
         raise ValueError(f"{name} c_size must be a pair of whole pixels; got {c_size!r}")
     csx, csy = (_scan_whole(v, name=f"c_size[{k}]", label=name) for k, v in enumerate(list(c_size)))
     csx, csy = int(csx), int(csy)
@@ -1078,19 +1209,20 @@ def event_scan_tables(
         raise ValueError(f"{name} c_cover must map every simple (i, j) to complex cells")
     got_cover: dict[tuple[int, int], list[tuple[int, int]]] = {}
     for key, val in c_cover.items():
-        try:
-            pair = (int(key[0]), int(key[1]))
-        except (TypeError, IndexError, ValueError) as exc:
-            raise ValueError(f"{name} c_cover carries a bad position {key!r}") from exc
-        if isinstance(val, (str, bytes)) or not isinstance(val, Sequence):
+        pair = _check_int_pair(key, msg=f"{name} c_cover carries a bad position {key!r}")
+        if pair in got_cover:
+            raise ValueError(f"{name} c_cover names position {pair!r} more than once")
+        if isinstance(val, (str, bytes, bytearray)) or not isinstance(val, Sequence):
             raise ValueError(f"{name} c_cover[{pair}] must list complex (cx, cy) cells")
         cells = []
+        seen_cells: set[tuple[int, int]] = set()
         for item in list(val):
-            try:
-                cell = (int(item[0]), int(item[1]))
-            except (TypeError, IndexError, ValueError) as exc:
+            cell = _check_int_pair(
+                item, msg=f"{name} c_cover[{pair}] carries a bad complex cell {item!r}")
+            if cell in seen_cells:
                 raise ValueError(
-                    f"{name} c_cover[{pair}] carries a bad complex cell {item!r}") from exc
+                    f"{name} c_cover[{pair}] names complex cell {cell!r} more than once")
+            seen_cells.add(cell)
             cells.append(cell)
         got_cover[pair] = cells
     if set(got_cover) != set(want_cover) or any(
@@ -1138,7 +1270,9 @@ def event_scan_tables(
             fwd_w[n, :len(fwd_w_lists[n])] = np.asarray(fwd_w_lists[n], dtype=np.float64)
             fwd_key[n, :len(fwd_key_lists[n])] = np.asarray(fwd_key_lists[n], dtype=np.int64)
     # Lateral window (oracle:443-446): neighbor positions, own excluded.
-    if not isinstance(inhib_range, Sequence) or len(list(inhib_range)) != 2:
+    if (isinstance(inhib_range, (str, bytes, bytearray))
+            or not isinstance(inhib_range, Sequence)
+            or len(list(inhib_range)) != 2):
         raise ValueError(f"{name} inhib_range must be a pair of whole pixels; got {inhib_range!r}")
     rx, ry = (_scan_whole(v, name=f"inhib_range[{k}]", label=name)
               for k, v in enumerate(list(inhib_range)))
@@ -1275,29 +1409,17 @@ def event_scan_events(
     outside ``{0, 1}`` is refused by name.
     """
     name = str(label)
-    vecs = []
-    for tag, arr in (("event_t_us", event_t_us), ("event_x", event_x),
-                     ("event_y", event_y), ("event_p", event_p)):
-        a = np.asarray(arr)
-        if a.ndim != 1:
-            raise ValueError(f"{name} {tag} must be one-dimensional; got shape {a.shape}")
-        if a.dtype.kind not in "iu":
-            raise ValueError(f"{name} {tag} must hold integers; got {a.dtype}")
-        vecs.append(a.astype(np.int64))
+    vecs = [
+        _checked_int_array(arr, name=tag, label=name, ndim=1)
+        for tag, arr in (("event_t_us", event_t_us), ("event_x", event_x),
+                         ("event_y", event_y), ("event_p", event_p))
+    ]
     t, x, y, p = vecs
     if not (x.shape == y.shape == p.shape == t.shape):
         raise ValueError(
             f"{name} event arrays must share one length; got {t.shape}, {x.shape}, "
             f"{y.shape}, {p.shape}")
-    if not is_real_scalar(dt_ms):
-        raise ValueError(f"{name} dt_ms must be a real number; got {dt_ms!r}")
-    dt_f = float(dt_ms)
-    if not math.isfinite(dt_f) or dt_f <= 0.0:
-        raise ValueError(f"{name} dt_ms must be > 0; got {dt_ms!r}")
-    dt_us = dt_f * 1000.0
-    if dt_us != math.floor(dt_us) or dt_us < 1:
-        raise ValueError(f"{name} dt_ms must resolve to whole microseconds; got {dt_ms!r}")
-    dt_i = int(dt_us)
+    dt_i = _checked_dt_us(dt_ms, label=name)
     n_i = _scan_whole(n_steps, name="n_steps", label=name)
     vw_i = _scan_whole(vw, name="vw", label=name)
     vh_i = _scan_whole(vh, name="vh", label=name)
@@ -1313,10 +1435,11 @@ def event_scan_events(
             raise ValueError(f"{name} event y must lie on the {vh_i}-pixel plane")
         if bool((p < 0).any()) or bool((p > 1).any()):
             raise ValueError(f"{name} event polarity must lie in {{0, 1}}")
-        bins = (t - t0_i) // dt_i
-        if bool((bins < 0).any()) or bool((bins >= n_i).any()):
+        lo_bound = t0_i
+        hi_bound = t0_i + n_i * dt_i
+        if int(t.min()) < lo_bound or int(t.max()) >= hi_bound:
             raise ValueError(
-                f"{name} event times must fall on the [{t0_i}, {t0_i + n_i * dt_i}) "
+                f"{name} event times must fall on the [{t0_i}, {hi_bound}) "
                 "microsecond grid")
     order = np.argsort(t, kind="stable")
     return np.stack([t[order], x[order], y[order], p[order]], axis=1)
@@ -1438,8 +1561,7 @@ def check_event_scan_h_update(h_update: Any, n_cells: int, *, label: str) -> dic
 
     def _real(key: str) -> float:
         value = h_update[key]
-        if (not is_real_scalar(value)
-                or not math.isfinite(float(value))):
+        if not is_finite_real_scalar(value):
             raise ValueError(
                 f"{label}: h_update[{key!r}] must be a finite real number; got {value!r}")
         return float(value)
@@ -1523,7 +1645,7 @@ def _w_update_population(value: Any, *, name: str, label: str,
     if missing:
         raise ValueError(f"{label}: w_update[{name!r}] is missing {missing}")
     mode = value["mode"]
-    if mode not in EVENT_SCAN_W_UPDATE_MODES:
+    if not isinstance(mode, str) or mode not in EVENT_SCAN_W_UPDATE_MODES:
         raise ValueError(
             f"{label}: w_update[{name!r}]['mode'] must be one of "
             f"{list(EVENT_SCAN_W_UPDATE_MODES)}; got {mode!r}")
@@ -1531,8 +1653,7 @@ def _w_update_population(value: Any, *, name: str, label: str,
     present_extra = tuple(k for k in extra_keys if k in value)
     for key in EVENT_SCAN_W_UPDATE_POP_KEYS[1:] + present_extra:
         raw = value[key]
-        if (not is_real_scalar(raw)
-                or not math.isfinite(float(raw))):
+        if not is_finite_real_scalar(raw):
             raise ValueError(
                 f"{label}: w_update[{name!r}][{key!r}] must be a finite real number; "
                 f"got {raw!r}")
@@ -1658,7 +1779,7 @@ def check_event_scan_boundary(boundary: Any, *, label: str) -> tuple[tuple[str, 
 
     Returns ``(carry, reset)``. Every refusal names ``label`` and the offending key.
     """
-    from .emitters_lif import EVENT_SCAN_STATE_FIELDS
+    from .emitters_lif import _SCAN_STATE_DTYPE, EVENT_SCAN_STATE_FIELDS
 
     if not isinstance(boundary, EventScanBoundary):
         raise ValueError(
@@ -1671,6 +1792,10 @@ def check_event_scan_boundary(boundary: Any, *, label: str) -> tuple[tuple[str, 
             raise ValueError(
                 f"{label}: boundary reset entries must be (name, value) pairs; got {pair!r}")
     names = list(carry) + [name for name, _ in reset_pairs]
+    bad_names = [k for k in names if not isinstance(k, str)]
+    if bad_names:
+        raise ValueError(
+            f"{label}: boundary state field names must be strings; got {bad_names!r}")
     unknown = sorted({k for k in names if k not in allowed}, key=repr)
     if unknown:
         raise ValueError(
@@ -1686,16 +1811,32 @@ def check_event_scan_boundary(boundary: Any, *, label: str) -> tuple[tuple[str, 
             "carry or reset")
     reset = dict(reset_pairs)
     for name, value in reset_pairs:
-        if value == EVENT_SCAN_RESET_THRESHOLD:
+        if isinstance(value, str) and value == EVENT_SCAN_RESET_THRESHOLD:
             if name != "TH":
                 raise ValueError(
                     f"{label}: reset value {value!r} is only defined for 'TH', not {name!r}")
             continue
-        if isinstance(value, (bool, np.bool_)):
-            continue  # a flag field (the complex "vspikes" flag) resets to False
-        if not isinstance(value, numbers.Real) or not math.isfinite(float(value)):
+        dtype = np.dtype(_SCAN_STATE_DTYPE[name])
+        if dtype.kind == "b":
+            if not isinstance(value, (bool, np.bool_)):
+                raise ValueError(
+                    f"{label}: boundary reset of flag field {name!r} must be a bool; "
+                    f"got {value!r}")
+            continue
+        if dtype.kind in "iu":
+            if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Integral):
+                raise ValueError(
+                    f"{label}: boundary reset of integer field {name!r} must be an integer; "
+                    f"got {value!r}")
+            info = np.iinfo(dtype)
+            if int(value) < int(info.min) or int(value) > int(info.max):
+                raise ValueError(
+                    f"{label}: boundary reset of integer field {name!r} is out of {dtype} "
+                    f"range [{info.min}, {info.max}]; got {value!r}")
+            continue
+        if isinstance(value, (bool, np.bool_)) or not is_finite_real_scalar(value):
             raise ValueError(
-                f"{label}: boundary reset of {name!r} must be a finite real number, a bool or "
+                f"{label}: boundary reset of {name!r} must be a finite real number or "
                 f"{EVENT_SCAN_RESET_THRESHOLD!r}; got {value!r}")
     return carry, reset
 
@@ -1708,7 +1849,7 @@ def apply_event_scan_boundary(state: Mapping[str, Any], boundary: Any, *,
     pass through; reset fields take their declared value with the field's shape and dtype.
     ``v_thresh_pad`` is the per-cell threshold with the dummy cell appended, as ``TH`` holds it.
     """
-    from .emitters_lif import EVENT_SCAN_STATE_FIELDS
+    from .emitters_lif import _SCAN_STATE_DTYPE, EVENT_SCAN_STATE_FIELDS
 
     _, reset = check_event_scan_boundary(boundary, label=label)
     out: dict[str, Any] = {}
@@ -1718,13 +1859,26 @@ def apply_event_scan_boundary(state: Mapping[str, Any], boundary: Any, *,
             continue
         ref = np.asarray(state[field])
         value = reset[field]
-        if value == EVENT_SCAN_RESET_THRESHOLD:
+        if isinstance(value, str) and value == EVENT_SCAN_RESET_THRESHOLD:
             th = np.asarray(v_thresh_pad, dtype=ref.dtype)
             if th.shape != ref.shape:
                 raise ValueError(
                     f"{label}: threshold reset needs shape {ref.shape}; got {th.shape}")
             out[field] = th.copy()
         else:
+            ref_dtype = np.dtype(ref.dtype)
+            expected = np.dtype(_SCAN_STATE_DTYPE[field])
+            if ref_dtype.kind != expected.kind:
+                raise ValueError(
+                    f"{label}: state[{field!r}] dtype {ref_dtype} disagrees with "
+                    f"expected {expected.kind}-kind dtype {expected}")
+            if expected.kind in "iu" and (
+                int(value) < int(np.iinfo(ref_dtype).min)
+                or int(value) > int(np.iinfo(ref_dtype).max)
+            ):
+                raise ValueError(
+                    f"{label}: boundary reset of {field!r} is out of state dtype {ref_dtype} "
+                    f"range; got {value!r}")
             out[field] = np.full(ref.shape, value, dtype=ref.dtype)
     return out
 
@@ -1796,28 +1950,21 @@ class EventScanDrive:
                 f"{name} events must have shape (M, 4) with [t_us, x, y, p] "
                 f"rows; got shape {ev.shape}"
             )
-        if ev.dtype.kind not in "iu":
-            raise ValueError(
-                f"{name} events must hold integers; got {ev.dtype}")
+        ev_i = _checked_int_array(ev, name="events", label=name, ndim=2)
         if not isinstance(tables, Mapping):
             raise ValueError(
                 f"{name} tables must be the event_scan_tables mapping; "
                 f"got {tables!r}")
         try:
-            ns = int(tables["ns"])
-            nc = int(tables["nc"])
-        except (KeyError, TypeError, ValueError) as exc:
+            ns = _scan_whole(tables["ns"], name="tables['ns']", label=name)
+            nc = _scan_whole(tables["nc"], name="tables['nc']", label=name)
+        except KeyError as exc:
             raise ValueError(
-                f"{name} tables must carry whole 'ns'/'nc' geometry; got "
-                f"{exc!r}") from exc
-        grp = np.asarray(groups)
-        if grp.ndim != 1 or grp.dtype.kind not in "iu":
+                f"{name} tables must carry whole 'ns'/'nc' geometry; missing {exc!r}") from exc
+        grp_i = _checked_int_array(groups, name="groups", label=name, ndim=1)
+        if int(grp_i.shape[0]) != ns + nc:
             raise ValueError(
-                f"{name} groups must hold one integer position per cell; "
-                f"got shape {grp.shape} dtype {grp.dtype}")
-        if int(grp.shape[0]) != ns + nc:
-            raise ValueError(
-                f"{name} groups cover {int(grp.shape[0])} cells but the "
+                f"{name} groups cover {int(grp_i.shape[0])} cells but the "
                 f"tables span ns + nc = {ns + nc}")
         if not isinstance(blocks, Mapping):
             raise ValueError(
@@ -1829,28 +1976,42 @@ class EventScanDrive:
                 raise ValueError(
                     f"{name} blocks must carry {key!r}; got "
                     f"{sorted(blocks, key=repr)}")
-        if not is_real_scalar(dt_ms):
-            raise ValueError(f"{name} dt_ms must be a real number; got {dt_ms!r}")
-        if not math.isfinite(float(dt_ms)) or float(dt_ms) <= 0.0:
-            raise ValueError(f"{name} dt_ms must be > 0; got {dt_ms!r}")
+        if not is_finite_real_scalar(dt_ms) or float(dt_ms) <= 0.0:
+            raise ValueError(f"{name} dt_ms must be a finite real number > 0; got {dt_ms!r}")
         n_i = _scan_whole(n_steps, name="n_steps", label=name)
         if n_i < 1:
             raise ValueError(f"{name} n_steps must be >= 1")
-        self.events = ev.astype(np.int64)
+        self.events = ev_i
         self.tables = tables
         self.blocks = blocks
-        self.groups = grp.astype(np.int64)
+        self.groups = grp_i
         self.dt_ms = float(dt_ms)
         self.n_steps = n_i
         self.h_update = (
             None if h_update is None
             else check_event_scan_h_update(h_update, ns + nc, label=name))
-        self.w_update = (
-            None if w_update is None
-            else check_event_scan_w_update(
-                w_update, ns + nc, nd=int(tables["nd"]), cd=int(tables["cd"]),
-                lateral_on=bool(tables["lat_on"]), topdown_on=bool(tables["td_on"]),
-                label=name))
+        if w_update is None:
+            self.w_update = None
+        else:
+            try:
+                nd_w = _scan_whole(tables["nd"], name="tables['nd']", label=name)
+                cd_w = _scan_whole(tables["cd"], name="tables['cd']", label=name)
+                lat_on_w = tables["lat_on"]
+                td_on_w = tables["td_on"]
+            except KeyError as exc:
+                raise ValueError(
+                    f"{name} tables must carry 'nd', 'cd', 'lat_on', and 'td_on' "
+                    f"for w_update; missing {exc!r}"
+                ) from exc
+            if not isinstance(lat_on_w, bool) or not isinstance(td_on_w, bool):
+                raise ValueError(
+                    f"{name} tables 'lat_on' and 'td_on' must be bools; got "
+                    f"{lat_on_w!r}, {td_on_w!r}"
+                )
+            self.w_update = check_event_scan_w_update(
+                w_update, ns + nc, nd=nd_w, cd=cd_w,
+                lateral_on=lat_on_w, topdown_on=td_on_w,
+                label=name)
         if state is not None and not isinstance(state, Mapping):
             raise ValueError(
                 f"{name} state must be the event-scan state mapping; got {type(state).__name__}")

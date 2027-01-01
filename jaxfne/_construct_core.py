@@ -24,6 +24,7 @@ from .emitters import (
     is_placeholder_dense_W,
     make_edge_list_from_dense,
     make_eig_network,
+    resolve_receptor_index,
 )
 from .emitters_adex import AdExParams
 from .emitters_adex2comp import AdEx2CompParams
@@ -47,7 +48,12 @@ from ._config import (
     edge_seed_from_metadata,
     poisson_signature,
 )
-from ._runtime_config import RuntimeConfig, _require_backend_available, is_real_scalar
+from ._runtime_config import (
+    RuntimeConfig,
+    _require_backend_available,
+    is_finite_real_scalar,
+    is_real_scalar,
+)
 from ._signals import Simulation, Signals, LaminarSourceGeometry
 from ._model import Model
 from ._construct_connectivity import (
@@ -844,7 +850,7 @@ def _reject_duplicate_explicit_edges(edge_list: "EdgeList", *, exempt_ranges=Non
     columns = (
         _np.asarray(edge_list.pre, dtype=_np.int64),
         _np.asarray(edge_list.post, dtype=_np.int64),
-        _np.asarray(edge_list.receptor_index, dtype=_np.int64),
+        _np.asarray(resolve_receptor_index(edge_list), dtype=_np.int64),
     )
     if _packed_identities_are_unique(columns):
         return
@@ -1374,6 +1380,18 @@ def _refuse_homeostatic_ei_dropped_declarations(cfg: Configuration) -> None:
             "cell_params(...) is not realized on the homeostatic_ei route: "
             "per-neuron overrides are never applied here"
         )
+    if _circuit.get("mechanisms"):
+        _mech0 = _circuit["mechanisms"][0]
+        _mname = _mech0.get("name", "?") if isinstance(_mech0, Mapping) else "?"
+        raise ValueError(
+            f"mechanisms(name={_mname!r}) is not realized on the homeostatic_ei route: "
+            "it runs fixed conductance rules, not declared receptor mechanisms"
+        )
+    if meta.get("tensor_triple_drive"):
+        raise ValueError(
+            "tensor_triple_drive metadata is not realized on the homeostatic_ei route: "
+            "the canonical circuit fixes its drive"
+        )
     # Emitter preset selects no parameters on any route, and this route
     # realizes no preset at all; the rules/bound_mode/x-bounds it does read stay.
     _emitter = cfg.emitters[0] if cfg.emitters else {}
@@ -1520,13 +1538,18 @@ def _construct_homeostatic_ei_model(cfg: Configuration) -> Model:
     # canonical default (matching make_minimal_ei_params' x_min/x_max).
     _x_min_raw = cfg.emitters[0].get("homeostatic_ei_x_min") if cfg.emitters else None
     _x_max_raw = cfg.emitters[0].get("homeostatic_ei_x_max") if cfg.emitters else None
-    x_min = float(_x_min_raw) if _x_min_raw is not None else float(d["x_min"])
-    x_max = float(_x_max_raw) if _x_max_raw is not None else float(d["x_max"])
     if bound_mode == "minimal" and (_x_min_raw is not None or _x_max_raw is not None):
         raise ValueError(
             "homeostatic_ei x_min/x_max are read only under bound_mode='stable'; "
             "bound_mode='minimal' leaves x unbounded, so the declared bounds would be dropped"
         )
+    for _label, _raw in (("x_min", _x_min_raw), ("x_max", _x_max_raw)):
+        if _raw is not None and not is_finite_real_scalar(_raw):
+            raise ValueError(
+                f"homeostatic_ei {_label} must be a finite real scalar; got {_raw!r}"
+            )
+    x_min = float(_x_min_raw) if _x_min_raw is not None else float(d["x_min"])
+    x_max = float(_x_max_raw) if _x_max_raw is not None else float(d["x_max"])
     if not x_min < x_max:
         raise ValueError(f"homeostatic_ei needs x_min < x_max; got x_min={x_min}, x_max={x_max}")
 
@@ -1577,7 +1600,7 @@ def _construct_from_configuration(
     physical signals.
     """
     _construct_validate_config(cfg)
-    if not (cfg.emitters and cfg.emitters[0].get("family") in ("adex", "hh")):
+    if not (cfg.emitters and cfg.emitters[0].get("family") == "adex"):
         for rule in (cfg.metadata.get("circuit") or {}).get("connections", []):
             if isinstance(rule, Mapping) and rule.get("intra_step_rounds") is not None:
                 raise ValueError(

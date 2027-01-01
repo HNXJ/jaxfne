@@ -7,6 +7,7 @@ of the 0.4.8-0.4.48 roadmap's Defragmentation wave 1).
 
 from __future__ import annotations
 
+import copy
 from typing import Any, Optional
 
 from .io import manifest as build_manifest
@@ -132,12 +133,12 @@ def manifest(
     if signals is not None:
         used_backend = signals.metadata.get("recurrent_backend", "dense")
         used_kernel = signals.metadata.get("synaptic_kernel", "exponential")
-    elif "edge_list" in self.params:
+    elif self.params.get("edge_list") is not None:
         used_backend = "unknown_not_run"
     backend_meta: dict[str, Any] = {
         "used_recurrent_backend": used_backend,
         "used_synaptic_kernel": used_kernel,
-        "available_edge_list": "edge_list" in self.params,
+        "available_edge_list": self.params.get("edge_list") is not None,
         # Renamed 2026-07-05 from "manifest_schema_version" -- that name
         # collided (same key, different meaning/value) with the manifest
         # ROOT's own "manifest_schema_version" (Configuration's
@@ -161,7 +162,7 @@ def manifest(
             backend_meta["field_admissibility_diagnostics"] = signals.field.diagnostics.get(
                 "field_admissibility"
             )
-    if "edge_list" in self.params:
+    if self.params.get("edge_list") is not None:
         edges = self.params["edge_list"]
         backend_meta["edge_count"] = int(edges.n_edges)
         backend_meta["receptor_indexed"] = True
@@ -198,7 +199,7 @@ def manifest(
     res["source_model"] = source_model
     res["backend_metadata"] = backend_meta
     if "geometry" in self.static:
-        res["source_geometry"] = self.static["geometry"]
+        res["source_geometry"] = copy.deepcopy(self.static["geometry"])
     # 0.5.2 PARAM-04: TFNE-declared relative geometry, recorded only when a
     # sub-range was declared (absent declaration the manifest is unchanged).
     # `declared` is the configured per-leaf G; `realized_domains` the
@@ -234,12 +235,15 @@ def manifest(
     # Executed delay summary for any model (TFNE or hand-built): present
     # only when at least one edge carries a positive delay, so delay-free
     # manifests are unchanged.
-    if "edge_list" in self.params:
+    if self.params.get("edge_list") is not None:
         try:
             from .emitters import resolve_edge_delay_steps as _resolve_delays
             import numpy as _np
 
-            _executed_steps = _np.asarray(_resolve_delays(self.params["edge_list"])).astype(int)
+            _raw_steps = _np.asarray(_resolve_delays(self.params["edge_list"]))
+            if _raw_steps.size and not _np.all(_np.isfinite(_raw_steps)):
+                raise ValueError("non-finite delay steps")
+            _executed_steps = _raw_steps.astype(int)
             if _executed_steps.size and int(_executed_steps.max()) > 0:
                 res["executed_delay"] = {
                     "max_steps": int(_executed_steps.max()),

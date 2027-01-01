@@ -86,6 +86,45 @@ def detect_task_mode(root: Path, explicit_mode: str | None) -> tuple[str, str]:
     return "CODE", "absent"
 
 
+def _reject_json_constant(token: str) -> None:
+    raise ValueError(f"invalid JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    out: dict = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        out[key] = value
+    return out
+
+
+def _load_json_strict(path: Path) -> dict:
+    data = json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_json_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} must contain a JSON object")
+    return data
+
+
+def _resolve_contained(root: Path, rel: object) -> Path:
+    if not isinstance(rel, str) or not rel or "\x00" in rel:
+        raise ValueError(f"invalid path {rel!r}")
+    p = Path(rel)
+    if p.is_absolute() or ".." in p.parts:
+        raise ValueError(f"path escapes root: {rel!r}")
+    base = root.resolve()
+    target = (root / p).resolve()
+    try:
+        target.relative_to(base)
+    except ValueError as exc:
+        raise ValueError(f"path escapes root via symlink: {rel!r}") from exc
+    return target
+
+
 def validate_release_authorities(root: Path, mode: str) -> str | None:
     """Return an error message when RELEASE-mode authority is stale or inconsistent."""
     if mode not in RELEASE_MODES:
@@ -93,7 +132,10 @@ def validate_release_authorities(root: Path, mode: str) -> str | None:
     auth_path = root / "artifacts" / "release" / "current_release_authorities.json"
     if not auth_path.exists():
         return "current_release_authorities.json missing"
-    data = json.loads(auth_path.read_text(encoding="utf-8"))
+    try:
+        data = _load_json_strict(auth_path)
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        return f"invalid current_release_authorities.json: {exc}"
     target = data.get("release_target_version")
     if not target:
         return "release_target_version missing in current_release_authorities.json"
@@ -106,9 +148,16 @@ def validate_release_authorities(root: Path, mode: str) -> str | None:
         )
     receipt_rel = data.get("release_receipt")
     if receipt_rel:
-        receipt_path = root / receipt_rel
+        try:
+            receipt_path = _resolve_contained(root, receipt_rel)
+        except ValueError as exc:
+            return f"unsafe release_receipt path {receipt_rel!r}: {exc}"
         if receipt_path.exists():
-            receipt_version = json.loads(receipt_path.read_text(encoding="utf-8")).get("version")
+            try:
+                receipt_data = _load_json_strict(receipt_path)
+            except (OSError, UnicodeDecodeError, ValueError) as exc:
+                return f"invalid release receipt {receipt_rel!r}: {exc}"
+            receipt_version = receipt_data.get("version")
             if receipt_version and receipt_version != target:
                 return (
                     f"release receipt version {receipt_version} != "
@@ -118,7 +167,17 @@ def validate_release_authorities(root: Path, mode: str) -> str | None:
 
 
 def run_git(cmd: list[str], cwd: Path) -> tuple[int, str]:
-    res = subprocess.run(["git"] + cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        res = subprocess.run(
+            ["git"] + cmd,
+            cwd=cwd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=60,
+        )
+    except subprocess.TimeoutExpired:
+        return 124, f"git {' '.join(cmd)} timed out after 60s"
     return res.returncode, res.stdout.strip() if res.returncode == 0 else res.stderr.strip()
 
 
@@ -167,16 +226,37 @@ def check_gate0(
 
     # 4. Branch & Local HEAD
     code, branch = run_git(["branch", "--show-current"], cwd=root)
+    if code != 0:
+        print(f"FAIL[GATE-0]: Failed to inspect current branch: {branch}")
+        return 1
     code, head = run_git(["rev-parse", "HEAD"], cwd=root)
-    _, origin_main = run_git(["rev-parse", "origin/main"], cwd=root)
-    _, origin_dev = run_git(["rev-parse", "origin/dev"], cwd=root)
+    if code != 0:
+        print(f"FAIL[GATE-0]: Failed to inspect HEAD: {head}")
+        return 1
+    code_main, origin_main = run_git(["rev-parse", "origin/main"], cwd=root)
+    if code_main != 0:
+        print(f"FAIL[GATE-0]: Failed to inspect origin/main: {origin_main}")
+        return 1
+    code_dev, origin_dev = run_git(["rev-parse", "origin/dev"], cwd=root)
+    if code_dev != 0:
+        print(f"FAIL[GATE-0]: Failed to inspect origin/dev: {origin_dev}")
+        return 1
 
     # 5. Tracking / Divergence Analysis
+    if not branch:
+        print("FAIL[GATE-0]: Cannot verify remote tracking for detached HEAD")
+        return 1
     code_behind, behind_count = run_git(["rev-list", f"HEAD..origin/{branch}", "--count"], cwd=root)
+    if code_behind != 0 or not behind_count.isdigit():
+        print(f"FAIL[GATE-0]: Failed to inspect behind count for origin/{branch}: {behind_count}")
+        return 1
     code_ahead, ahead_count = run_git(["rev-list", f"origin/{branch}..HEAD", "--count"], cwd=root)
+    if code_ahead != 0 or not ahead_count.isdigit():
+        print(f"FAIL[GATE-0]: Failed to inspect ahead count for origin/{branch}: {ahead_count}")
+        return 1
 
-    n_behind = int(behind_count) if code_behind == 0 and behind_count.isdigit() else 0
-    n_ahead = int(ahead_count) if code_ahead == 0 and ahead_count.isdigit() else 0
+    n_behind = int(behind_count)
+    n_ahead = int(ahead_count)
 
     if n_behind > 0 and n_ahead > 0:
         sync_status = f"DIVERGED (+{n_ahead}, -{n_behind})"
@@ -188,7 +268,10 @@ def check_gate0(
         sync_status = "SYNCHRONIZED"
 
     # 6. Dirty-Tree State
-    _, status_short = run_git(["status", "--porcelain"], cwd=root)
+    code_status, status_short = run_git(["status", "--porcelain"], cwd=root)
+    if code_status != 0:
+        print(f"FAIL[GATE-0]: Failed to inspect git status: {status_short}")
+        return 1
     dirty_lines = [line for line in status_short.splitlines() if line.strip()]
     tracked_dirty = [entry for entry in dirty_lines if not entry.startswith("??")]
     untracked = [entry for entry in dirty_lines if entry.startswith("??")]

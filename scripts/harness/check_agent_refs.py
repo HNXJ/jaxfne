@@ -38,7 +38,7 @@ def kept_paths(root: Path) -> set[str]:
     """Files git keeps (tracked or new and unignored) and every folder above them."""
     out = subprocess.run(
         ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-        capture_output=True, check=True,
+        capture_output=True, check=True, timeout=60,
     ).stdout.decode("utf-8")
     kept = set()
     for name in filter(None, out.split("\0")):
@@ -93,10 +93,6 @@ def main() -> int:
     else:
         scan = GOVERNED
     return run(scan)
-
-
-if __name__ == "__main__":
-    sys.exit(main())
 
 
 if __name__ == "__main__":

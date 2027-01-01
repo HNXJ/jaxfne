@@ -253,6 +253,83 @@ def test_coherence_patches_refuse_a_nonpositive_radius_and_bad_shapes():
         coherence_patches(np.zeros(3), 10.0)
 
 
+def test_coherence_patches_refuse_nonfinite_and_int64_overflow():
+    with pytest.raises(ValueError, match="finite"):
+        coherence_patches(np.array([[0.0, 0.0], [np.nan, 1.0]]), 10.0)
+    with pytest.raises(ValueError, match="finite"):
+        coherence_patches(np.array([[0.0, 0.0], [np.inf, 1.0]]), 10.0)
+    with pytest.raises(ValueError, match="int64"):
+        coherence_patches(np.array([[0.0, 0.0], [1e20, 0.0]]), 1.0)
+    with pytest.raises(ValueError, match="int64"):
+        coherence_patches(np.array([[-1e308, 0.0], [1e308, 0.0]]), 1.0)
+    # Valid bins whose product n_bins[0] * n_bins[1] exceeds int64 max must still succeed.
+    pos = np.array([[0.0, 0.0], [2e10, 0.0], [0.0, 2e10], [2e10, 2e10]])
+    patches = coherence_patches(pos, 1.0)
+    assert patches.shape == (4,)
+    assert len(np.unique(patches)) == 4
+
+
+def test_cable_cell_copies_input_arrays():
+    from jaxfne.fields.kernel_lfp import CableCell
+
+    z0 = np.array([10.0, 20.0], dtype=np.float64)
+    z1 = np.array([20.0, 30.0], dtype=np.float64)
+    diam = np.array([2.0, 1.0], dtype=np.float64)
+    af = np.array([1.0, 2.0], dtype=np.float64)
+    cell = CableCell(z0=z0, z1=z1, diam=diam, parent=(-1, 0), area_factor=af)
+    z0[:] = -999.0
+    z1[:] = -999.0
+    diam[:] = -999.0
+    af[:] = -999.0
+    np.testing.assert_array_equal(cell.z0, [10.0, 20.0])
+    np.testing.assert_array_equal(cell.z1, [20.0, 30.0])
+    np.testing.assert_array_equal(cell.diam, [2.0, 1.0])
+    np.testing.assert_array_equal(cell.area_factor, [1.0, 2.0])
+
+
+@pytest.mark.parametrize("bad_bool", [True, False, np.bool_(True), np.array(True)])
+def test_kernel_lfp_scalar_guards_reject_booleans(bad_bool):
+    from jaxfne.fields.kernel_lfp import make_dbc_probe, make_neuropixels_probe
+
+    cell = _pyramid()
+    w = synapse_weights_in_depth_range(cell, 50.0, 300.0)
+    with pytest.raises(ValueError, match="boolean"):
+        cable_cell([dict(z0=0.0, z1=10.0, diam=1.0, n=bad_bool, parent=-1)])
+    with pytest.raises(ValueError, match="boolean"):
+        cable_cell([dict(z0=0.0, z1=10.0, diam=1.0, n=1, parent=bad_bool)])
+    with pytest.raises(ValueError, match="boolean"):
+        passive_membrane_currents(cell, w, tau_syn_ms=bad_bool, dt_ms=0.1, n_steps=5, **PASSIVE)
+    with pytest.raises(ValueError, match="boolean"):
+        passive_membrane_currents(cell, w, tau_syn_ms=1.0, dt_ms=0.1, n_steps=bad_bool, **PASSIVE)
+    with pytest.raises(ValueError, match="boolean"):
+        coherence_patches(np.zeros((2, 2)), bad_bool)
+    with pytest.raises(ValueError, match="boolean"):
+        make_dbc_probe(n_contacts=bad_bool)
+    with pytest.raises(ValueError, match="boolean"):
+        make_neuropixels_probe(n_contacts=bad_bool)
+
+
+def test_kernel_lfp_and_coherence_power_validate_ndim_and_lengths():
+    pos = np.array([[0.0, 0.0], [10.0, 0.0]])
+    with pytest.raises(ValueError):
+        kernel_lfp(jnp.zeros((10,)), jnp.zeros((2, 1, 4)))
+    with pytest.raises(ValueError):
+        kernel_lfp(jnp.zeros((10, 2)), jnp.zeros((2, 4)))
+    with pytest.raises(ValueError):
+        kernel_lfp(jnp.zeros((0, 2)), jnp.zeros((2, 1, 4)))
+    with pytest.raises(ValueError):
+        kernel_lfp(jnp.zeros((10, 2)), jnp.zeros((2, 1, 0)))
+
+    with pytest.raises(ValueError):
+        coherence_limited_lfp_power(jnp.zeros((10,)), jnp.zeros((2, 1, 4)), pos, 5.0)
+    with pytest.raises(ValueError):
+        coherence_limited_lfp_power(jnp.zeros((10, 2)), jnp.zeros((2, 4)), pos, 5.0)
+    with pytest.raises(ValueError):
+        coherence_limited_lfp_power(jnp.zeros((0, 2)), jnp.zeros((2, 1, 4)), pos, 5.0)
+    with pytest.raises(ValueError):
+        coherence_limited_lfp_power(jnp.zeros((10, 2)), jnp.zeros((2, 1, 0)), pos, 5.0)
+
+
 def test_coherence_limited_lfp_power_non_pow2_matches_direct_patch_sum():
     """next_fast_len + segment_sum path matches direct per-patch sum on non-power-of-two lengths."""
     spikes, kernels, pos = _sheet(side=3, t=127, n=4, k=31, seed=17)
