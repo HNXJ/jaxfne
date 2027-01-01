@@ -24,6 +24,7 @@ Stability boundary (D2 qualification):
 
 from __future__ import annotations
 
+import functools
 import math
 import numbers
 from collections.abc import Mapping, Sequence
@@ -40,9 +41,12 @@ from .emitters_adex import (
     _STEP_ORDERS,
     ADEX_CELL_TYPE_DEFAULTS,
     AdExParams,
+    _EventDeliveryArrays,
+    _EventDeliverySpec,
     _check_edges,
     _check_external_drive,
-    _event_delivery,
+    _event_deliver,
+    _event_delivery_core,
     make_adex_params,
 )
 
@@ -561,6 +565,197 @@ def adex2comp_step(
     return (Vs_new, Vd_new, w_new, ref_new), spk, diag
 
 
+class _AdEx2CompScanConfig(NamedTuple):
+    """Hashable static configuration for :func:`_run_adex2comp_scan`."""
+
+    N: int
+    R_eff: int
+    L: int
+    M: int
+    E: int
+    n_steps: int
+    dt_ms: float
+    step_order: str
+    ext_comp: int
+    record_v: bool
+    has_ext: bool
+    d_ext: int
+    rec_ext: int
+    has_groups: bool
+    event_spec: _EventDeliverySpec | None
+    unroll: int
+    dtype: Any
+
+
+class _AdEx2CompScanConsts(NamedTuple):
+    """Explicit traced array inputs for :func:`_run_adex2comp_scan` (never closed over)."""
+
+    param_arrays: tuple[jax.Array, ...]
+    comp_is_dend_j: jax.Array
+    decay_j: jax.Array
+    rev_j: jax.Array
+    Is_const: jax.Array
+    Id_const: jax.Array
+    pre_j: jax.Array
+    seg_j: jax.Array
+    absw_j: jax.Array
+    lag_j: jax.Array
+    event_arrays: _EventDeliveryArrays | None
+    src_pre_j: jax.Array | None
+    src_lag_j: jax.Array | None
+    targets_j: jax.Array | None
+    w_ext_j: jax.Array | None
+    rev_ext_j: jax.Array | None
+    lam_f: jax.Array | None
+    lam_1d: jax.Array | None
+    lam_2d: jax.Array | None
+    gm_f: jax.Array | None
+    gm_n: jax.Array | None
+
+
+@functools.partial(jax.jit, static_argnums=(0,))
+def _run_adex2comp_scan(
+    cfg: _AdEx2CompScanConfig,
+    consts: _AdEx2CompScanConsts,
+    init,
+    inputs,
+):
+    """Module-level jitted scan kernel for :func:`simulate_adex2comp`.
+
+    Every array input arrives through ``consts``, ``init``, or ``inputs``, and every
+    control-flow/shape choice lives in the hashable ``cfg``, so repeated calls with identical
+    structure hit JAX's in-memory compilation cache without closing over or retaining arrays.
+    """
+    N = cfg.N
+    R_eff = cfg.R_eff
+    L = cfg.L
+    M = cfg.M
+    E = cfg.E
+    dt_f = cfg.dt_ms
+    step_order = cfg.step_order
+    ext_comp = cfg.ext_comp
+    record_v = cfg.record_v
+    has_ext = cfg.has_ext
+    d_ext = cfg.d_ext
+    rec_ext = cfg.rec_ext
+    dtype = cfg.dtype
+    p2 = AdEx2CompParams(*consts.param_arrays, labels=())
+
+    def _arrivals(ring, t):
+        if not E:
+            return jnp.zeros((N, R_eff), dtype)
+        if cfg.event_spec is not None:
+            assert consts.event_arrays is not None
+            assert consts.src_pre_j is not None and consts.src_lag_j is not None
+            return _event_deliver(
+                consts.event_arrays,
+                cfg.event_spec,
+                ring[(t - consts.src_lag_j) % L, consts.src_pre_j],
+                None,
+            ).reshape(N, R_eff)
+        arrived = ring[(t - consts.lag_j) % L, consts.pre_j]
+        return jax.ops.segment_sum(
+            jnp.where(arrived, consts.absw_j, 0.0), consts.seg_j, num_segments=N * R_eff
+        ).reshape(N, R_eff)
+
+    def body(carry, step_inputs):
+        Vs, Vd, w, ref, g, g_ext, ring, ering, t, rkey = carry
+        Is_t, Id_t = step_inputs
+        Is_t = consts.Is_const if Is_t is None else Is_t
+        Id_t = consts.Id_const if Id_t is None else Id_t
+
+        if has_ext:
+            rkey, ks = jax.random.split(rkey)
+            if consts.lam_f is not None:
+                lam_step = consts.lam_f
+            elif consts.lam_1d is not None:
+                lam_step = consts.lam_1d[t]
+            else:
+                assert consts.lam_2d is not None
+                lam_step = consts.lam_2d[t]
+            extc = jax.random.poisson(ks, lam_step, shape=(M,)).astype(jnp.int32)
+        g = g * consts.decay_j[None, :] + _arrivals(ring, t)
+        if has_ext:
+            assert consts.targets_j is not None and consts.w_ext_j is not None
+            assert consts.rev_ext_j is not None
+            earr = extc if d_ext == 0 else ering[(t - d_ext) % L]
+            g_ext = g_ext * consts.decay_j[rec_ext]
+            g_ext = g_ext.at[consts.targets_j].add(consts.w_ext_j * earr.astype(dtype))
+            rev_ext: Any = consts.rev_ext_j
+        else:
+            rev_ext = 0.0
+
+        (Vs_n, Vd_n, w_n, ref_n), spk, diag = adex2comp_step(
+            (Vs, Vd, w, ref),
+            g,
+            consts.rev_j,
+            consts.comp_is_dend_j,
+            Is_t,
+            Id_t,
+            p2,
+            None,
+            None,
+            dt_f,
+            step_order,
+            g_ext_nS=g_ext if has_ext else None,
+            rev_ext_mV=rev_ext,
+            ext_comp=ext_comp,
+        )
+        ring = ring.at[t % L].set(spk)
+        if has_ext and d_ext > 0:
+            ering = ering.at[t % L].set(extc)
+
+        outs: list[jax.Array] = [spk]
+        if record_v:
+            outs.extend([
+                Vs_n,
+                Vd_n,
+                diag["I_ax_solved"],
+                diag["I_ax_raw"],
+                diag["I_ax_active"],
+                diag["I_reset_pA"],
+            ])
+        if cfg.has_groups:
+            assert consts.gm_f is not None and consts.gm_n is not None
+            gm_f = consts.gm_f
+            gm_n = consts.gm_n
+            vs_m = jnp.matmul(gm_f, Vs_n, precision=jax.lax.Precision.HIGHEST) / gm_n
+            vd_m = jnp.matmul(gm_f, Vd_n, precision=jax.lax.Precision.HIGHEST) / gm_n
+
+            def _group_std(vals: jax.Array, mean: jax.Array) -> jax.Array:
+                dv = vals[None, :] - mean[:, None]
+                var = jnp.sum(gm_f * (dv * dv), axis=1) / gm_n
+                safe_var = jnp.where(var > 0.0, var, jnp.asarray(1.0, dtype))
+                return jnp.where(var > 0.0, jnp.sqrt(safe_var), jnp.asarray(0.0, dtype))
+
+            vs_s = _group_std(Vs_n, vs_m)
+            vd_s = _group_std(Vd_n, vd_m)
+            V_comp = jnp.where(diag["dend_mask"], Vd_n[:, None], Vs_n[:, None])  # [N, R_eff]
+            g_sum_gr = jnp.einsum("gn,nr->gr", gm_f, g, precision=jax.lax.Precision.HIGHEST)
+            g_m = g_sum_gr / gm_n[:, None]
+            gv_m = (
+                jnp.einsum("gn,nr->gr", gm_f, g * V_comp, precision=jax.lax.Precision.HIGHEST)
+                / gm_n[:, None]
+            )
+            i_syn = jnp.einsum(
+                "gn,nr->gr",
+                gm_f,
+                g * (consts.rev_j[None, :] - V_comp),
+                precision=jax.lax.Precision.HIGHEST,
+            )
+            iax_r = jnp.matmul(gm_f, diag["I_ax_raw"], precision=jax.lax.Precision.HIGHEST)
+            iax_a = jnp.matmul(gm_f, diag["I_ax_active"], precision=jax.lax.Precision.HIGHEST)
+            iax_s = jnp.matmul(gm_f, diag["I_ax_solved"], precision=jax.lax.Precision.HIGHEST)
+            outs.extend([vs_m, vd_m, vs_s, vd_s, g_m, gv_m, i_syn, iax_r, iax_a, iax_s])
+
+        return (Vs_n, Vd_n, w_n, ref_n, g, g_ext, ring, ering, t + 1, rkey), tuple(outs)
+
+    (Vs_f, Vd_f, w_f, ref_f, g_f, _, _, _, _, _), seq = jax.lax.scan(
+        body, init, inputs, length=cfg.n_steps, unroll=cfg.unroll
+    )
+    return (Vs_f, Vd_f, w_f, ref_f, g_f), seq
+
+
 def simulate_adex2comp(
     params: AdEx2CompParams | AdExParams,
     *,
@@ -711,14 +906,17 @@ def simulate_adex2comp(
     seg_j = jnp.asarray(edges["post"] * R_eff + edge_rec_eff, jnp.int32)
     absw_j = jnp.asarray(np.abs(edges["weight"]), dtype)
     lag_j = jnp.asarray(delay_eff, jnp.int32)
-    deliver = None
+    event_arrays: _EventDeliveryArrays | None = None
+    event_spec: _EventDeliverySpec | None = None
+    src_pre_j: jax.Array | None = None
+    src_lag_j: jax.Array | None = None
     if edge_delivery == "event" and E:
         src_key, src_of_edge = np.unique(
             edges["pre"].astype(np.int64) * (L + 1) + delay_eff.astype(np.int64), return_inverse=True
         )
         src_pre_j = jnp.asarray(src_key // (L + 1), jnp.int32)
         src_lag_j = jnp.asarray(src_key % (L + 1), jnp.int32)
-        deliver, _ = _event_delivery(
+        event_arrays, event_spec, _ = _event_delivery_core(
             src_of_edge.reshape(-1),
             int(src_key.size),
             edges["post"] * R_eff + edge_rec_eff,
@@ -728,31 +926,26 @@ def simulate_adex2comp(
             dtype,
         )
 
-    def _arrivals(ring, t):
-        if not E:
-            return jnp.zeros((N, R_eff), dtype)
-        if deliver is not None:
-            return deliver(ring[(t - src_lag_j) % L, src_pre_j], None).reshape(N, R_eff)
-        arrived = ring[(t - lag_j) % L, pre_j]
-        return jax.ops.segment_sum(
-            jnp.where(arrived, absw_j, 0.0), seg_j, num_segments=N * R_eff
-        ).reshape(N, R_eff)
-
     decay_r = np.exp(-dt_f / tau_eff) if decay == "exp" else 1.0 - dt_f / tau_eff
     decay_j = jnp.asarray(decay_r, dtype)
     rev_j = jnp.asarray(rev_eff, dtype)
 
+    targets_j: jax.Array | None = None
+    w_ext_j: jax.Array | None = None
+    rev_ext_j: jax.Array | None = None
+    rec_ext = 0
+    lam_f: jax.Array | None = None
+    lam_1d: jax.Array | None = None
+    lam_2d: jax.Array | None = None
     if ext is not None:
         targets_j = jnp.asarray(ext["targets"], jnp.int32)
         w_ext_j = jnp.asarray(ext["weight"], dtype)
         rec_ext = int(ext["receptor"])
+        rev_ext_j = jnp.asarray(float(rev_eff[rec_ext]), dtype)
         lam_kind, lam_val = ext["lambda"]
         if lam_kind == "scalar":
-            lam_f: Any = float(lam_val)
-            lam_1d = None
-            lam_2d = None
+            lam_f = jnp.asarray(float(lam_val), dtype)
         else:
-            lam_f = None
             sched = np.asarray(lam_val, dtype=np.float64)
             if sched.ndim == 1:
                 if sched.shape[0] != n_steps_i:
@@ -760,13 +953,11 @@ def simulate_adex2comp(
                         f"ext_lambda 1-d schedule must have shape ({n_steps_i},); got {sched.shape}"
                     )
                 lam_1d = jnp.asarray(sched, dtype)
-                lam_2d = None
             else:
                 if sched.shape != (n_steps_i, M):
                     raise ValueError(
                         f"ext_lambda 2-d schedule must have shape ({n_steps_i}, {M}); got {sched.shape}"
                     )
-                lam_1d = None
                 lam_2d = jnp.asarray(sched, dtype)
 
     def _prep_iext(val, label):
@@ -797,97 +988,10 @@ def simulate_adex2comp(
         gm = np.asarray(group_masks)
         if gm.dtype != np.bool_ or gm.ndim != 2 or gm.shape[1] != N:
             raise ValueError(f"group_masks must be bool array of shape (G, {N}); got {gm.dtype} {gm.shape}")
-        gm_f = jnp.asarray(gm, dtype)  # [G, N]
-        gm_n = jnp.maximum(jnp.sum(gm_f, axis=1), jnp.asarray(1.0, dtype))  # [G]
+        gm_f: jax.Array | None = jnp.asarray(gm, dtype)  # [G, N]
+        gm_n: jax.Array | None = jnp.maximum(jnp.sum(gm_f, axis=1), jnp.asarray(1.0, dtype))  # [G]
     else:
         gm_f = gm_n = None
-
-    def body(carry, inputs):
-        Vs, Vd, w, ref, g, g_ext, ring, ering, t, rkey = carry
-        Is_t, Id_t = inputs
-        Is_t = Is_const if Is_t is None else Is_t
-        Id_t = Id_const if Id_t is None else Id_t
-
-        if ext is not None:
-            rkey, ks = jax.random.split(rkey)
-            if lam_f is not None:
-                lam_step = lam_f
-            elif lam_1d is not None:
-                lam_step = lam_1d[t]
-            else:
-                lam_step = lam_2d[t]
-            extc = jax.random.poisson(ks, lam_step, shape=(M,)).astype(jnp.int32)
-        g = g * decay_j[None, :] + _arrivals(ring, t)
-        if ext is not None:
-            earr = extc if d_ext == 0 else ering[(t - d_ext) % L]
-            g_ext = g_ext * decay_j[rec_ext]
-            g_ext = g_ext.at[targets_j].add(w_ext_j * earr.astype(dtype))
-            rev_ext = float(rev_eff[rec_ext])
-        else:
-            rev_ext = 0.0
-
-        (Vs_n, Vd_n, w_n, ref_n), spk, diag = adex2comp_step(
-            (Vs, Vd, w, ref),
-            g,
-            rev_j,
-            comp_is_dend_j,
-            Is_t,
-            Id_t,
-            p2,
-            None,
-            None,
-            dt_f,
-            step_order,
-            g_ext_nS=g_ext if ext is not None else None,
-            rev_ext_mV=rev_ext,
-            ext_comp=ext_comp,
-        )
-        ring = ring.at[t % L].set(spk)
-        if ext is not None and d_ext > 0:
-            ering = ering.at[t % L].set(extc)
-
-        outs: list[jax.Array] = [spk]
-        if record_v:
-            outs.extend([
-                Vs_n,
-                Vd_n,
-                diag["I_ax_solved"],
-                diag["I_ax_raw"],
-                diag["I_ax_active"],
-                diag["I_reset_pA"],
-            ])
-        if gm_f is not None:
-            assert gm_n is not None
-            vs_m = jnp.matmul(gm_f, Vs_n, precision=jax.lax.Precision.HIGHEST) / gm_n
-            vd_m = jnp.matmul(gm_f, Vd_n, precision=jax.lax.Precision.HIGHEST) / gm_n
-
-            def _group_std(vals: jax.Array, mean: jax.Array) -> jax.Array:
-                dv = vals[None, :] - mean[:, None]
-                var = jnp.sum(gm_f * (dv * dv), axis=1) / gm_n
-                safe_var = jnp.where(var > 0.0, var, jnp.asarray(1.0, dtype))
-                return jnp.where(var > 0.0, jnp.sqrt(safe_var), jnp.asarray(0.0, dtype))
-
-            vs_s = _group_std(Vs_n, vs_m)
-            vd_s = _group_std(Vd_n, vd_m)
-            V_comp = jnp.where(diag["dend_mask"], Vd_n[:, None], Vs_n[:, None])  # [N, R_eff]
-            g_sum_gr = jnp.einsum("gn,nr->gr", gm_f, g, precision=jax.lax.Precision.HIGHEST)
-            g_m = g_sum_gr / gm_n[:, None]
-            gv_m = (
-                jnp.einsum("gn,nr->gr", gm_f, g * V_comp, precision=jax.lax.Precision.HIGHEST)
-                / gm_n[:, None]
-            )
-            i_syn = jnp.einsum(
-                "gn,nr->gr",
-                gm_f,
-                g * (rev_j[None, :] - V_comp),
-                precision=jax.lax.Precision.HIGHEST,
-            )
-            iax_r = jnp.matmul(gm_f, diag["I_ax_raw"], precision=jax.lax.Precision.HIGHEST)
-            iax_a = jnp.matmul(gm_f, diag["I_ax_active"], precision=jax.lax.Precision.HIGHEST)
-            iax_s = jnp.matmul(gm_f, diag["I_ax_solved"], precision=jax.lax.Precision.HIGHEST)
-            outs.extend([vs_m, vd_m, vs_s, vd_s, g_m, gv_m, i_syn, iax_r, iax_a, iax_s])
-
-        return (Vs_n, Vd_n, w_n, ref_n, g, g_ext, ring, ering, t + 1, rkey), tuple(outs)
 
     w0 = jnp.zeros((N,), dtype)
     ref0 = jnp.zeros((N,), jnp.int32)
@@ -898,9 +1002,49 @@ def simulate_adex2comp(
     rkey0 = ext["key"] if ext is not None else jax.random.PRNGKey(0)
 
     init = (V0_s, V0_d, w0, ref0, g0, g_ext0, ring0, ering0, jnp.int32(0), rkey0)
-    (Vs_f, Vd_f, w_f, ref_f, g_f, _, _, _, _, _), seq = jax.lax.scan(
-        body, init, (Is_all, Id_all), length=n_steps_i, unroll=unroll
+    cfg = _AdEx2CompScanConfig(
+        N=N,
+        R_eff=R_eff,
+        L=L,
+        M=M,
+        E=E,
+        n_steps=n_steps_i,
+        dt_ms=dt_f,
+        step_order=step_order,
+        ext_comp=ext_comp,
+        record_v=bool(record_v),
+        has_ext=ext is not None,
+        d_ext=d_ext,
+        rec_ext=rec_ext,
+        has_groups=gm_f is not None,
+        event_spec=event_spec,
+        unroll=unroll,
+        dtype=dtype,
     )
+    consts = _AdEx2CompScanConsts(
+        param_arrays=tuple(p2[:-2]),
+        comp_is_dend_j=comp_is_dend_j,
+        decay_j=decay_j,
+        rev_j=rev_j,
+        Is_const=Is_const,
+        Id_const=Id_const,
+        pre_j=pre_j,
+        seg_j=seg_j,
+        absw_j=absw_j,
+        lag_j=lag_j,
+        event_arrays=event_arrays,
+        src_pre_j=src_pre_j,
+        src_lag_j=src_lag_j,
+        targets_j=targets_j,
+        w_ext_j=w_ext_j,
+        rev_ext_j=rev_ext_j,
+        lam_f=lam_f,
+        lam_1d=lam_1d,
+        lam_2d=lam_2d,
+        gm_f=gm_f,
+        gm_n=gm_n,
+    )
+    (Vs_f, Vd_f, w_f, ref_f, g_f), seq = _run_adex2comp_scan(cfg, consts, init, (Is_all, Id_all))
 
     idx = 0
     res: dict[str, Any] = {
