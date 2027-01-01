@@ -933,7 +933,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `poisson_drive counts={...} must be a positive integer` |
 | `ValueError` | `poisson_drive counts={...} must be a positive integer` |
 | `ValueError` | `poisson_drive dt_ms={...} must be a finite real scalar > 0` |
-| `ValueError` | `poisson_drive rate_hz={...} must be a finite real scalar >= 0` |
+| `ValueError` | `poisson_drive rate_hz={...} must be >= 0 (expected a finite real scalar)` |
 | `ValueError` | `poisson_drive amplitude={...} must be a finite real scalar` |
 | `ValueError` | `poisson_drive rate_hz * dt_ms / 1000 must be finite and in [0, 1]; got {...}` |
 | `ValueError` | `StimulusSchedule.to_array dtype must be 'float32' or 'float64'; got {...}` |

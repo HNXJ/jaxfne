@@ -605,15 +605,18 @@ _TRACE_A_MINUS = 0.00525
 _TRACE_H_BOUNDS = (0.0, 1000000.0)
 
 
-def _trace_tau(value: Any, dtype: jnp.dtype, name: str) -> jnp.ndarray:
-    tau = jnp.asarray(value, dtype=dtype)
+def _trace_tau(value: Any, dtype: jnp.dtype, name: str) -> float | jnp.ndarray:
+    if isinstance(value, jax.core.Tracer):
+        return jnp.asarray(value, dtype=dtype)
     try:
-        arr = np.asarray(tau)
+        arr = np.asarray(value)
     except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError):
-        return tau
+        return jnp.asarray(value, dtype=dtype)
     if not bool(np.all(np.isfinite(arr))) or bool(np.any(arr <= 0)):
         raise ValueError(f"{name} must be finite and > 0, got {value!r}")
-    return tau
+    if arr.ndim == 0 and not isinstance(value, (bool, np.bool_)):
+        return float(arr)
+    return jnp.asarray(value, dtype=dtype)
 
 
 def _trace_decay_dH(
@@ -624,21 +627,21 @@ def _trace_decay_dH(
     dt_ms: Optional[float] = None,
 ) -> jnp.ndarray:
     tau_arr = jnp.asarray(tau, dtype=H.dtype)
-    if dt_ms is not None:
+    expm1_jax = jnp.expm1(-dt / tau_arr)
+    if dt_ms is not None and not isinstance(tau, jax.core.Tracer):
         np_dtype = np.dtype(jnp.dtype(H.dtype))
         try:
-            # Verify both dt and tau are concrete before using host-side dt_ms
-            # so jax.grad wrt ctx.dt / tau is never severed.
-            np.asarray(dt)
-            tau_val = np.asarray(tau_arr, dtype=np_dtype)
-            expm1_v = jnp.asarray(
+            tau_val = np.asarray(tau, dtype=np_dtype)
+            expm1_host = jnp.asarray(
                 np.expm1(-np.asarray(dt_ms, dtype=np_dtype) / tau_val),
                 dtype=H.dtype,
             )
+            # Keep bit-identical host expm1 across eager/JIT while preserving AD wrt dt.
+            expm1_v = expm1_host + (expm1_jax - jax.lax.stop_gradient(expm1_jax))
         except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError):
-            expm1_v = jnp.expm1(-dt / tau_arr)
+            expm1_v = expm1_jax
     else:
-        expm1_v = jnp.expm1(-dt / tau_arr)
+        expm1_v = expm1_jax
     one = jnp.asarray(1.0, dtype=H.dtype)
     # 1e-9 floor prevents 0/0 or inf when dt == 0 while leaving physical dt untouched.
     dt_safe = jnp.maximum(dt, jnp.asarray(1e-9, dtype=H.dtype))

@@ -1358,7 +1358,7 @@ def _make_poisson_drive(
         )
     if not is_finite_real_scalar(rate_hz) or float(rate_hz) < 0.0:
         raise ValueError(
-            f"poisson_drive rate_hz={rate_hz!r} must be a finite real scalar >= 0"
+            f"poisson_drive rate_hz={rate_hz!r} must be >= 0 (expected a finite real scalar)"
         )
     if not is_finite_real_scalar(amplitude):
         raise ValueError(
