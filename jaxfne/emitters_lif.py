@@ -35,6 +35,7 @@ Function-level only. Configuration, construct and simulate wiring is not here.
 
 from __future__ import annotations
 
+import functools
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -2991,6 +2992,10 @@ def simulate_lif_edge(
             "the resolution only resolves a declared cap"
         )
     use_cascade = _resolution == "event_order"
+    members_j: jax.Array | None = None
+    mask_j: jax.Array | None = None
+    blk_j: jax.Array | None = None
+    visit_j: jax.Array | None = None
     if use_cascade:
         if bool(np.any(np.asarray(params.t_ref_ms) > 0.0)):
             raise ValueError(
@@ -3150,14 +3155,8 @@ def simulate_lif_edge(
             raise ValueError("H0 must be finite (got NaN/inf)")
 
     if descriptor is not None:
-        h_min = jnp.asarray(descriptor.h_bounds[0], dtype)
-        h_max = jnp.asarray(descriptor.h_bounds[1], dtype)
-        w_floor = jnp.asarray(descriptor.w_bounds[0], dtype)
-        w_ceiling = jnp.asarray(descriptor.w_bounds[1], dtype)
         H0_arr = jnp.ones((N,), dtype) if H_init is None else H_init
         aux0 = jnp.zeros(aux_shape, dtype)
-        b_min = jnp.asarray(descriptor.b_bounds[0], dtype)
-        b_max = jnp.asarray(descriptor.b_bounds[1], dtype)
     if _lif_init is not None:
         if descriptor is None:
             for _k in ("H", "aux", "bias"):
@@ -3216,6 +3215,7 @@ def simulate_lif_edge(
     except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError, ValueError):
         _need_n_net = True
 
+    zoh_scale: jax.Array | None = None
     if use_b:
         try:
             _tau_np = np.asarray(jax.device_get(params.tau_m_ms), dtype=np.float64)
@@ -3225,114 +3225,37 @@ def simulate_lif_edge(
             _tau_j = params.tau_m_ms.astype(dtype)
             zoh_scale = -_tau_j * jnp.expm1(-dt / _tau_j)
 
-    def body(carry, I_t):
-        V, A, t_last, w, H, aux, bias, ring, prev_spk, t_idx, g = carry
-        t = t0 + t_idx * float(dt_ms)
-        li = t_idx - _lif_start
-        if E:
-            arrived = ring[(t_idx - lag_j) % L, pre_j]
-            I_net = _seg_sum(jnp.where(arrived, w, 0.0), post_j, N)
-            n_net = _seg_sum(arrived.astype(dtype), post_j, N) if _need_n_net else jnp.zeros((N,), dtype)
-        else:
-            arrived = jnp.zeros((0,), bool)
-            I_net = jnp.zeros((N,), dtype)
-            n_net = jnp.zeros((N,), dtype)
-        I_tot = I_const if I_t is None else I_t
-        if use_filter:
-            syn = I_net
-            if F_cur is not None:
-                syn = syn + F_cur[li]
-            g = g * decay_syn + syn
-            I_tot = I_tot + g
-        else:
-            I_tot = I_tot + I_net
-            if F_cur is not None:
-                I_tot = I_tot + F_cur[li]
-        if F_arr is not None:
-            n_net = n_net + F_arr[li]
-        if use_b:
-            I_tot = I_tot + zoh_scale * bias
-        if use_cascade:
-            (V_n, A_n, t_n), spk = _cascade_step(
-                (V, A, t_last), I_tot, n_net, t, params, float(dt_ms),
-                int(local_inhibition_rounds),
-                members_j, mask_j, blk_j, visit_j[li],
-            )
-        else:
-            (V_n, A_n, t_n), spk = lif_step(
-                (V, A, t_last), I_tot, n_net, t, params, float(dt_ms),
-                cap_rounds=local_inhibition_rounds, cap_order=local_inhibition_order,
-                cap_groups=group_j_inhib,
-            )
-        if descriptor is not None:
-            from .hdp_rule import HDPRuleContext  # lazy: hdp_rule pulls in emitters
+    if hdp_rule == "ephaptic_field" and all(
+        rule_params.get(k) is not None for k in ("src", "dst", "weight", "v_rest")
+    ):
+        from .hdp_rules_ephaptic import (
+            _check_finite_real,
+            _check_id_range,
+            _check_n,
+            _check_weight,
+        )
 
-            ctx = HDPRuleContext(
-                H=H, aux=aux, v=V_n, u=jnp.zeros((N,), dtype),
-                spikes=spk.astype(dtype),
-                prev_spikes=prev_spk.astype(dtype),
-                syn_state=arrived.astype(dtype), w=w, pre=pre_j, post=post_j,
-                exc_mask=exc_mask, dt=dt, n_neurons=N, rule_params=rule_params,
-                key=step_keys[li], pre_sp=arrived, dt_ms=float(dt_ms),
-            )
-            upd = rule_step(ctx)
-            undeclared = [
-                k for k in (*(upd.d_theta or {}), *(upd.j_theta or {}))
-                if k not in descriptor.theta_targets
-            ]
-            if undeclared:
-                raise ValueError(
-                    f"hdp_rule {hdp_rule!r} returned undeclared theta_targets "
-                    f"{undeclared!r}; declared: {list(descriptor.theta_targets)}"
-                )
-            H_drift = H + dt * upd.dH
-            if upd.jH is not None:
-                H_drift = H_drift + upd.jH
-            H = jnp.clip(H_drift, h_min, h_max)
-            if upd.d_aux is not None:
-                aux = aux + dt * upd.d_aux
-            if upd.j_aux is not None:
-                aux = aux + upd.j_aux
-            dw = (upd.d_theta or {}).get("edge_weight")
-            jw = (upd.j_theta or {}).get("edge_weight")
-            if dw is not None or jw is not None:
-                wmag = jnp.abs(w)
-                if dw is not None:
-                    wmag = wmag + dt * dw
-                if jw is not None:
-                    wmag = wmag + jw
-                wmag_next = jnp.clip(wmag, w_floor, w_ceiling)
-                w_next = jnp.where(exc_mask, wmag_next, -wmag_next)
-                w_next = jnp.where(plastic_edge, w_next, w) if plastic_edge is not None else w_next
-                if E:
-                    # Shared accumulation: each group's update is the mean of
-                    # its plastic members' updates, so STDP arriving on one
-                    # member moves the whole shared row (members stay equal).
-                    if plastic_edge is not None:
-                        _pmask = plastic_edge.astype(dtype)
-                    else:
-                        _pmask = jnp.ones_like(w)
-                    _upd = w_next - w
-                    _num = _seg_sum(_upd * _pmask, group_j, n_groups)[group_j]
-                    _den = jnp.maximum(_seg_sum(_pmask, group_j, n_groups)[group_j], 1.0)
-                    w = w + _num / _den
-                else:
-                    w = w_next
-            if use_b:
-                db = (upd.d_theta or {}).get("drive_bias")
-                jb = (upd.j_theta or {}).get("drive_bias")
-                if db is not None or jb is not None:
-                    b_drift = bias if db is None else bias + dt * db
-                    if jb is not None:
-                        b_drift = b_drift + jb
-                    bias = jnp.clip(b_drift, b_min, b_max)
-        ring = ring.at[t_idx % L].set(spk)
-        out = (spk, V_n) if record_v else spk
-        return (V_n, A_n, t_n, w, H, aux, bias, ring, spk, t_idx + 1, g), out
-
+        _check_finite_real("alpha", rule_params["alpha"])
+        _check_finite_real("v_rest", rule_params["v_rest"])
+        _check_weight(rule_params["weight"])
+        _n_ep = _check_n(rule_params.get("n"))
+        if not (isinstance(_n_ep, int) and _n_ep != N):
+            for _k_ep in ("src", "dst"):
+                _ids_ep = rule_params[_k_ep]
+                if not _holds_tracer(_ids_ep):
+                    _check_id_range(_k_ep, np.asarray(_ids_ep), N, _n_ep is not None)
     if descriptor is not None:
+        from .emitters_adex import _IdentityRef, _freeze_rule_params
+
+        descriptor_ref = _IdentityRef(descriptor)
+        rule_step_ref = _IdentityRef(rule_step)
+        rule_params_spec, rule_params_arrays = _freeze_rule_params(rule_params)
         Hc, auxc, bc = H0_arr, aux0, jnp.zeros((N,), dtype)
     else:
+        descriptor_ref = None
+        rule_step_ref = None
+        rule_params_spec = None
+        rule_params_arrays = ()
         Hc, auxc, bc = None, None, None
     if _lif_init is not None:
         carry0 = (
@@ -3354,8 +3277,57 @@ def simulate_lif_edge(
             w0, Hc, auxc, bc, jnp.zeros((L, N), bool),
             jnp.zeros((N,), bool), jnp.int32(0), jnp.zeros((N,), dtype),
         )
-    (V_f, A_f, t_f, w_f, H_f, aux_f, b_f, ring_f, prev_f, _, g_f), ys = jax.lax.scan(
-        body, carry0, I_all, length=n_steps,
+    scan_cfg = _LIFEdgeScanConfig(
+        N=N,
+        L=L,
+        E=E,
+        n_steps=int(n_steps),
+        dt_ms=float(dt_ms),
+        t0=t0,
+        lif_start=int(_lif_start),
+        n_groups=n_groups,
+        need_n_net=bool(_need_n_net),
+        use_filter=bool(use_filter),
+        has_feed_current=F_cur is not None,
+        has_feed_arrivals=F_arr is not None,
+        use_b=bool(use_b),
+        use_cascade=bool(use_cascade),
+        local_inhibition_rounds=(
+            None if local_inhibition_rounds is None else int(local_inhibition_rounds)
+        ),
+        local_inhibition_order=str(local_inhibition_order),
+        record_v=bool(record_v),
+        has_rule=descriptor is not None,
+        has_plastic_mask=plastic_edge is not None,
+        dtype=dtype,
+        hdp_rule=None if hdp_rule is None else str(hdp_rule),
+        descriptor_ref=descriptor_ref,
+        rule_step_ref=rule_step_ref,
+        rule_params_spec=rule_params_spec,
+    )
+    scan_consts = _LIFEdgeScanConsts(
+        param_arrays=tuple(params[:-1]),
+        I_const=I_const,
+        decay_syn=decay_syn,
+        pre_j=pre_j,
+        post_j=post_j,
+        lag_j=lag_j,
+        group_j=group_j,
+        exc_mask=exc_mask,
+        F_cur=F_cur,
+        F_arr=F_arr,
+        zoh_scale=zoh_scale,
+        group_j_inhib=group_j_inhib,
+        members_j=members_j,
+        mask_j=mask_j,
+        blk_j=blk_j,
+        visit_j=visit_j,
+        step_keys=step_keys,
+        plastic_edge=plastic_edge,
+        rule_params_arrays=rule_params_arrays,
+    )
+    (V_f, A_f, t_f, w_f, H_f, aux_f, b_f, ring_f, prev_f, _, g_f), ys = _run_lif_edge_scan(
+        scan_cfg, scan_consts, carry0, I_all
     )
     result: dict[str, Any] = {
         "spikes": ys[0] if record_v else ys,
@@ -3386,6 +3358,210 @@ def simulate_lif_edge(
             "step_index": int(_lif_start + n_steps),
         }
     return result
+
+
+class _LIFEdgeScanConfig(NamedTuple):
+    """Hashable static configuration for the hoisted ``_run_lif_edge_scan`` kernel."""
+
+    N: int
+    L: int
+    E: int
+    n_steps: int
+    dt_ms: float
+    t0: float
+    lif_start: int
+    n_groups: int
+    need_n_net: bool
+    use_filter: bool
+    has_feed_current: bool
+    has_feed_arrivals: bool
+    use_b: bool
+    use_cascade: bool
+    local_inhibition_rounds: int | None
+    local_inhibition_order: str
+    record_v: bool
+    has_rule: bool
+    has_plastic_mask: bool
+    dtype: Any
+    hdp_rule: str | None
+    descriptor_ref: Any
+    rule_step_ref: Any
+    rule_params_spec: Any
+
+
+class _LIFEdgeScanConsts(NamedTuple):
+    """Explicit traced array inputs for :func:`_run_lif_edge_scan` (never closed over)."""
+
+    param_arrays: tuple[jax.Array, ...]
+    I_const: jax.Array
+    decay_syn: jax.Array
+    pre_j: jax.Array
+    post_j: jax.Array
+    lag_j: jax.Array
+    group_j: jax.Array
+    exc_mask: jax.Array
+    F_cur: jax.Array | None
+    F_arr: jax.Array | None
+    zoh_scale: jax.Array | None
+    group_j_inhib: jax.Array | None
+    members_j: jax.Array | None
+    mask_j: jax.Array | None
+    blk_j: jax.Array | None
+    visit_j: jax.Array | None
+    step_keys: jax.Array
+    plastic_edge: jax.Array | None
+    rule_params_arrays: tuple[Any, ...]
+
+
+@functools.partial(jax.jit, static_argnums=(0,))
+def _run_lif_edge_scan(
+    cfg: _LIFEdgeScanConfig,
+    consts: _LIFEdgeScanConsts,
+    carry0,
+    I_all,
+):
+    """Module-level jitted scan kernel for :func:`simulate_lif_edge`.
+
+    Every array input arrives through ``consts``, ``carry0``, or ``I_all``, and every
+    control-flow/shape choice plus rule identity lives in the hashable ``cfg``, so
+    repeated calls hit JAX's in-memory compilation cache without closing over or
+    retaining stale runtime arrays.
+    """
+    N = cfg.N
+    L = cfg.L
+    E = cfg.E
+    dt_ms = cfg.dt_ms
+    t0 = cfg.t0
+    dtype = cfg.dtype
+    params = LIFParams(*consts.param_arrays, labels=())
+    with jax.ensure_compile_time_eval():
+        dt_arr = jnp.asarray(dt_ms, dtype=dtype)
+    if cfg.has_rule:
+        from .emitters_adex import _thaw_rule_params
+        from .hdp_rule import HDPRuleContext  # lazy: hdp_rule pulls in emitters
+
+        descriptor = cfg.descriptor_ref.obj
+        rule_step = cfg.rule_step_ref.obj
+        rule_params = _thaw_rule_params(cfg.rule_params_spec, consts.rule_params_arrays)
+        h_min = jnp.asarray(descriptor.h_bounds[0], dtype)
+        h_max = jnp.asarray(descriptor.h_bounds[1], dtype)
+        w_floor = jnp.asarray(descriptor.w_bounds[0], dtype)
+        w_ceiling = jnp.asarray(descriptor.w_bounds[1], dtype)
+        b_min = jnp.asarray(descriptor.b_bounds[0], dtype)
+        b_max = jnp.asarray(descriptor.b_bounds[1], dtype)
+        plastic_edge = consts.plastic_edge if cfg.has_plastic_mask else None
+    else:
+        descriptor = None
+        rule_step = None
+        rule_params = {}
+        plastic_edge = None
+
+    def body(carry, I_t):
+        V, A, t_last, w, H, aux, bias, ring, prev_spk, t_idx, g = carry
+        t = t0 + t_idx * dt_ms
+        li = t_idx - cfg.lif_start
+        if E:
+            arrived = ring[(t_idx - consts.lag_j) % L, consts.pre_j]
+            I_net = _seg_sum(jnp.where(arrived, w, 0.0), consts.post_j, N)
+            n_net = (
+                _seg_sum(arrived.astype(dtype), consts.post_j, N)
+                if cfg.need_n_net
+                else jnp.zeros((N,), dtype)
+            )
+        else:
+            arrived = jnp.zeros((0,), bool)
+            I_net = jnp.zeros((N,), dtype)
+            n_net = jnp.zeros((N,), dtype)
+        I_tot = consts.I_const if I_t is None else I_t
+        if cfg.use_filter:
+            syn = I_net
+            if cfg.has_feed_current:
+                syn = syn + consts.F_cur[li]
+            g = g * consts.decay_syn + syn
+            I_tot = I_tot + g
+        else:
+            I_tot = I_tot + I_net
+            if cfg.has_feed_current:
+                I_tot = I_tot + consts.F_cur[li]
+        if cfg.has_feed_arrivals:
+            n_net = n_net + consts.F_arr[li]
+        if cfg.use_b:
+            I_tot = I_tot + consts.zoh_scale * bias
+        if cfg.use_cascade:
+            (V_n, A_n, t_n), spk = _cascade_step(
+                (V, A, t_last), I_tot, n_net, t, params, dt_ms,
+                cfg.local_inhibition_rounds,
+                consts.members_j, consts.mask_j, consts.blk_j, consts.visit_j[li],
+            )
+        else:
+            (V_n, A_n, t_n), spk = lif_step(
+                (V, A, t_last), I_tot, n_net, t, params, dt_ms,
+                cap_rounds=cfg.local_inhibition_rounds,
+                cap_order=cfg.local_inhibition_order,
+                cap_groups=consts.group_j_inhib,
+            )
+        if cfg.has_rule:
+            ctx = HDPRuleContext(
+                H=H, aux=aux, v=V_n, u=jnp.zeros((N,), dtype),
+                spikes=spk.astype(dtype),
+                prev_spikes=prev_spk.astype(dtype),
+                syn_state=arrived.astype(dtype), w=w, pre=consts.pre_j, post=consts.post_j,
+                exc_mask=consts.exc_mask, dt=dt_arr, n_neurons=N, rule_params=rule_params,
+                key=consts.step_keys[li], pre_sp=arrived, dt_ms=dt_ms,
+            )
+            upd = rule_step(ctx)
+            undeclared = [
+                k for k in (*(upd.d_theta or {}), *(upd.j_theta or {}))
+                if k not in descriptor.theta_targets
+            ]
+            if undeclared:
+                raise ValueError(
+                    f"hdp_rule {cfg.hdp_rule!r} returned undeclared theta_targets "
+                    f"{undeclared!r}; declared: {list(descriptor.theta_targets)}"
+                )
+            H_drift = H + dt_arr * upd.dH
+            if upd.jH is not None:
+                H_drift = H_drift + upd.jH
+            H = jnp.clip(H_drift, h_min, h_max)
+            if upd.d_aux is not None:
+                aux = aux + dt_arr * upd.d_aux
+            if upd.j_aux is not None:
+                aux = aux + upd.j_aux
+            dw = (upd.d_theta or {}).get("edge_weight")
+            jw = (upd.j_theta or {}).get("edge_weight")
+            if dw is not None or jw is not None:
+                wmag = jnp.abs(w)
+                if dw is not None:
+                    wmag = wmag + dt_arr * dw
+                if jw is not None:
+                    wmag = wmag + jw
+                wmag_next = jnp.clip(wmag, w_floor, w_ceiling)
+                w_next = jnp.where(consts.exc_mask, wmag_next, -wmag_next)
+                w_next = jnp.where(plastic_edge, w_next, w) if plastic_edge is not None else w_next
+                if E:
+                    if plastic_edge is not None:
+                        _pmask = plastic_edge.astype(dtype)
+                    else:
+                        _pmask = jnp.ones_like(w)
+                    _upd = w_next - w
+                    _num = _seg_sum(_upd * _pmask, consts.group_j, cfg.n_groups)[consts.group_j]
+                    _den = jnp.maximum(_seg_sum(_pmask, consts.group_j, cfg.n_groups)[consts.group_j], 1.0)
+                    w = w + _num / _den
+                else:
+                    w = w_next
+            if cfg.use_b:
+                db = (upd.d_theta or {}).get("drive_bias")
+                jb = (upd.j_theta or {}).get("drive_bias")
+                if db is not None or jb is not None:
+                    b_drift = bias if db is None else bias + dt_arr * db
+                    if jb is not None:
+                        b_drift = b_drift + jb
+                    bias = jnp.clip(b_drift, b_min, b_max)
+        ring = ring.at[t_idx % L].set(spk)
+        out = (spk, V_n) if cfg.record_v else spk
+        return (V_n, A_n, t_n, w, H, aux, bias, ring, spk, t_idx + 1, g), out
+
+    return jax.lax.scan(body, carry0, I_all, length=cfg.n_steps)
 
 
 # ---------------------------------------------------------------------------
