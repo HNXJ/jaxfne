@@ -6368,7 +6368,6 @@ def _simulate_param_dict_candidate_batch_arrays(
     if not isinstance(emitter, IzhikevichParams):
         return None
     from .emitters import (
-        _edge_delay_steps_numpy,
         _edge_delays_all_zero,
         is_placeholder_dense_W,
     )
@@ -6409,12 +6408,8 @@ def _simulate_param_dict_candidate_batch_arrays(
         return None
     if not use_edge_list and _n_rule_edges(self) > 0:
         return None
-    if "edge_list" in self.params:
-        _delay_host = _edge_delay_steps_numpy(self.params["edge_list"])
-        if _delay_host is not None and _delay_host.size and int(_delay_host.min()) < 0:
-            return None
-        if not _edge_delays_all_zero(self.params["edge_list"]):
-            return None
+    if "edge_list" in self.params and not _edge_delays_all_zero(self.params["edge_list"]):
+        return None
     if sim.record_fields and self.params.get("positions") is not None:
         _poses = (
             (getattr(self.cfg, "metadata", None) or {}).get("tensor_pose") or {}
