@@ -192,7 +192,6 @@ def _tune_matrix_agsdr_optax(
                 # Fallback: mean V_m should be near threshold
                 loss = jnp.mean(jnp.abs(sigs.V_m - (-45.0)))
         except _CANDIDATE_FAILURES:
-            fallback_counts["inner_loop_step_failed"] += 1
             loss = jnp.asarray(float("inf"), dtype=_wdtype_outer)
         return loss
 
@@ -312,48 +311,77 @@ def _tune_matrix_agsdr_optax(
                     w_hi_cast = w_hi_flat.astype(current_W.dtype)
 
                     @jax.jit
-                    def _run_inner_scan(init_W: jax.Array, init_opt_state: Any, keys: jax.Array) -> tuple[jax.Array, Any]:
-                        def _inner_body(carry: tuple[jax.Array, Any], key_fallback: jax.Array) -> tuple[tuple[jax.Array, Any], None]:
-                            w_cur, opt_s = carry
-                            _, grads = val_and_grad(w_cur)
+                    def _run_inner_scan(
+                        init_W: jax.Array,
+                        init_opt_state: Any,
+                        keys: jax.Array,
+                    ) -> tuple[jax.Array, Any, jax.Array]:
+                        def _inner_body(
+                            carry: tuple[jax.Array, Any, jax.Array],
+                            key_fallback: jax.Array,
+                        ) -> tuple[tuple[jax.Array, Any, jax.Array], None]:
+                            w_cur, opt_s, fb_count = carry
+                            loss_val, grads = val_and_grad(w_cur)
 
                             # GRADIENT FLATLINE HARDENING: Detect and mitigate zero-gradient artifacts
-                            # from hard spike resets that block differentiable path
+                            # from hard spike resets that block differentiable path.
                             grads_flat = jnp.ravel(grads)
-                            is_flatline = jnp.all(jnp.abs(grads_flat) < 1e-7)
+                            is_invalid = (~jnp.isfinite(loss_val)) | (
+                                ~jnp.all(jnp.isfinite(grads_flat))
+                            )
+                            is_flatline = (~is_invalid) & jnp.all(jnp.abs(grads_flat) < 1e-7)
 
-                            # Adaptive fallback: inject stochastic step when gradient is flat
+                            # Adaptive fallback: inject stochastic step when gradient is flat;
+                            # zero gradients on invalid steps so NaN/Inf never enters opt_state.
                             fallback_grads = jax.tree_util.tree_map(
                                 lambda g: jnp.where(
-                                    is_flatline,
-                                    jax.random.uniform(
-                                        key_fallback, g.shape, minval=-0.01, maxval=0.01, dtype=g.dtype
+                                    is_invalid,
+                                    jnp.zeros_like(g),
+                                    jnp.where(
+                                        is_flatline,
+                                        jax.random.uniform(
+                                            key_fallback, g.shape, minval=-0.01, maxval=0.01, dtype=g.dtype
+                                        ),
+                                        g,
                                     ),
-                                    g,
                                 ) if hasattr(g, "shape") else g,
                                 grads,
                             )
 
-                            updates, opt_s_next = inner_optimizer.update(
+                            updates, opt_s_cand = inner_optimizer.update(
                                 fallback_grads, opt_s, params=w_cur
                             )
-                            w_next = optax.apply_updates(w_cur, updates)
+                            w_cand = optax.apply_updates(w_cur, updates)
                             # Masked entries stay within their declared scale of the base W;
                             # unmasked entries keep the candidate's value.
-                            w_next = jnp.where(
+                            w_cand = jnp.where(
                                 w_free_flat,
-                                jnp.clip(w_next, w_lo_cast, w_hi_cast),
+                                jnp.clip(w_cand, w_lo_cast, w_hi_cast),
                                 W_init,
                             )
-                            return (w_next, opt_s_next), None
+                            w_next = jnp.where(is_invalid, w_cur, w_cand)
+                            opt_s_next = jax.tree_util.tree_map(
+                                lambda c, o: jnp.where(is_invalid, o, c)
+                                if hasattr(c, "shape") and hasattr(o, "shape")
+                                else o,
+                                opt_s_cand,
+                                opt_s,
+                            )
+                            fb_count_next = fb_count + jnp.where(is_invalid, 1, 0).astype(jnp.int32)
+                            return (w_next, opt_s_next, fb_count_next), None
 
-                        (w_final, opt_s_final), _ = jax.lax.scan(
-                            _inner_body, (init_W, init_opt_state), keys
+                        (w_final, opt_s_final, fb_count), _ = jax.lax.scan(
+                            _inner_body,
+                            (init_W, init_opt_state, jnp.asarray(0, dtype=jnp.int32)),
+                            keys,
                         )
-                        return w_final, opt_s_final
+                        return w_final, opt_s_final, fb_count
 
                     try:
-                        current_W, opt_state = _run_inner_scan(current_W, opt_state, fallback_keys)
+                        current_W, opt_state, inner_failed_count = _run_inner_scan(
+                            current_W, opt_state, fallback_keys
+                        )
+                        fallback_counts["inner_loop_step_failed"] += int(inner_failed_count)
                     except _CANDIDATE_FAILURES:
                         fallback_counts["inner_loop_step_failed"] += 1
 
@@ -506,9 +534,9 @@ def _tune_learning_rate(spec: OptimizerSpec) -> float:
     if spec.learning_rate is None:
         return 1e-2
     lr = float(spec.learning_rate)
-    if not lr > 0.0:
+    if not _math.isfinite(lr) or lr <= 0.0:
         raise ValueError(
-            f"learning_rate must be > 0; got {spec.learning_rate!r}: a zero step "
+            f"learning_rate must be finite and > 0; got {spec.learning_rate!r}: a zero step "
             "returns the initial value as tuned and a negative step ascends the loss"
         )
     return lr
@@ -615,12 +643,27 @@ def _tune_source_scale_optax(
         init_opt_state: Any,
     ) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array, jax.Array]:
         init_loss = loss_fn(init_scale)
+        init_best_l = jnp.where(
+            jnp.isfinite(init_loss),
+            init_loss,
+            jnp.asarray(jnp.inf, dtype=init_loss.dtype),
+        )
 
         def _body(carry: Any, _: Any) -> tuple[Any, tuple[jax.Array, jax.Array, jax.Array]]:
             scale_cur, opt_state_cur, best_s, best_l = carry
             loss_val, grad = val_and_grad(scale_cur)
-            updates, opt_state_next = tx.update(grad, opt_state_cur, params=scale_cur)
-            scale_next = jnp.clip(optax.apply_updates(scale_cur, updates), lo, hi)
+            valid = jnp.isfinite(grad)
+            safe_grad = jnp.where(valid, grad, jnp.zeros_like(grad))
+            updates, opt_state_cand = tx.update(safe_grad, opt_state_cur, params=scale_cur)
+            scale_cand = jnp.clip(optax.apply_updates(scale_cur, updates), lo, hi)
+            scale_next = jnp.where(valid, scale_cand, scale_cur)
+            opt_state_next = jax.tree_util.tree_map(
+                lambda c, o: jnp.where(valid, c, o)
+                if hasattr(c, "shape") and hasattr(o, "shape")
+                else o,
+                opt_state_cand,
+                opt_state_cur,
+            )
             improved = jnp.isfinite(loss_val) & (loss_val < best_l)
             best_l_next = jnp.where(improved, loss_val, best_l)
             best_s_next = jnp.where(improved, scale_cur, best_s)
@@ -628,7 +671,7 @@ def _tune_source_scale_optax(
 
         (final_scale, _, best_s, best_l), (scales_h, losses_h, grads_h) = jax.lax.scan(
             _body,
-            (init_scale, init_opt_state, init_scale, init_loss),
+            (init_scale, init_opt_state, init_scale, init_best_l),
             xs=None,
             length=n_steps_int,
         )
@@ -710,6 +753,11 @@ def _run_optax_clipped_loop(
         init_opt_state: Any,
     ) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array, jax.Array, jax.Array]:
         init_loss = jnp.asarray(loss_fn(init_t), dtype=init_t.dtype)
+        init_best_l = jnp.where(
+            jnp.isfinite(init_loss),
+            init_loss,
+            jnp.asarray(jnp.inf, dtype=init_loss.dtype),
+        )
 
         def _body(carry: Any, _: Any) -> tuple[Any, tuple[jax.Array, jax.Array, jax.Array]]:
             theta_cur, opt_state_cur, best_t, best_l, fb_count = carry
@@ -721,15 +769,18 @@ def _run_optax_clipped_loop(
             else:
                 grad_in = jnp.asarray(grad, dtype=theta_cur.dtype)
                 grad_norm = jnp.sum(jnp.abs(grad_in))
-            valid = (grad_norm != 0) & jnp.isfinite(grad_norm)
+            valid = (grad_norm != 0) & jnp.isfinite(grad_norm) & jnp.all(jnp.isfinite(grad_in))
+            safe_grad = jnp.where(valid, grad_in, jnp.zeros_like(grad_in))
             fb_count_next = fb_count + jnp.where(valid, 0, 1).astype(jnp.int32)
-            updates, opt_state_cand = tx.update(grad_in, opt_state_cur, params=theta_cur)
+            updates, opt_state_cand = tx.update(safe_grad, opt_state_cur, params=theta_cur)
             theta_cand = jnp.clip(optax.apply_updates(theta_cur, updates), lo_arr, hi_arr)
             theta_next = jax.tree_util.tree_map(
                 lambda c, o: jnp.where(valid, c, o), theta_cand, theta_cur
             )
             opt_state_next = jax.tree_util.tree_map(
-                lambda c, o: jnp.where(valid, c, o) if hasattr(c, "shape") else c,
+                lambda c, o: jnp.where(valid, c, o)
+                if hasattr(c, "shape") and hasattr(o, "shape")
+                else o,
                 opt_state_cand,
                 opt_state_cur,
             )
@@ -743,7 +794,7 @@ def _run_optax_clipped_loop(
 
         (final_theta, _, best_t, best_l, fb_count), (thetas_h, losses_h, gnorms_h) = jax.lax.scan(
             _body,
-            (init_t, init_opt_state, init_t, init_loss, jnp.asarray(0, dtype=jnp.int32)),
+            (init_t, init_opt_state, init_t, init_best_l, jnp.asarray(0, dtype=jnp.int32)),
             xs=None,
             length=n_steps_int,
         )
@@ -791,7 +842,8 @@ def _run_optax_clipped_loop(
     # Eager fallback path for non-traceable loss_fn or runtime candidate failures.
     history = []
     best_theta = float(theta) if scalar else [float(v) for v in theta]
-    best_loss = float(loss_fn(theta))
+    init_loss_f = float(loss_fn(theta))
+    best_loss = init_loss_f if _math.isfinite(init_loss_f) else _math.inf
     fallback_count = 0
     for step in range(n_steps_int):
         theta_cur = theta
@@ -809,13 +861,14 @@ def _run_optax_clipped_loop(
             loss_val_f = float("nan")
             grad_val = None if not scalar else 0.0
             grad_norm = 0.0
-        if grad_val is None or grad_norm == 0.0 or not _math.isfinite(grad_norm):
-            fallback_count += 1
         else:
-            grad_in = jnp.asarray(grad_val, dtype=theta_cur.dtype) if scalar else grad_val
-            updates, opt_state = tx.update(grad_in, opt_state, params=theta_cur)
-            theta = optax.apply_updates(theta_cur, updates)
-            theta = jnp.clip(theta, lo, hi)
+            if grad_val is None or grad_norm == 0.0 or not _math.isfinite(grad_norm):
+                fallback_count += 1
+            else:
+                grad_in = jnp.asarray(grad_val, dtype=theta_cur.dtype) if scalar else grad_val
+                updates, opt_state = tx.update(grad_in, opt_state, params=theta_cur)
+                theta = optax.apply_updates(theta_cur, updates)
+                theta = jnp.clip(theta, lo, hi)
         if _math.isfinite(loss_val_f) and loss_val_f < best_loss:
             best_loss = loss_val_f
             best_theta = (
@@ -939,11 +992,13 @@ def _tune_scalar_soft_rate_optax(
             **rate_options,
         )
 
+    lo, hi = float(bounds[0]), float(bounds[1])
+    if not (lo <= hi):
+        raise ValueError(f"bounds must satisfy lower <= upper; got bounds={bounds!r}")
     # The start is 1.0 clipped to the declared bounds (it is returned when no step improves).
-    init_value = min(max(1.0, float(bounds[0])), float(bounds[1]))
+    init_value = min(max(1.0, lo), hi)
     value = jnp.asarray(init_value, dtype=jnp.float32)
     tx = _resolve_optax_tx(spec)
-    lo, hi = float(bounds[0]), float(bounds[1])
     best_value, best_loss, raw_history, fallback_count = _run_optax_clipped_loop(
         loss_fn=loss_fn,
         init_theta=value,
