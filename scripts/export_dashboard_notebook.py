@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import html as _html
 import io
 import json
 import pathlib
@@ -62,10 +63,34 @@ def _sanitize_local_paths(html: str) -> str:
     return html
 
 
+def _reject_constant(value: str):
+    raise ValueError(f"non-finite JSON constant not allowed: {value}")
+
+
+def _no_duplicate_keys(pairs):
+    out = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        out[key] = val
+    return out
+
+
+def _load_index_strict(path: pathlib.Path) -> dict:
+    data = json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_constant,
+        object_pairs_hook=_no_duplicate_keys,
+    )
+    if not isinstance(data, dict) or not isinstance(data.get("notebooks"), list):
+        raise ValueError(f"{path}: expected JSON object with list 'notebooks'")
+    return data
+
+
 def _webp(match: re.Match) -> str:
-    img = Image.open(io.BytesIO(base64.b64decode(match.group(1))))
-    buf = io.BytesIO()
-    img.save(buf, format="WEBP", quality=WEBP_QUALITY, method=6)
+    with Image.open(io.BytesIO(base64.b64decode(match.group(1)))) as img:
+        buf = io.BytesIO()
+        img.save(buf, format="WEBP", quality=WEBP_QUALITY, method=6)
     return 'src="data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode("ascii") + '"'
 
 
@@ -82,8 +107,14 @@ def export(nb_path: pathlib.Path, show_code: bool = True) -> tuple[str, int]:
     exporter.exclude_output_prompt = True
     body, _ = exporter.from_notebook_node(nb)
     body, n = PNG_URI.subn(_webp, body)
-    title = next((c.source.splitlines()[0].lstrip("# ") for c in nb.cells if c.cell_type == "markdown"), nb_path.stem)
-    html = _sanitize_local_paths(PAGE.format(title=title, body=body))
+    title = nb_path.stem
+    for c in nb.cells:
+        if c.cell_type == "markdown":
+            lines = c.source.splitlines()
+            if lines:
+                title = lines[0].lstrip("# ")
+                break
+    html = _sanitize_local_paths(PAGE.format(title=_html.escape(title), body=body))
     if n == 0:
         raise SystemExit(f"no figure in {nb_path}")
     return html, n
@@ -108,14 +139,14 @@ def main(argv=None) -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / f"{args.slug}.html").write_bytes(html.encode("utf-8"))
     sha = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True,
-                         check=True).stdout.strip()
+                         encoding="utf-8", check=True).stdout.strip()
     index_path = OUT / "index.json"
-    index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.is_file() else {"notebooks": []}
+    index = _load_index_strict(index_path) if index_path.is_file() else {"notebooks": []}
     rows = [r for r in index["notebooks"] if r["slug"] != args.slug]
     rows.append({"slug": args.slug, "title": args.title, "paper": args.paper, "html": f"{args.slug}.html",
                  "panels": n, "build_sha": sha, "data": args.data})
     index["notebooks"] = sorted(rows, key=lambda r: r["slug"])
-    index_path.write_bytes((json.dumps(index, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))
+    index_path.write_bytes((json.dumps(index, indent=1, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8"))
     print(f"wrote {args.slug}.html ({len(html.encode('utf-8'))} bytes, {n} figures)")
     return 0
 

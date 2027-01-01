@@ -848,3 +848,33 @@ def test_publication_gate_runs_frozen_checks(monkeypatch):
     assert eq[1].endswith("equivalence_gate.py")
     report = Path(eq[eq.index("--report") + 1])
     assert "_temp" in report.parts, "a gate run must not rewrite the tracked report"
+
+
+def test_environment_parity_parses_commented_and_constrained_pip_install(tmp_path):
+    from scripts.check_environment_parity import workflow_extras
+
+    wf = tmp_path / "wf.yml"
+    wf.write_text(
+        "steps:\n"
+        '  - run: |\n'
+        '      # pip install -e ".[bogus]"\n'
+        '      pip install -c .github/figure_env_lock.txt -e ".[dev,viz,jaxley,jnwb]"\n',
+        encoding="utf-8",
+    )
+    assert workflow_extras(wf) == {"dev", "viz", "jaxley", "jnwb"}
+    assert workflow_extras() == {"dev", "viz", "jaxley", "jnwb"}
+
+
+@pytest.mark.parametrize("rc, out", [(5, "no tests ran\n"), (2, "10 tests collected\n"), (0, "0 tests collected\n")])
+def test_environment_parity_fails_closed_on_bad_pytest_collection(monkeypatch, rc, out):
+    import scripts.check_environment_parity as cep
+
+    monkeypatch.setattr(cep, "workflow_extras", lambda: {"dev"})
+    monkeypatch.setattr(cep, "required_distributions", lambda extras: {})
+    monkeypatch.setattr(cep, "missing_distributions", lambda req: [])
+    monkeypatch.setattr(
+        cep.subprocess,
+        "run",
+        lambda *a, **k: subprocess.CompletedProcess(a[0], rc, stdout=out, stderr=""),
+    )
+    assert cep.build_report()["pass"] is False

@@ -40,8 +40,38 @@ VALID_ITEM_IDS = frozenset({"C02", "C03", "C04", "G03", "G04", "G05"})
 VALID_METRICS = frozenset({"compile_s", "warm_exec_s", "peak_vram_mb", "suite_wall_s", "output_bytes", "skill_bytes"})
 
 
+def _reject_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant not allowed: {value}")
+
+
+def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        out[key] = val
+    return out
+
+
+def _is_finite_number(val: Any) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
+
+
+def _load_json_strict(path: Path) -> dict[str, Any]:
+    doc = json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_constant,
+        object_pairs_hook=_no_duplicate_keys,
+    )
+    if not isinstance(doc, dict):
+        raise ValueError(f"expected JSON object root, got {type(doc).__name__}")
+    return doc
+
+
 def validate_receipt(doc: dict[str, Any]) -> list[str]:
     """Return a list of schema/value errors (empty when valid)."""
+    if not isinstance(doc, dict):
+        return [f"receipt root must be a mapping, got {type(doc).__name__}"]
     errors: list[str] = []
     for k in REQUIRED_TOP_KEYS:
         if k not in doc:
@@ -57,20 +87,37 @@ def validate_receipt(doc: dict[str, Any]) -> list[str]:
         errors.append("environment must be a mapping")
     else:
         for k in REQUIRED_ENV_KEYS:
-            if k not in env or not str(env[k]):
-                errors.append(f"environment missing {k!r}")
+            val = env.get(k)
+            if not isinstance(val, str) or not val.strip():
+                errors.append(f"environment missing non-empty string {k!r}")
     reps = doc.get("repetitions")
     if isinstance(reps, bool) or not isinstance(reps, int) or reps < 1:
         errors.append(f"repetitions must be int >= 1, got {reps!r}")
     if doc.get("metric") not in VALID_METRICS:
         errors.append(f"invalid metric {doc.get('metric')!r}")
+    for num_k in ("before_val", "after_val", "delta_pct"):
+        if num_k in doc and not _is_finite_number(doc[num_k]):
+            errors.append(f"{num_k} must be a finite non-bool number, got {doc[num_k]!r}")
     unc = doc.get("uncertainty")
     if not isinstance(unc, dict):
         errors.append("uncertainty must be a mapping")
     else:
-        for k in REQUIRED_UNCERTAINTY_KEYS:
-            if k not in unc or not isinstance(unc[k], (int, float)) or isinstance(unc[k], bool):
-                errors.append(f"uncertainty missing numeric {k!r}")
+        std_val = unc.get("std")
+        if "std" not in unc or not _is_finite_number(std_val) or std_val < 0:
+            errors.append(f"uncertainty.std must be a finite non-negative number, got {std_val!r}")
+        if "ci95" not in unc:
+            errors.append("uncertainty missing numeric 'ci95'")
+        else:
+            ci = unc["ci95"]
+            if _is_finite_number(ci):
+                if ci < 0:
+                    errors.append(f"uncertainty.ci95 half-width must be >= 0, got {ci!r}")
+            elif isinstance(ci, (list, tuple)) and len(ci) == 2:
+                lo, hi = ci
+                if not (_is_finite_number(lo) and _is_finite_number(hi)) or lo > hi:
+                    errors.append(f"uncertainty.ci95 interval must have finite lo <= hi, got {ci!r}")
+            else:
+                errors.append(f"uncertainty.ci95 must be finite non-negative number or [lo, hi], got {ci!r}")
     if not isinstance(doc.get("guard_passed"), bool):
         errors.append("guard_passed must be bool")
     return errors
@@ -97,6 +144,8 @@ def summarize_samples(before_samples: list[float], after_samples: list[float]) -
     """Compute mean, delta_pct, std, and 95% CI from repeated measurements."""
     b = np.asarray(before_samples, dtype=np.float64)
     a = np.asarray(after_samples, dtype=np.float64)
+    if b.size == 0 or a.size == 0:
+        raise ValueError("before_samples and after_samples must be non-empty")
     b_mean = float(np.mean(b))
     a_mean = float(np.mean(a))
     diff = a - b
@@ -113,12 +162,21 @@ def summarize_samples(before_samples: list[float], after_samples: list[float]) -
 
 def update_sha256sums(directory: Path) -> Path:
     """Write SHA256SUMS.txt for all .json files in directory."""
-    entries = sorted(p for p in directory.iterdir() if p.is_file() and p.suffix == ".json")
+    entries = []
+    for p in sorted(directory.iterdir()):
+        if p.suffix != ".json":
+            continue
+        if p.is_symlink():
+            raise ValueError(f"refusing to hash symlink: {p}")
+        if p.is_file():
+            entries.append(p)
     lines = []
     for p in entries:
         digest = hashlib.sha256(p.read_bytes()).hexdigest()
         lines.append(f"{digest}  {p.name}")
     out = directory / "SHA256SUMS.txt"
+    if out.is_symlink():
+        raise ValueError(f"refusing to write symlink: {out}")
     out.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
     return out
 
@@ -214,7 +272,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.check is not None:
-        doc = json.loads(args.check.read_text(encoding="utf-8"))
+        try:
+            doc = _load_json_strict(args.check)
+        except (ValueError, json.JSONDecodeError) as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
         errs = validate_receipt(doc)
         if errs:
             for e in errs:
@@ -233,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
         errs = validate_receipt(receipt)
         if errs:
             raise RuntimeError(f"generated invalid receipt: {errs}")
-        text = json.dumps(receipt, indent=2) + "\n"
+        text = json.dumps(receipt, indent=2, allow_nan=False) + "\n"
         if args.out is not None:
             args.out.write_text(text, encoding="utf-8")
         else:

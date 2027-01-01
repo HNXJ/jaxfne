@@ -176,8 +176,9 @@ def test_parity_gate_passes_marked_pairs_and_fails_unmarked(tmp_path, monkeypatc
     monkeypatch.setattr(parity, "ATTESTATIONS", att)
     _xml(att / parity.RC_JUNIT[0],
          *[_case(node, "passed", markers=[marker]) for node, marker, *_ in KINDS])
-    for name in parity.RC_JUNIT[1:]:
-        _xml(att / name)
+    for idx, name in enumerate(parity.RC_JUNIT[1:]):
+        node, marker, *_ = KINDS[idx % len(KINDS)]
+        _xml(att / name, _case(node, "passed", markers=[marker]))
     ci = _xml(tmp_path / "ci.xml", *[
         _case(node, "skipped", reason, markers=[marker] if marked else (), skip_type=skip_type)
         for node, marker, _, skip_type, reason in KINDS
@@ -187,7 +188,7 @@ def test_parity_gate_passes_marked_pairs_and_fails_unmarked(tmp_path, monkeypatc
     assert rc == (0 if marked else 1)
     written = json.loads(out.read_text(encoding="utf-8"))
     assert written["pass"] is marked
-    by_class = written["comparisons"]["ci.xml"]["justified_by_class"]
+    by_class = written["comparisons"][str(ci)]["justified_by_class"]
     for node, _, expected, *_ in KINDS:
         assert (node in by_class[expected]) is marked
 
@@ -267,3 +268,95 @@ def test_recorded_on_skip_reason():
     assert "recorded on cpu" in reason and "gpu" in reason
     with pytest.raises(ValueError):
         recorded_on_skip_reason("metal", "cpu")
+
+
+def test_load_rejects_empty_duplicate_empty_id_and_nonzero_counts(tmp_path):
+    empty_root = tmp_path / "empty_root.xml"
+    empty_root.write_text('<?xml version="1.0" ?><testsuites/>', encoding="utf-8")
+    with pytest.raises(ValueError, match="no testcase"):
+        load(empty_root)
+
+    empty_suite = _xml(tmp_path / "empty_suite.xml")
+    with pytest.raises(ValueError, match="no testcase"):
+        load(empty_suite)
+
+    dup = _xml(tmp_path / "dup.xml", _case("a::t1", "passed"), _case("a::t1", "passed"))
+    with pytest.raises(ValueError, match="duplicate"):
+        load(dup)
+
+    empty_id = tmp_path / "empty_id.xml"
+    empty_id.write_text(
+        '<?xml version="1.0" ?><testsuites><testsuite><testcase classname="" name=""/></testsuite></testsuites>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="node"):
+        load(empty_id)
+
+    for attrs in ('errors="1"', 'failures="2"', 'errors="abc"'):
+        bad_counts = tmp_path / "bad_counts.xml"
+        bad_counts.write_text(
+            f'<?xml version="1.0" ?><testsuites><testsuite {attrs}>'
+            + _case("a::t1", "passed")
+            + "</testsuite></testsuites>",
+            encoding="utf-8",
+        )
+        with pytest.raises(ValueError):
+            load(bad_counts)
+
+    zero_counts = tmp_path / "zero_counts.xml"
+    zero_counts.write_text(
+        '<?xml version="1.0" ?><testsuites><testsuite errors="0" failures="0">'
+        + _case("a::t1", "passed")
+        + "</testsuite></testsuites>",
+        encoding="utf-8",
+    )
+    assert "a::t1" in load(zero_counts)
+
+
+def test_compare_scans_rc_and_ci_failures_separately():
+    rc = {"a::t1": {"outcome": "failure", "reason": "boom", "skip_type": "", "markers": []}}
+    ci = {"a::t1": {"outcome": "passed", "reason": "", "skip_type": "", "markers": []}}
+    rep = compare(rc, ci)
+    assert rep["failures_or_errors"] == ["a::t1"]
+    assert rep["pass"] is False
+
+
+def test_env_defect_beats_platform_and_version_markers():
+    from scripts.compare_pytest_junit import classify
+
+    passed = {"outcome": "passed", "reason": "", "skip_type": "", "markers": []}
+    skipped_plat_env = {
+        "outcome": "skipped",
+        "reason": "reportlab not installed on linux",
+        "skip_type": "pytest.skip",
+        "markers": [],
+    }
+    assert classify("a::t1", passed, skipped_plat_env) == "ENVIRONMENT_DEFECT"
+
+    skipped_ver_env = {
+        "outcome": "skipped",
+        "reason": "No module named 'jnwb'; optional dep not installed",
+        "skip_type": "pytest.skip",
+        "markers": [],
+    }
+    assert classify("a::t1", passed, skipped_ver_env, ci_python="3.11") == "ENVIRONMENT_DEFECT"
+
+
+@pytest.mark.parametrize("bad", ["failure", "error"])
+def test_platform_and_version_markers_never_excuse_failure_or_error(bad):
+    from scripts.compare_pytest_junit import classify
+
+    passed = {"outcome": "passed", "reason": "", "skip_type": "", "markers": []}
+    bad_plat = {"outcome": bad, "reason": "POSIX boom", "skip_type": "", "markers": []}
+    assert classify("a::t1", passed, bad_plat) == "UNKNOWN"
+    bad_ver = {"outcome": bad, "reason": "No module named 'jnwb'", "skip_type": "", "markers": []}
+    assert classify("a::t1", passed, bad_ver, ci_python="3.11") == "UNKNOWN"
+
+
+def test_compare_cli_accepts_ci_python(tmp_path):
+    from scripts.compare_pytest_junit import main as cmp_main
+
+    rc = _junit(tmp_path / "rc.xml", [("tests.test_jnwb_view::t", "passed", "")])
+    ci = _junit(tmp_path / "ci.xml", [("tests.test_jnwb_view::t", "skipped", "No module named 'jnwb'")])
+    assert cmp_main(["--rc", str(rc), "--ci", str(ci), "--ci-python", "3.11"]) == 0
+    assert cmp_main(["--rc", str(rc), "--ci", str(ci), "--ci-python", "3.14"]) == 1

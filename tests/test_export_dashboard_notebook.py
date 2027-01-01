@@ -100,3 +100,37 @@ def test_export_sanitizes_local_home_paths_while_preserving_warnings(tmp_path):
     assert "/home/alice" not in html
     assert "&lt;venv&gt;/site-packages/jax/_src/numpy/array_methods.py" in html or "<venv>/site-packages/jax/_src/numpy/array_methods.py" in html
     assert "UserWarning: Explicitly requested dtype float64" in html
+
+
+def test_export_escapes_html_title_and_handles_empty_markdown(tmp_path):
+    nb = nbformat.v4.new_notebook()
+    nb.cells.append(nbformat.v4.new_markdown_cell(""))
+    nb.cells.append(nbformat.v4.new_markdown_cell("# A <script>x</script> & B\n"))
+    cell = nbformat.v4.new_code_cell("x = 1")
+    cell.outputs.append(nbformat.v4.new_output("display_data", data={"image/png": _png_b64()}))
+    nb.cells.append(cell)
+    path = tmp_path / "esc.ipynb"
+    nbformat.write(nb, path)
+
+    out_html, n = exp.export(path)
+    assert n == 1
+    assert "<title>A &lt;script&gt;x&lt;/script&gt; &amp; B</title>" in out_html
+    assert "<title>A <script>" not in out_html
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"notebooks": [], "bad": NaN}',
+        '{"notebooks": [], "notebooks": []}',
+        "[]",
+    ],
+)
+def test_main_rejects_bad_index_json(tmp_path, monkeypatch, raw):
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    (out_dir / "index.json").write_text(raw, encoding="utf-8")
+    monkeypatch.setattr(exp, "OUT", out_dir)
+    nb = _notebook(tmp_path)
+    with pytest.raises(ValueError):
+        exp.main([str(nb), "--slug", "s", "--title", "T", "--paper", "P", "--data", "D"])

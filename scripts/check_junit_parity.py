@@ -39,12 +39,13 @@ CI_WORKFLOW = "release_ci.yml"
 
 def _head_sha() -> str:
     return subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, check=True, text=True
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, check=True, text=True,
+        encoding="utf-8",
     ).stdout.strip()
 
 
 def _gh(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["gh", *args], cwd=ROOT, capture_output=True, text=True)
+    return subprocess.run(["gh", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
 
 
 def fetch_ci_junit(sha: str, dest: Path) -> list[Path]:
@@ -58,6 +59,8 @@ def fetch_ci_junit(sha: str, dest: Path) -> list[Path]:
     download`` refuses to overwrite) and two SHAs never mix. The SHA
     directory is cleared first so a same-SHA rerun replaces stale files.
     """
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise SystemExit(f"refusing to download into {dest}: {sha!r} is not a full commit SHA")
     listing = _gh(
         "run", "list", "--workflow", CI_WORKFLOW, "--commit", sha,
         "--status", "success", "--limit", "1", "--json", "databaseId",
@@ -72,8 +75,6 @@ def fetch_ci_junit(sha: str, dest: Path) -> list[Path]:
             "evaluated, and an unevaluated comparison is not a pass."
         )
     print(f"+ CI evidence from {CI_WORKFLOW} run {run_id} @ {sha}", flush=True)
-    if not re.fullmatch(r"[0-9a-f]{40}", sha):
-        raise SystemExit(f"refusing to download into {dest}: {sha!r} is not a full commit SHA")
     target = dest / sha
     if target.exists():
         shutil.rmtree(target)
@@ -103,22 +104,36 @@ def main(argv: list[str] | None = None) -> int:
         )
     rc = load_many(rc_paths)
 
+    if args.sha is not None and not re.fullmatch(r"[0-9a-f]{7,40}", args.sha):
+        raise SystemExit(f"Invalid --sha {args.sha!r}: expected 7-40 lowercase hex characters")
     sha = args.sha or _head_sha()
-    ci_paths = args.ci_junit or fetch_ci_junit(sha, ATTESTATIONS / "ci-junit")
+    if args.ci_junit is None:
+        ci_paths = fetch_ci_junit(sha, ATTESTATIONS / "ci-junit")
+    else:
+        ci_paths = args.ci_junit
+    if not ci_paths:
+        raise SystemExit("No CI JUnit XML files provided or found.")
 
     reports = {}
     ok = True
     for path in ci_paths:
+        key = str(path)
+        if key in reports:
+            raise SystemExit(f"Duplicate CI JUnit path: {key}")
         ci_python = None
         match = re.fullmatch(r"pytest-results-(\d+\.\d+)\.xml", path.name)
         if match:
             ci_python = match.group(1)
         report = compare(rc, load(path), ci_python=ci_python)
+        if report["rc_count"] == 0 or report["ci_count"] == 0:
+            raise SystemExit(
+                f"Empty JUnit comparison for {key}: rc={report['rc_count']} ci={report['ci_count']}"
+            )
         justified = [d for d in report["outcome_differences"]
                      if d["classification"] in PASSING_DIFFERENCES]
         by_class = {cls: [d["node_id"] for d in justified if d["classification"] == cls]
                     for cls in sorted(PASSING_DIFFERENCES)}
-        reports[path.name] = {
+        reports[key] = {
             "rc_count": report["rc_count"],
             "ci_count": report["ci_count"],
             "rc_only": report["rc_only"],

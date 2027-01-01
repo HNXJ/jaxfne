@@ -39,8 +39,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_WORKFLOW = ROOT / ".github" / "workflows" / "release_ci.yml"
 
-# `pip install -e ".[dev,jaxley]"` -- capture the extras group list.
-_EXTRAS_RE = re.compile(r"""pip\s+install\s+(?:-e\s+)?["']?\.\[([^\]]+)\]""")
+# `pip install [-c lock.txt] -e ".[dev,jaxley]"` -- capture the extras group list.
+_EXTRAS_RE = re.compile(r"""pip\s+install\s+(?:[^;&|\n]*?\s+)?["']?\.\[([^\]]+)\]""")
 
 
 def workflow_extras(path: Path = RELEASE_WORKFLOW) -> set[str]:
@@ -48,8 +48,9 @@ def workflow_extras(path: Path = RELEASE_WORKFLOW) -> set[str]:
     if not path.exists():
         raise SystemExit(f"missing release workflow: {path}")
     text = path.read_text(encoding="utf-8")
+    active = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
     extras: set[str] = set()
-    for match in _EXTRAS_RE.finditer(text):
+    for match in _EXTRAS_RE.finditer(active):
         extras.update(part.strip() for part in match.group(1).split(",") if part.strip())
     return extras
 
@@ -106,8 +107,8 @@ def missing_distributions(required: dict[str, list[str]]) -> list[dict]:
     return missing
 
 
-def collection_skips() -> tuple[list[str], int]:
-    """Modules skipped at collection, and the total node IDs collected."""
+def collection_skips() -> tuple[list[str], int, int]:
+    """Modules skipped at collection, total node IDs collected, and pytest exit code."""
     env = {
         **{k: v for k, v in __import__("os").environ.items()},
         "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
@@ -118,7 +119,7 @@ def collection_skips() -> tuple[list[str], int]:
     proc = subprocess.run(
         [sys.executable, "-m", "pytest", "--collect-only", "-q", "-rs",
          "-p", "no:cacheprovider"],
-        cwd=ROOT, capture_output=True, text=True, env=env, check=False,
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", env=env, check=False,
     )
     out = proc.stdout + proc.stderr
     skips = [ln.strip() for ln in out.splitlines() if ln.startswith("SKIPPED")]
@@ -126,14 +127,14 @@ def collection_skips() -> tuple[list[str], int]:
     m = re.search(r"(\d+)\s+tests? collected", out)
     if m:
         collected = int(m.group(1))
-    return skips, collected
+    return skips, collected, proc.returncode
 
 
 def build_report() -> dict:
     extras = workflow_extras()
     required = required_distributions(extras)
     missing = missing_distributions(required)
-    skips, collected = collection_skips()
+    skips, collected, returncode = collection_skips()
     return {
         "schema": "jaxfne.environment_parity.v1",
         "release_workflow_extras": sorted(extras),
@@ -141,7 +142,8 @@ def build_report() -> dict:
         "missing_distributions": missing,
         "collection_skips": skips,
         "tests_collected": collected,
-        "pass": not missing and not skips,
+        "collection_returncode": returncode,
+        "pass": not missing and not skips and returncode == 0 and collected > 0,
     }
 
 
@@ -165,6 +167,10 @@ def main(argv: list[str] | None = None) -> int:
             print("\nModules SKIPPED at collection (their tests produce no node IDs):")
             for line in report["collection_skips"]:
                 print(f"  {line}")
+        if report["collection_returncode"] != 0:
+            print(f"\npytest --collect-only exited with code {report['collection_returncode']}")
+        if report["tests_collected"] <= 0:
+            print("\nNo tests were collected during environment parity check.")
         print()
         print("environment parity:", "pass" if report["pass"] else "FAIL")
 

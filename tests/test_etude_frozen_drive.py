@@ -559,6 +559,53 @@ def test_g04_summarize_samples_delta():
     assert stats["uncertainty"]["std"] == 0.0
 
 
+def test_g04_strict_validation_and_empty_and_symlink(tmp_path: Path):
+    doc = _valid_receipt()
+
+    for bad_num in (True, False, float("nan"), float("inf"), float("-inf"), "1.0", None):
+        for key in ("before_val", "after_val", "delta_pct"):
+            assert validate_receipt(dict(doc, **{key: bad_num})), f"{key}={bad_num!r} should fail"
+
+    for bad_std in (-0.1, float("nan"), float("inf"), True, "0"):
+        assert validate_receipt(dict(doc, uncertainty={"std": bad_std, "ci95": 0.0}))
+
+    for bad_ci in (-0.1, float("nan"), True, [2.0, 1.0], [float("nan"), 1.0], [True, 1.0], [1.0], "0"):
+        assert validate_receipt(dict(doc, uncertainty={"std": 0.0, "ci95": bad_ci}))
+
+    assert validate_receipt(dict(doc, uncertainty={"std": 0.0, "ci95": [0.1, 0.5]})) == []
+
+    for bad_env in (None, False, "", "   ", 123):
+        env = dict(doc["environment"], host=bad_env)
+        assert validate_receipt(dict(doc, environment=env)), f"env host={bad_env!r} should fail"
+
+    for raw in (
+        '{"item_id": NaN}',
+        '{"item_id": Infinity}',
+        '{"item_id": "C03", "item_id": "C03"}',
+        '[]',
+    ):
+        p = tmp_path / "bad.json"
+        p.write_text(raw, encoding="utf-8")
+        res = subprocess.run(
+            [sys.executable, "scripts/gdss_telemetry.py", "--check", str(p)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        assert res.returncode != 0, f"CLI accepted bad JSON: {raw}"
+
+    with pytest.raises(ValueError):
+        summarize_samples([], [])
+
+    d = tmp_path / "sums"
+    d.mkdir()
+    real = tmp_path / "real.json"
+    real.write_text("{}", encoding="utf-8")
+    (d / "link.json").symlink_to(real)
+    with pytest.raises(ValueError, match="symlink"):
+        update_sha256sums(d)
+
+
 # --- Consolidated from tests/test_experiment_a_b2_probes.py ---
 
 
