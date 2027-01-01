@@ -16,13 +16,15 @@ if TYPE_CHECKING:
 
 def _as_finite_real(value: Any, name: str) -> float:
     """Convert value to a finite float, rejecting booleans."""
-    if isinstance(value, (bool, np.bool_)) or (
-        isinstance(value, jax.Array) and jnp.issubdtype(value.dtype, jnp.bool_)
+    if (
+        isinstance(value, (bool, np.bool_))
+        or (isinstance(value, np.ndarray) and np.issubdtype(value.dtype, np.bool_))
+        or (isinstance(value, jax.Array) and jnp.issubdtype(value.dtype, jnp.bool_))
     ):
         raise ValueError(f"{name} must be a finite real number, not bool; got {value!r}")
     try:
         out = float(value)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{name} must be a finite real number; got {value!r}") from exc
     if not _math.isfinite(out):
         raise ValueError(f"{name} must be finite; got {value!r}")
@@ -31,7 +33,7 @@ def _as_finite_real(value: Any, name: str) -> float:
 
 def _as_finite_bounds(bounds: Any, name: str = "bounds") -> tuple[float, float]:
     """Validate a (lower, upper) pair of finite non-bool reals with lower <= upper."""
-    if isinstance(bounds, (str, bytes)):
+    if isinstance(bounds, (str, bytes, bytearray)):
         raise ValueError(f"{name} must be a (lower, upper) pair; got {bounds!r}")
     try:
         lo_raw, hi_raw = bounds

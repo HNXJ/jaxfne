@@ -571,3 +571,25 @@ def test_matrix_agsdr_optax_skips_inner_loop_when_targets_hz_missing(monkeypatch
     assert inner_called["n"] == 0
     assert res.summary["fallback_counts"]["inner_loop_step_failed"] == 0
     assert res.summary["fallback_counts"]["candidate_refinement_failed"] == 0
+
+
+# ---------------------------------------------------------------------------
+# 9. Helper edge cases: huge int overflow, 0-d bool ndarray, str/bytes/bytearray
+# ---------------------------------------------------------------------------
+
+
+def test_as_finite_real_converts_overflow_to_value_error():
+    with pytest.raises(ValueError, match="finite"):
+        optax_loops._as_finite_real(10**400, "x")
+
+
+@pytest.mark.parametrize("bad_bool", [np.array(True), jnp.array(True)])
+def test_as_finite_real_rejects_bool_arrays(bad_bool):
+    with pytest.raises(ValueError, match="bool"):
+        optax_loops._as_finite_real(bad_bool, "x")
+
+
+@pytest.mark.parametrize("bad_bounds", ["12", b"12", bytearray(b"12")])
+def test_as_finite_bounds_rejects_string_and_byte_sequences(bad_bounds):
+    with pytest.raises(ValueError, match="pair"):
+        optax_loops._as_finite_bounds(bad_bounds, name="bounds")
