@@ -88,7 +88,10 @@ def poisson_manifest_provenance(manifest: Any, phi: Any) -> str:
     keys = receipt.get("signed_keys")
     if not isinstance(keys, list) or not set(_RECEIPT_REQUIRED) <= set(keys) or "receipt" in keys:
         return "UNKNOWN"
-    if not hmac.compare_digest(str(receipt.get("digest")), _receipt_digest(manifest, keys)):
+    digest = receipt.get("digest")
+    if not isinstance(digest, str) or not digest.isascii():
+        return "UNKNOWN"
+    if not hmac.compare_digest(digest, _receipt_digest(manifest, keys)):
         return "UNKNOWN"
     if phi is None:
         return "UNKNOWN"
@@ -98,8 +101,23 @@ def poisson_manifest_provenance(manifest: Any, phi: Any) -> str:
         return "UNKNOWN"
     return "VERIFIED" if phi_hash == manifest.get("phi_sha256") else "UNKNOWN"
 
+def _is_bool_like(val: Any) -> bool:
+    if isinstance(val, (bool, np.bool_)):
+        return True
+    dtype = getattr(val, "dtype", None)
+    if dtype is None:
+        return False
+    try:
+        return np.dtype(dtype) == np.bool_
+    except TypeError:
+        return False
+
+
 def _check_positive_finite_eager(val: Any, name: str) -> None:
-    arr = np.asarray(jax.device_get(val), dtype=np.float64)
+    raw = np.asarray(jax.device_get(val))
+    if raw.dtype == np.bool_:
+        raise ValueError(f"{name} must be numeric, not boolean")
+    arr = raw.astype(np.float64)
     if not np.all(np.isfinite(arr)) or bool(np.any(arr <= 0.0)):
         raise ValueError(f"{name} must be finite and strictly positive (> 0)")
 
@@ -190,9 +208,13 @@ def experimental_poisson_1d(
         )
     solve_dtype = jnp.float64 if precision == "float64" else jnp.float32
 
+    if _is_bool_like(dx):
+        raise ValueError("dx must be numeric, not boolean")
     if not _is_traced(dx):
         _check_positive_finite_eager(dx, "dx")
     dx_arr = jnp.asarray(dx, dtype=solve_dtype)
+    if dx_arr.ndim != 0:
+        raise ValueError(f"dx must be a scalar, got shape {dx_arr.shape}")
     safe_dx = jnp.where(jnp.isfinite(dx_arr) & (dx_arr > 0.0), dx_arr, jnp.nan) if _is_traced(dx) else dx_arr
 
     sources_jnp = jnp.asarray(sources, dtype=solve_dtype)
@@ -203,6 +225,10 @@ def experimental_poisson_1d(
             raise ValueError("sources must be finite")
     N = sources_jnp.shape[0]
 
+    if _is_bool_like(conductivity):
+        raise ValueError("conductivity must be numeric, not boolean")
+    if not _is_traced(conductivity) and np.asarray(jax.device_get(conductivity)).dtype == np.bool_:
+        raise ValueError("conductivity must be numeric, not boolean")
     cond_arr = jnp.asarray(conductivity, dtype=solve_dtype)
     if cond_arr.ndim not in (0, 1):
         raise ValueError(
@@ -272,7 +298,10 @@ def experimental_poisson_1d(
         b_perp_norm = float(jnp.linalg.norm(b_perp))
         a_frob_f = float(a_frob)
 
-        if b_norm == 0.0:
+        if not np.isfinite(b_norm):
+            relative_residual_norm = None
+            source_compatibility_error = None
+        elif b_norm == 0.0:
             relative_residual_norm = 0.0 if residual_norm == 0.0 else None
             source_compatibility_error = 0.0
         else:
@@ -281,7 +310,7 @@ def experimental_poisson_1d(
         compatibility_residual = float(jnp.abs(jnp.sum(sources_jnp)) * dx_arr)
 
         denom_num = a_frob_f * phi_norm + b_perp_norm if phi_finite else float("nan")
-        if not phi_finite or not np.isfinite(projected_residual_norm):
+        if not phi_finite or not np.isfinite(projected_residual_norm) or not np.isfinite(denom_num):
             numerical_backward_error = None
             numerical_converged = False
         elif denom_num == 0.0:
@@ -293,7 +322,11 @@ def experimental_poisson_1d(
             numerical_converged = numerical_backward_error <= tol_num
 
         tol_compat = COMPATIBILITY_REL_TOL_F64 if precision == "float64" else COMPATIBILITY_REL_TOL_F32
-        source_compatible = source_compatibility_error <= tol_compat
+        source_compatible = (
+            source_compatibility_error is not None
+            and bool(np.isfinite(source_compatibility_error))
+            and source_compatibility_error <= tol_compat
+        )
         if numerical_converged and source_compatible:
             convergence_status = "converged"
             failure_reason = None
@@ -413,14 +446,16 @@ def experimental_poisson_1d_from_neuron_table(
         raise ValueError(f"n_bins must be an integer >= 2, got {n_bins!r}")
     n_bins = int(n_bins)
 
-    z_values = np.array([row.get("z") for row in neuron_table], dtype=object)
-    if any(z is None for z in z_values):
+    raw_z = [row.get("z") for row in neuron_table]
+    if any(z is None for z in raw_z):
         raise ValueError(
             "experimental_poisson_1d_from_neuron_table requires every neuron_table row "
             "to have a numeric 'z' -- got at least one None (model built without laminar "
             "position metadata?)."
         )
-    z_values = z_values.astype(np.float64)
+    if any(_is_bool_like(z) for z in raw_z):
+        raise ValueError("neuron_table 'z' values must be numeric, not boolean")
+    z_values = np.array(raw_z, dtype=object).astype(np.float64)
     if not np.all(np.isfinite(z_values)):
         raise ValueError("neuron_table 'z' values must be finite")
     sources_np = np.asarray(sources, dtype=np.float64)
@@ -430,6 +465,10 @@ def experimental_poisson_1d_from_neuron_table(
             f"{z_values.shape[0]}, got shape {sources_np.shape}"
         )
 
+    if z_min is not None and _is_bool_like(z_min):
+        raise ValueError("z_min must be numeric, not boolean")
+    if z_max is not None and _is_bool_like(z_max):
+        raise ValueError("z_max must be numeric, not boolean")
     z_lo = float(z_values.min()) if z_min is None else float(z_min)
     z_hi = float(z_values.max()) if z_max is None else float(z_max)
     if not (np.isfinite(z_lo) and np.isfinite(z_hi)) or z_hi <= z_lo:
