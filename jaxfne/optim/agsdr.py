@@ -308,16 +308,18 @@ def _alpha_mse_opt_jax(
     bsq = jnp.asarray(bias_sq, dtype=calc_dtype)
     csr = jnp.asarray(c_sr, dtype=calc_dtype)
     eps_arr = _safe_floor(calc_dtype, eps_f)
-    denom = vs + vr + bsq - 2.0 * csr
+    bsq_posinf = jnp.isposinf(bsq)
+    safe_bsq = jnp.where(bsq_posinf, jnp.asarray(0.0, dtype=calc_dtype), bsq)
+    denom = vs + vr + safe_bsq - 2.0 * csr
     fallback = jnp.where(
-        vs <= (vr + bsq),
+        vs <= (vr + safe_bsq),
         jnp.asarray(1.0, dtype=calc_dtype),
         jnp.asarray(0.0, dtype=calc_dtype),
     )
-    raw = jnp.clip((vr + bsq - csr) / jnp.maximum(denom, eps_arr), 0.0, 1.0)
+    raw = jnp.clip((vr + safe_bsq - csr) / jnp.maximum(denom, eps_arr), 0.0, 1.0)
     out = jnp.where(denom <= eps_arr, fallback, raw)
     finite_stats = jnp.isfinite(vs) & jnp.isfinite(vr) & jnp.isfinite(csr)
-    out = jnp.where(finite_stats & jnp.isposinf(bsq), jnp.asarray(1.0, dtype=calc_dtype), out)
+    out = jnp.where(finite_stats & bsq_posinf, jnp.asarray(1.0, dtype=calc_dtype), out)
     return jnp.where(jnp.isfinite(out), out, jnp.asarray(0.5, dtype=calc_dtype)).astype(out_dtype)
 
 
@@ -525,10 +527,14 @@ def agsdr_optax_transform(
         def _ema_leaf(x: Any, m: Any) -> Any:
             if not _is_float_or_complex(x):
                 return m
-            m_dt = jnp.finfo(x.dtype).dtype if jnp.issubdtype(x.dtype, jnp.complexfloating) else x.dtype
-            d_l = d_arr.astype(m_dt)
-            omd_l = jnp.asarray(1.0, dtype=m_dt) - d_l
-            return jnp.where(is_first, x, (d_l * m + omd_l * x).astype(x.dtype))
+            if jnp.issubdtype(x.dtype, jnp.complexfloating):
+                cdtype = jnp.complex128 if sdtype == jnp.float64 else jnp.complex64
+                xc = x.astype(cdtype)
+                mc = m.astype(cdtype)
+                return jnp.where(is_first, x, (d_arr * mc + one_minus_d * xc).astype(x.dtype))
+            xs = x.astype(sdtype)
+            ms = m.astype(sdtype)
+            return jnp.where(is_first, x, (d_arr * ms + one_minus_d * xs).astype(x.dtype))
 
         mu_s_next = jax.tree_util.tree_map(_ema_leaf, updates, state.mu_s)
         mu_r_next = jax.tree_util.tree_map(_ema_leaf, r_hat, state.mu_r)
@@ -602,12 +608,18 @@ def agsdr_optax_transform(
             mu_s_out,
         )
         bias_sq_scaled = _tree_dot(bias_scaled, bias_scaled, dtype=sdtype)
-        bias_sq_raw = bias_sq_scaled * scale_b * scale_b
-        bias_ov = ~jnp.isfinite(bias_sq_raw) & jnp.isfinite(bias_sq_scaled)
+        max_scale_sq = jnp.asarray(
+            math.sqrt(float(jnp.finfo(sdtype).max)) * 0.5, dtype=sdtype
+        )
+        scale_b_finite_sq = scale_b <= max_scale_sq
+        safe_scale_for_sq = jnp.where(scale_b_finite_sq, scale_b, jnp.asarray(1.0, dtype=sdtype))
+        bias_sq_raw = bias_sq_scaled * (safe_scale_for_sq * safe_scale_for_sq)
+        bias_ov = ((~scale_b_finite_sq) | (~jnp.isfinite(bias_sq_raw))) & jnp.isfinite(bias_sq_scaled)
+        safe_bias_sq_raw = jnp.where(bias_ov, jnp.asarray(0.0, dtype=sdtype), bias_sq_raw)
         safe_scale_ov = jnp.maximum(scale_b, jnp.asarray(1.0, dtype=sdtype))
 
         def _alpha_mse(c_val: jax.Array) -> jax.Array:
-            a_unscaled = _alpha_mse_opt_jax(v_s_out, v_r_out, bias_sq_raw, c_val)
+            a_unscaled = _alpha_mse_opt_jax(v_s_out, v_r_out, safe_bias_sq_raw, c_val)
             a_scaled = _alpha_mse_opt_jax(
                 (v_s_out / safe_scale_ov) / safe_scale_ov,
                 (v_r_out / safe_scale_ov) / safe_scale_ov,

@@ -80,7 +80,8 @@ def test_agsdr_optax_aux_none_supervised_keeps_alpha_one() -> None:
     g = jnp.array([0.2, 0.3], dtype=jnp.float32)
     tx = agsdr_optax_transform(optax.sgd(0.1), mode="supervised")
     st0 = tx.init(p)
-    _, st1 = tx.update(g, st0, p, aux_updates=None)
+    st_perturbed = st0._replace(cached_alpha=jnp.asarray(0.2, dtype=st0.cached_alpha.dtype))
+    _, st1 = tx.update(g, st_perturbed, p, aux_updates=None)
     assert float(st1.cached_alpha) == 1.0
 
 
@@ -129,6 +130,31 @@ def test_alpha_mse_opt_posinf_bias_returns_one_for_finite_stats() -> None:
         jnp.array(0.5, dtype=jnp.float32),
     )
     assert float(out) == pytest.approx(1.0)
+
+
+def test_alpha_mse_posinf_and_huge_bias_ad_grads_are_finite() -> None:
+    g_vs, g_vr, g_bsq, g_csr = jax.grad(_alpha_mse_opt_jax, argnums=(0, 1, 2, 3))(
+        jnp.array(1.0, dtype=jnp.float32),
+        jnp.array(2.0, dtype=jnp.float32),
+        jnp.array(float("inf"), dtype=jnp.float32),
+        jnp.array(0.5, dtype=jnp.float32),
+    )
+    for g in (g_vs, g_vr, g_bsq, g_csr):
+        assert bool(jnp.isfinite(g)), f"non-finite grad from _alpha_mse_opt_jax: {g}"
+
+    p = jnp.zeros((2,), dtype=jnp.float32)
+    s = jnp.array([1e20, -1e20], dtype=jnp.float32)
+    r = jnp.array([-1e20, 1e20], dtype=jnp.float32)
+    tx = agsdr_optax_transform(optax.sgd(1.0), mode="AGSDR-B", ema_decay=0.9)
+    st0 = tx.init(p)
+
+    def _alpha_fn(gs, gr):
+        _, st1 = tx.update(gs, st0, p, aux_updates=gr)
+        return st1.cached_alpha
+
+    grad_s, grad_r = jax.grad(_alpha_fn, argnums=(0, 1))(s, r)
+    assert bool(jnp.all(jnp.isfinite(grad_s))), f"non-finite grad_s: {grad_s}"
+    assert bool(jnp.all(jnp.isfinite(grad_r))), f"non-finite grad_r: {grad_r}"
 
 
 # --- 3. Validation in step_{agsdr,gsgd,sdr}_transform ---
@@ -229,6 +255,23 @@ def test_agsdr_float16_accumulates_stats_in_float32_and_ad_is_finite() -> None:
     )(jnp.asarray(0.0, dtype=jnp.float16))
     assert bool(jnp.isfinite(g_var))
     assert bool(jnp.isfinite(g_mse))
+
+
+def test_agsdr_float16_ema_leaf_uses_sdtype_decay_without_freezing() -> None:
+    p = jnp.zeros((2,), dtype=jnp.float16)
+    s0 = jnp.array([1.0, 0.0], dtype=jnp.float16)
+    r0 = jnp.array([0.0, 1.0], dtype=jnp.float16)
+    s1 = jnp.array([100.0, 100.0], dtype=jnp.float16)
+    r1 = jnp.array([100.0, 100.0], dtype=jnp.float16)
+    tx = agsdr_optax_transform(optax.sgd(0.1), mode="AGSDR-H", ema_decay=0.9999)
+    _, st1 = tx.update(s0, tx.init(p), p, aux_updates=r0)
+    _, st2 = tx.update(s1, st1, p, aux_updates=r1)
+    assert st2.mu_s.dtype == jnp.float16
+    assert st2.mu_r.dtype == jnp.float16
+    assert not bool(jnp.array_equal(st2.mu_s, st1.mu_s))
+    assert not bool(jnp.array_equal(st2.mu_r, st1.mu_r))
+    np.testing.assert_allclose(np.asarray(st2.mu_s, dtype=np.float32), [1.01, 0.01], atol=1e-3)
+    np.testing.assert_allclose(np.asarray(st2.mu_r, dtype=np.float32), [0.01, 1.01], atol=1e-3)
 
 
 # --- 5. Hermitian _tree_dot and _tree_l2_norm for complex leaves ---
