@@ -440,6 +440,7 @@ def gsgd(
 def _resolve_optimizer(optimizer: Any) -> OptimizerSpec:
     """Convert string shorthand or optimizer-spec objects into OptimizerSpec."""
     if isinstance(optimizer, OptimizerSpec):
+        _reject_unwired_agsdr_transform(optimizer.optax_transform)
         return optimizer
     if isinstance(optimizer, AGSDROptimizerSpec):
         return OptimizerSpec(
@@ -491,12 +492,7 @@ def _resolve_optimizer(optimizer: Any) -> OptimizerSpec:
         )
     # Raw optax.GradientTransformation / GradientTransformationExtraArgs duck-type
     if callable(getattr(optimizer, "init", None)) and callable(getattr(optimizer, "update", None)):
-        upd = getattr(optimizer, "update", None)
-        if getattr(upd, "_is_jaxfne_agsdr", False) and getattr(upd, "_agsdr_mode", "") != "supervised":
-            raise ValueError(
-                "agsdr_optax_transform requires aux_updates which Model.tune() does not wire; "
-                "call tx.update(updates, state, params, aux_updates=...) directly or use mode='supervised'."
-            )
+        _reject_unwired_agsdr_transform(optimizer)
         return OptimizerSpec(
             optimizer="optax_custom",
             optimizer_class="differentiable",
@@ -524,6 +520,18 @@ def _resolve_optimizer(optimizer: Any) -> OptimizerSpec:
         differentiability_status="not_checked",
         surrogate_status="none",
     )
+
+
+def _reject_unwired_agsdr_transform(tx: Any) -> None:
+    """Refuse non-'supervised' agsdr_optax_transform on Model.tune paths."""
+    if tx is None:
+        return
+    upd = getattr(tx, "update", None)
+    if getattr(upd, "_is_jaxfne_agsdr", False) and getattr(upd, "_agsdr_mode", "") != "supervised":
+        raise ValueError(
+            "agsdr_optax_transform requires aux_updates which Model.tune() does not wire; "
+            "call tx.update(updates, state, params, aux_updates=...) directly or use mode='supervised'."
+        )
 
 
 # Legacy AGSDR class preserved from v0.0.4 for backward compatibility.

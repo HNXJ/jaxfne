@@ -291,6 +291,41 @@ def test_r04_agsdr_transform_refused_on_model_tune_path() -> None:
     assert spec.optimizer == "optax_custom"
 
 
+def test_optimizer_spec_refuses_non_supervised_agsdr_transform() -> None:
+    """OptimizerSpec(optax_transform=...) must reject non-supervised AGSDR transforms."""
+    optax = pytest.importorskip("optax")
+    from jaxfne.optim import OptimizerSpec
+    from jaxfne.optim.agsdr import VALID_AGSDR_MODES, agsdr_optax_transform
+    from jaxfne.optim.core import _resolve_optax_tx, _resolve_optimizer
+
+    non_supervised = sorted(VALID_AGSDR_MODES - {"supervised"})
+    assert non_supervised
+    for mode in non_supervised:
+        tx = agsdr_optax_transform(optax.adam(1e-2), mode=mode)
+        spec = OptimizerSpec(
+            optimizer="optax_custom",
+            optimizer_class="differentiable",
+            differentiability_status="differentiable",
+            surrogate_status="not_applicable",
+            optax_transform=tx,
+        )
+        with pytest.raises(ValueError, match="aux_updates"):
+            _resolve_optimizer(spec)
+        with pytest.raises(ValueError, match="aux_updates"):
+            _resolve_optax_tx(spec)
+
+    tx_sup = agsdr_optax_transform(optax.adam(1e-2), mode="supervised")
+    spec_sup = OptimizerSpec(
+        optimizer="optax_custom",
+        optimizer_class="differentiable",
+        differentiability_status="differentiable",
+        surrogate_status="not_applicable",
+        optax_transform=tx_sup,
+    )
+    assert _resolve_optimizer(spec_sup) is spec_sup
+    assert _resolve_optax_tx(spec_sup) is tx_sup
+
+
 def test_supervised_agsdr_transform_in_documented_spec_runs_in_model_tune() -> None:
     """The spec shown in the docs (with surrogate_status) builds, and Model.tune runs it."""
     import math

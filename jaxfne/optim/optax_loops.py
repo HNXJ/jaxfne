@@ -499,11 +499,13 @@ def _tune_learning_rate(spec: OptimizerSpec) -> float:
 
 def _resolve_optax_tx(spec: OptimizerSpec) -> Any:
     """Resolve an OptimizerSpec to an Optax GradientTransformation."""
-    from .core import require_optax
+    from .core import _reject_unwired_agsdr_transform, require_optax
 
     optax = require_optax()
-    if getattr(spec, "optax_transform", None) is not None:
-        return spec.optax_transform
+    tx = getattr(spec, "optax_transform", None)
+    if tx is not None:
+        _reject_unwired_agsdr_transform(tx)
+        return tx
     lr = _tune_learning_rate(spec)
     if spec.optimizer == "optax_adam":
         return optax.adam(lr)
