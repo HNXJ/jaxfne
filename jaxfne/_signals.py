@@ -1935,6 +1935,169 @@ def _compute_metrics_batch(
     return out
 
 
+def _parse_group_rate_targets_spec(objective: "Objective") -> Optional[dict[str, Any]]:
+    """Parse a ``group_rate_targets`` Objective for vectorized batch evaluation.
+
+    Returns ``None`` if the objective uses missing/malformed metadata, attached
+    regularizers, or non-integer/non-finite fields so ``Model.tune`` falls back
+    cleanly to the serial ``evaluate()`` path.
+    """
+    import numpy as _np
+
+    if getattr(objective, "regularizers", ()):
+        return None
+
+    rate_meta: Optional[Mapping[str, Any]] = None
+    for gate_spec in getattr(objective, "gates", ()):
+        if isinstance(gate_spec, Mapping):
+            meta = gate_spec.get("metadata")
+            if isinstance(meta, Mapping) and "groups" in meta:
+                rate_meta = meta
+                break
+    if rate_meta is None:
+        return None
+
+    groups_dict = rate_meta.get("groups")
+    targets_hz_dict = rate_meta.get("targets_hz", {})
+    weights_raw = rate_meta.get("weights", {})
+    if not isinstance(groups_dict, Mapping) or not isinstance(targets_hz_dict, Mapping):
+        return None
+    if weights_raw is None:
+        weights_dict: Mapping[str, Any] = {name: 1.0 for name in groups_dict}
+    elif isinstance(weights_raw, Mapping):
+        weights_dict = weights_raw
+    else:
+        return None
+
+    try:
+        burn_in_ms = float(rate_meta.get("burn_in_ms", 0.0))
+        window_end_raw = rate_meta.get("window_end_ms")
+        window_end_ms = None if window_end_raw is None else float(window_end_raw)
+        epsilon = float(rate_meta.get("epsilon", 1e-6))
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(burn_in_ms) or not math.isfinite(epsilon) or epsilon < 0.0:
+        return None
+    if window_end_ms is not None and not math.isfinite(window_end_ms):
+        return None
+
+    parsed_groups: dict[str, list[int]] = {}
+    parsed_targets: dict[str, float] = {}
+    parsed_weights: dict[str, float] = {}
+    for group_name in sorted(groups_dict.keys()):
+        if not isinstance(group_name, str):
+            return None
+        raw_indices = groups_dict[group_name]
+        if isinstance(raw_indices, (str, bytes, Mapping)) or not isinstance(raw_indices, Iterable):
+            return None
+        idx_list: list[int] = []
+        for item in raw_indices:
+            if isinstance(item, (bool, _np.bool_)) or not isinstance(item, numbers.Integral):
+                return None
+            idx_list.append(int(item))
+        try:
+            target_hz = float(targets_hz_dict.get(group_name, 10.0))
+            weight = float(weights_dict.get(group_name, 1.0))
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(target_hz) or not math.isfinite(weight):
+            return None
+        if idx_list and max(abs(target_hz), epsilon) <= 0.0:
+            return None
+        parsed_groups[group_name] = idx_list
+        parsed_targets[group_name] = target_hz
+        parsed_weights[group_name] = weight
+
+    return {
+        "groups": parsed_groups,
+        "targets_hz": parsed_targets,
+        "weights": parsed_weights,
+        "burn_in_ms": burn_in_ms,
+        "window_end_ms": window_end_ms,
+        "epsilon": epsilon,
+    }
+
+
+def _compute_group_rates_batch(
+    spikes_b: jax.Array,
+    dt_ms: float,
+    window_slices: Mapping[str, tuple[int, int]] | tuple[int, int],
+    group_indices: Mapping[str, Sequence[int]],
+    *,
+    voltages_b: Optional[jax.Array] = None,
+    sources_b: Optional[jax.Array] = None,
+) -> tuple[list[dict[str, Optional[float]]], list[bool]]:
+    """Compute per-group mean firing rates (Hz) across ``[B, T, N]`` in one host sync.
+
+    ``window_slices`` is either a shared ``(start_idx, end_idx)`` half-open step
+    window or a mapping from group name to its own ``(start_idx, end_idx)`` pair.
+    Window bounds are clamped to ``[0, n_steps]``. Empty groups and empty windows
+    map to ``None``. Finiteness of ``spikes_b`` (and optional ``voltages_b`` /
+    ``sources_b``) is fetched in the same single ``jax.device_get`` call to match
+    ``_state_validity_report``.
+
+    Returns ``(group_rates_per_candidate, state_finite_per_candidate)``.
+    """
+    import numpy as _np
+
+    dt_ms_f = float(dt_ms)
+    if not math.isfinite(dt_ms_f) or dt_ms_f <= 0.0:
+        raise ValueError(f"dt_ms must be finite and positive; got {dt_ms!r}")
+
+    batch_size = int(spikes_b.shape[0])
+    n_steps = int(spikes_b.shape[1])
+    if batch_size == 0:
+        return [], []
+
+    rate_scale = 1000.0 / dt_ms_f
+    per_group_windows = isinstance(window_slices, Mapping)
+    to_fetch: dict[str, Any] = {}
+    for group_name, raw_indices in group_indices.items():
+        idx_list = [int(i) for i in raw_indices]
+        if not idx_list:
+            continue
+        start_idx, end_idx = window_slices[group_name] if per_group_windows else window_slices
+        start_c = max(0, min(int(start_idx), n_steps))
+        end_c = max(0, min(int(end_idx), n_steps))
+        if end_c <= start_c:
+            continue
+        idx_arr = jnp.asarray(idx_list, dtype=jnp.int32)
+        to_fetch[f"rate::{group_name}"] = (
+            jnp.mean(spikes_b[:, start_c:end_c, idx_arr], axis=(1, 2)) * rate_scale
+        )
+
+    finite_b = jnp.all(jnp.isfinite(spikes_b), axis=tuple(range(1, spikes_b.ndim)))
+    if voltages_b is not None:
+        finite_b = finite_b & jnp.all(
+            jnp.isfinite(voltages_b), axis=tuple(range(1, voltages_b.ndim))
+        )
+    if sources_b is not None:
+        finite_b = finite_b & jnp.all(
+            jnp.isfinite(sources_b), axis=tuple(range(1, sources_b.ndim))
+        )
+    to_fetch["__finite__"] = finite_b
+
+    host = jax.device_get(to_fetch)
+    state_finite = [bool(v) for v in _np.asarray(host["__finite__"], dtype=bool).tolist()]
+    host_rates = {
+        key: _np.asarray(val, dtype=float)
+        for key, val in host.items()
+        if key != "__finite__"
+    }
+
+    out_rates: list[dict[str, Optional[float]]] = []
+    for idx in range(batch_size):
+        row: dict[str, Optional[float]] = {}
+        for group_name in group_indices:
+            key = f"rate::{group_name}"
+            if key in host_rates:
+                row[group_name] = _finite_or_none(float(host_rates[key][idx]))
+            else:
+                row[group_name] = None
+        out_rates.append(row)
+    return out_rates, state_finite
+
+
 def _compute_all_metrics(signals: "Signals", readout: Optional[dict[str, Any]] = None) -> dict[str, Optional[float]]:
     """Compute all known scalar metrics from signals."""
     dt_ms = float(signals.time_ms[1] - signals.time_ms[0]) if signals.time_ms.shape[0] > 1 else 0.05

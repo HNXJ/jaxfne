@@ -524,6 +524,7 @@ def tune(
     opt_sim_seeds: list[int] = []
     batched_signals = None
     batched_metrics: list[dict[str, Optional[float]]] | None = None
+    batched_group_results: list[tuple[Optional[float], bool]] | None = None
     batched_eval_obj: Objective | None = None
     candidate_batch_mode = "serial"
     if batch_candidates:
@@ -533,11 +534,14 @@ def tune(
             _simulate_scalar_candidate_batch_arrays,
         )
         from ._signals import (
+            _compute_group_rates_batch,
             _compute_metrics_batch,
             _evaluate_gate_spec,
             _evaluate_loss_spec,
             _evaluate_regularizer_spec,
+            _grid_step_index,
             _objective_referenced_metrics,
+            _parse_group_rate_targets_spec,
         )
 
         candidate_seeds = [
@@ -546,9 +550,25 @@ def tune(
         ]
         opt_sim_seeds.extend(int(s) for s in candidate_seeds)
         obj_norm = Objective(name=objective) if isinstance(objective, str) else objective
-        use_fast_batch_eval = (
-            getattr(obj_norm, "kind", "generic") != "group_rate_targets"
-            and getattr(self.evaluate, "__func__", None) is _default_evaluate
+        is_default_eval = getattr(self.evaluate, "__func__", None) is _default_evaluate
+        is_group_rate_obj = getattr(obj_norm, "kind", "generic") == "group_rate_targets"
+        group_rate_spec = (
+            _parse_group_rate_targets_spec(obj_norm)
+            if (is_default_eval and is_group_rate_obj)
+            else None
+        )
+        if group_rate_spec is not None:
+            n_neurons_hint = getattr(self.params.get("emitter"), "n_neurons", None)
+            if n_neurons_hint is not None:
+                n_neurons_i = int(n_neurons_hint)
+                if any(
+                    i < 0 or i >= n_neurons_i
+                    for idx_list in group_rate_spec["groups"].values()
+                    for i in idx_list
+                ):
+                    group_rate_spec = None
+        use_fast_batch_eval = is_default_eval and (
+            not is_group_rate_obj or group_rate_spec is not None
         )
         if use_fast_batch_eval:
             packed = _simulate_scalar_candidate_batch_arrays(
@@ -559,17 +579,68 @@ def tune(
                 candidate_seeds,
             )
             if packed is not None:
-                time_ms_b, voltages_b, spikes_b, _sources_b, field_b, _rt_rep = packed
-                needed_metrics = _objective_referenced_metrics(obj_norm)
-                batched_metrics = _compute_metrics_batch(
-                    time_ms_b,
-                    voltages_b,
-                    spikes_b,
-                    field_b,
-                    needed_metrics,
-                    no_spikes=False,
-                )
-                batched_eval_obj = obj_norm
+                time_ms_b, voltages_b, spikes_b, sources_b, field_b, _rt_rep = packed
+                if group_rate_spec is not None:
+                    n_steps_b = int(spikes_b.shape[1])
+                    dt_ms_b = float(sim.dt_ms)
+                    start_idx = _grid_step_index(group_rate_spec["burn_in_ms"], dt_ms_b)
+                    window_end_ms = group_rate_spec["window_end_ms"]
+                    end_idx = (
+                        n_steps_b
+                        if window_end_ms is None
+                        else min(n_steps_b, _grid_step_index(window_end_ms, dt_ms_b))
+                    )
+                    if start_idx < 0 or start_idx >= n_steps_b or end_idx <= start_idx:
+                        batched_group_results = [(None, False) for _ in range(len(candidates))]
+                    else:
+                        groups_map = group_rate_spec["groups"]
+                        targets_map = group_rate_spec["targets_hz"]
+                        weights_map = group_rate_spec["weights"]
+                        eps = group_rate_spec["epsilon"]
+                        has_empty_group = any(not idx_list for idx_list in groups_map.values())
+                        rates_b, finite_b = _compute_group_rates_batch(
+                            spikes_b,
+                            dt_ms_b,
+                            (start_idx, end_idx),
+                            groups_map,
+                            voltages_b=voltages_b,
+                            sources_b=sources_b if sim.record_sources else None,
+                        )
+                        batched_group_results = []
+                        for idx in range(len(candidates)):
+                            if not finite_b[idx]:
+                                batched_group_results.append((None, False))
+                                continue
+                            total_loss = 0.0
+                            all_pass = not has_empty_group
+                            for gname, idx_list in groups_map.items():
+                                if not idx_list:
+                                    continue
+                                rate_hz = rates_b[idx].get(gname)
+                                if rate_hz is None:
+                                    all_pass = False
+                                    continue
+                                target_hz = targets_map[gname]
+                                raw_loss = (
+                                    (rate_hz - target_hz) / max(abs(target_hz), eps)
+                                ) ** 2
+                                total_loss += weights_map[gname] * raw_loss
+                            score_val = _finite_or_none(total_loss)
+                            if score_val is None:
+                                all_pass = False
+                            batched_group_results.append((score_val, all_pass))
+                    batched_eval_obj = obj_norm
+                else:
+                    needed_metrics = _objective_referenced_metrics(obj_norm)
+                    batched_metrics = _compute_metrics_batch(
+                        time_ms_b,
+                        voltages_b,
+                        spikes_b,
+                        field_b,
+                        needed_metrics,
+                        no_spikes=False,
+                    )
+                    batched_eval_obj = obj_norm
                 candidate_batch_mode = "jax_vmap"
             else:
                 candidate_batch_mode = "serial_fallback_ineligible"
@@ -590,7 +661,11 @@ def tune(
     history: list[dict[str, Any]] = []
     warnings: list[str] = []
     for idx, candidate_value in enumerate(candidates):
-        if batched_metrics is not None and batched_eval_obj is not None:
+        if batched_group_results is not None:
+            score, gates_pass = batched_group_results[idx]
+            eval_status = "objective_evaluate_group_rate_targets_v0.0.1"
+            candidate_model = None
+        elif batched_metrics is not None and batched_eval_obj is not None:
             computed_metrics = batched_metrics[idx]
             cand_warnings: list[str] = []
             total_loss = 0.0
@@ -656,7 +731,7 @@ def tune(
     if best_loss is None:
         warnings.append("no_finite_candidate_score")
         best_model = self
-    elif batched_metrics is not None and best_value is not None:
+    elif (batched_metrics is not None or batched_group_results is not None) and best_value is not None:
         best_model = _model_with_scalar_parameter(self, parameter, best_value)
 
     # Compute candidate statistics for enhanced report
