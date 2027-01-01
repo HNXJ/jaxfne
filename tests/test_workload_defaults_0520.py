@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import json
 import math
-import re
 from pathlib import Path
 
 import jax
 import numpy as np
 
+from _receipt_hygiene import _assert_no_private_strings, _reject_non_rfc8259_constant
 from jaxfne import RuntimeConfig, Simulation, configuration, construct
 from jaxfne.emitters import simulate_edge_recurrent_izhikevich, simulate_eig_izhikevich
 
@@ -33,21 +33,6 @@ def _build_model(n_neurons: int = 32):
         .probe(name="p", n_contacts=4)
     )
     return construct(cfg)
-
-
-_LOCAL_PATH_RE = re.compile(r"/(?:home|mnt|Users)/[^\s'\",]+|[A-Za-z]:\\")
-_JOB_LABEL_RE = re.compile(r"\blabel\s*=\s*['\"]?[^\s,;)]+", re.IGNORECASE)
-
-
-def _reject_non_rfc8259_constant(token: str) -> None:
-    raise ValueError(f"Non-RFC-8259 JSON constant rejected: {token!r}")
-
-
-def _assert_no_private_strings(text: str, label: str) -> None:
-    m_path = _LOCAL_PATH_RE.search(text)
-    assert m_path is None, f"Local filesystem path {m_path.group(0)!r} found in {label}"
-    m_lbl = _JOB_LABEL_RE.search(text)
-    assert m_lbl is None, f"Job label token {m_lbl.group(0)!r} found in {label}"
 
 
 def test_simulate_batch_zero_noise_parity_vs_serial_model_simulate():

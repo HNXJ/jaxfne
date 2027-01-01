@@ -4,7 +4,7 @@ Manuscript `artifacts/programme/paper/publication/manuscript/` against `artifact
 results.md carries its CL ids in `artifacts/programme/paper/publication/results_reconstruction/traceability/traceability_map.md`
 (sections P1-P21 of results.md; the A-1a to A-3 numbers as Q markers checked by
 `scripts/audit_results_draft.py`, 70 of 70 checks pass). `python scripts/check_manuscript_claims.py` reads
-the map: 0 unknown ids, 0 statuses outside the tier set, 13 uncited ledger ids, 0 orphan paragraphs.
+the map: as of 2026-10-28, 0 unknown ids, 0 statuses outside the tier set, 13 uncited ledger ids, 0 orphan paragraphs (superseded; see the 2027-01-01 re-check below).
 
 ## Resolved 2026-10-28 (Hamm's rulings; the 2026-10-27 list is in git history)
 
@@ -24,3 +24,12 @@ Uncited rows CL-22 to CL-34 are E2 and AT-10 claims the 0.5.5 manuscript does no
 places CL-27 and CL-29 in discussion.md:39-47, CL-28 in methods.md:141, CL-30 in supplement.md:767, CL-32 in
 discussion.md:21 and CL-33 in methods.md:238, uncited. CL-34 cites its two render receipts (UNRESOLVED: one
 render, no reproduction run).
+
+## Updated 2027-01-01 (`check_manuscript_claims.py --strict`)
+
+Historical note: the 2026-10-28 count of 13 uncited ledger ids (`CL-22`..`CL-34`) above is retained as historical context and is superseded. Re-running `python scripts/check_manuscript_claims.py --strict` against the current manuscript (6 files, 34 distinct CL ids cited) and `artifacts/publication/publication_claim_ledger.json` (34 rows; `METHOD_ONLY=3, NEGATIVE=8, SUPPORTED=15, UNRESOLVED=8`) reports:
+
+```text
+COUNTS cited_not_in_ledger=0 uncited_ledger_ids=0 status_outside_tier=0 orphan_candidates=0
+mode=strict failed=none exit=0
+```

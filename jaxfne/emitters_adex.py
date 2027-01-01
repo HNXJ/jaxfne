@@ -3384,7 +3384,6 @@ def simulate_adex_chunks(
 
     def _gen():
         state = None
-        scan_cache: dict = {}
         done = 0
         total = int(sim.n_steps)
         step_chunk = int(chunk_steps)
@@ -3398,7 +3397,6 @@ def simulate_adex_chunks(
                 record_v=record_v,
                 state=state,
                 return_state=True,
-                _scan_cache=scan_cache,
             )
             state = out["state"]
             chunk: dict[str, Any] = {

@@ -7,7 +7,7 @@ Each line has its todo row, named in the line.
 
 ## Owner-Held / Blocked Decisions
 
-- O-ARXIV arXiv preprint upload & 100/100 acceptance for `paper/source_to_field/main.pdf` + `supplement.pdf` (*JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation*, `v0.5.15` clean-checkout baseline; private-review circulation independent) | Hamm | since 2026-12-10 | closes when Hamm declares 100/100 and approves/uploads to arXiv
+- O-ARXIV arXiv preprint upload & 100/100 acceptance for `paper/source_to_field/main.pdf` + `supplement.pdf` (*JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation*, `jaxfne==0.5.19` preprint pin vs `0.5.20` published package; private-review circulation independent) | HN | since 2026-12-10 | closes when HN declares 100/100 and approves/uploads to arXiv
 - O-JOSS-PAPER1 Owner metadata (`[OWNER-FILL]` / `[OWNER-CONFIRM]` in `paper/paper.md`), final manuscript approval, `main` promotion, release tag, and JOSS submission | HN | since 2026-12-29 | closes when HN fills metadata, approves `paper/paper.md`, and authorizes release/submission
 
 ## Consumer-Ranked Active (0.5.18 — LANSA / LANSA-SCZ / SCZ / Fixation)
