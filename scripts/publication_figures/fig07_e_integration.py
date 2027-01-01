@@ -17,7 +17,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import json
 from typing import Any
 
 import matplotlib
@@ -31,6 +30,7 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Rectangle
 from _pub_figure_common import (
     ensure_publication_dirs,
     figures_match_records,
+    load_json_strict,
     repo_root,
     repo_sha,
     save_matplotlib_figure,
@@ -299,10 +299,17 @@ def draw_headline(fig) -> None:
     ax.text(0.5, 0.5, HEADLINE, ha="center", va="center", fontsize=7.5, fontweight="bold", color="#1A4A8A")
 
 
+def _checks_passed(checks: dict) -> bool:
+    return (
+        all(v is True or (isinstance(v, str) and v) for k, v in checks.items() if k != "e5_classification")
+        and checks.get("e5_classification") == "HIERARCHICAL_PROPAGATION"
+    )
+
+
 def build_semantic_audit(spec: dict, checks: dict, *, figure_sha: str, repo_head: str) -> dict:
     return {
         "schema": "jaxfne.publication.fig07_semantic_audit.v1",
-        "status": "PASSED" if all(v is True or (isinstance(v, str) and v) for k, v in checks.items() if k != "e5_classification") and checks.get("e5_classification") == "HIERARCHICAL_PROPAGATION" else "FAILED",
+        "status": "PASSED" if _checks_passed(checks) else "FAILED",
         "checkpoint": "figure_7_generation",
         "pec_panel_ids": spec["pec_panel_ids"],
         "figure_path": f"artifacts/figures/publication/{FIGURE_NAME}",
@@ -319,7 +326,7 @@ def build_receipt(spec: dict, audit: dict, *, figure_sha: str, repo_head: str) -
     return {
         "schema": "jaxfne.publication.fig07_generation_receipt.v1",
         "checkpoint": "figure_7_generation",
-        "status": "CLOSED",
+        "status": "CLOSED" if audit["status"] == "PASSED" else "FAILED",
         "write_once": True,
         "pec_panel_ids": spec["pec_panel_ids"],
         "figure_path": f"artifacts/figures/publication/{FIGURE_NAME}",
@@ -371,7 +378,7 @@ def main() -> int:
         load_fig07_evidence,
     )
 
-    spec = json.loads(SPEC_PATH.read_text())
+    spec = load_json_strict(SPEC_PATH)
     ev = load_fig07_evidence()
     h1 = e1_hierarchy_summary(ev)
     delays = e2_delay_classes(ev)
@@ -388,11 +395,13 @@ def main() -> int:
         ),
         "e3_seven_node_ownership": owner["n_nodes"] == 7 and owner["flat_indices"] == list(range(70, 77)),
         "e4_proxy_semantics_unchanged": "relative proxy" in obs["Y_status"],
-        "n0_equals_n1_all_seeds": all(
+        "n0_equals_n1_all_seeds": bool(nulls["N0_equals_N1"]) and all(
             r["N0_equals_N1_V_m_bit_exact"] and r["N0_equals_N1_spikes_bit_exact"] and r["N0_equals_N1_Q_bit_exact"]
             for r in nulls["N0_equals_N1"]
         ),
-        "h_k_n1_equals_d_all_seeds": all(r["H_K_N1_equals_D_bit_exact"] for r in nulls["H_K_N1_equals_D"]),
+        "h_k_n1_equals_d_all_seeds": bool(nulls["H_K_N1_equals_D"]) and all(
+            r["H_K_N1_equals_D_bit_exact"] for r in nulls["H_K_N1_equals_D"]
+        ),
         "e5_classification": prop["classification"],
         "all_three_seeds_represented": len(nulls["seeds"]) == 3 and nulls["seeds"] == [11, 12, 13],
         "a1_structural_fb_only": True,
@@ -403,6 +412,10 @@ def main() -> int:
         "no_predictive_coding": True,
         "receipt_driven_quantities": True,
     }
+
+    if not _checks_passed(checks):
+        print("semantic audit FAILED", checks, file=sys.stderr)
+        return 1
 
     dirs = ensure_publication_dirs()
     out_path = dirs["figures"] / FIGURE_NAME
@@ -416,11 +429,14 @@ def main() -> int:
     figure_sha = sha256_file(out_path)
     repo_head = repo_sha()
     audit = build_semantic_audit(spec, checks, figure_sha=figure_sha, repo_head=repo_head)
+    if audit["status"] != "PASSED":
+        print("semantic audit FAILED", checks, file=sys.stderr)
+        return 1
     receipt = build_receipt(spec, audit, figure_sha=figure_sha, repo_head=repo_head)
     write_json_strict(dirs["artifacts"] / "fig07_semantic_audit.json", audit)
     write_json_strict(dirs["artifacts"] / "fig07_generation_receipt.json", receipt)
     print(f"wrote: {out_path.relative_to(repo_root())}")
-    return 0 if audit["status"] == "PASSED" else 1
+    return 0
 
 
 if __name__ == "__main__":

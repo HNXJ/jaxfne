@@ -16,7 +16,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import json
 from collections import Counter
 from typing import Any
 
@@ -31,6 +30,7 @@ from matplotlib.patches import FancyArrowPatch
 from _pub_figure_common import (
     ensure_publication_dirs,
     figures_match_records,
+    load_json_strict,
     repo_root,
     repo_sha,
     save_matplotlib_figure,
@@ -53,7 +53,18 @@ SCOPE_QUALIFIER = (
 
 
 def _load_json(rel: str) -> dict:
-    return json.loads((repo_root() / rel).read_text())
+    if not isinstance(rel, str) or not rel or "\x00" in rel:
+        raise ValueError(f"invalid relative path: {rel!r}")
+    rel_path = Path(rel)
+    if rel_path.is_absolute() or ".." in rel_path.parts:
+        raise ValueError(f"path escapes repo root: {rel!r}")
+    root = repo_root().resolve()
+    target = (root / rel_path).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError as exc:
+        raise ValueError(f"resolved path escapes repo root: {rel!r} -> {target}") from exc
+    return load_json_strict(target)
 
 
 def _panel_label(ax, letter: str, title: str) -> None:
@@ -149,7 +160,11 @@ def draw_panel_c(ax, spec: dict, c3_exec: dict) -> None:
     rep = spec["representative_c3_cell"]
     frozen = c3_exec["cells"][rep["receipt_index"]]
     replay = replay_c3_cell(rep["condition_id"], rep["seed"])
-    assert replay["row"]["estimator"]["classification"] == frozen["estimator"]["classification"]
+    if replay["row"]["estimator"]["classification"] != frozen["estimator"]["classification"]:
+        raise RuntimeError(
+            "C3 replay classification mismatch: "
+            f"{replay['row']['estimator']['classification']!r} != {frozen['estimator']['classification']!r}"
+        )
 
     _panel_label(ax, "C", f"C3 prospective neural ({rep['condition_id']}, seed {rep['seed']})")
     vm = replay["V_m"]
@@ -348,7 +363,7 @@ def main() -> int:
     if not SPEC_PATH.is_file():
         print(f"missing spec: {SPEC_PATH}", file=sys.stderr)
         return 1
-    spec = json.loads(SPEC_PATH.read_text())
+    spec = load_json_strict(SPEC_PATH)
     dirs = ensure_publication_dirs()
     out_path = dirs["figures"] / FIGURE_NAME
 

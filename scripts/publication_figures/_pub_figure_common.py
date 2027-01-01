@@ -17,11 +17,23 @@ from typing import Any
 
 from jaxfne.vis.evidence_export import save_matplotlib_evidence_figure
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
-
 _REPO_ROOT = Path(__file__).resolve().parents[2]
+_jaxfne_mod = sys.modules.get("jaxfne")
+_jaxfne_file = getattr(_jaxfne_mod, "__file__", None)
+if not _jaxfne_file:
+    raise RuntimeError("P-025: expected the repo jaxfne on sys.path, got __file__=None")
+_jaxfne_resolved = Path(_jaxfne_file).resolve()
+if "site-packages" in _jaxfne_resolved.parts or "dist-packages" in _jaxfne_resolved.parts:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, not site-packages/dist-packages: {_jaxfne_resolved}"
+    )
+try:
+    _jaxfne_resolved.relative_to(_REPO_ROOT.resolve())
+except ValueError as exc:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne under {_REPO_ROOT.resolve()}, got {_jaxfne_resolved}"
+    ) from exc
+
 _PUBLICATION_ARTIFACTS = _REPO_ROOT / "artifacts" / "publication"
 _PUBLICATION_FIGURES = _REPO_ROOT / "artifacts" / "figures" / "publication"
 
@@ -33,9 +45,13 @@ def repo_root() -> Path:
 def repo_sha() -> str:
     try:
         return subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=_REPO_ROOT, text=True
+            ["git", "rev-parse", "HEAD"],
+            cwd=_REPO_ROOT,
+            text=True,
+            encoding="utf-8",
+            timeout=60,
         ).strip()
-    except (subprocess.CalledProcessError, FileNotFoundError, OSError):
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError, OSError):
         return "unknown"
 
 

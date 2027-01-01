@@ -20,7 +20,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import json
 from typing import Any
 
 import matplotlib
@@ -39,6 +38,7 @@ from _experiment_a_frozen import (
 from _pub_figure_common import (
     ensure_publication_dirs,
     figures_match_records,
+    load_json_strict,
     repo_root,
     repo_sha,
     save_matplotlib_figure,
@@ -66,7 +66,7 @@ T0_MS, T1_MS = 400.0, 900.0
 
 
 def _load_spec() -> dict[str, Any]:
-    return json.loads(SPEC_PATH.read_text())
+    return load_json_strict(SPEC_PATH)
 
 
 def _add_semantic_legend(ax, items: list[tuple[str, str]], y: float = 0.02) -> None:
@@ -373,7 +373,7 @@ def _arrow(ax, p0, p1, *, solid: bool) -> None:
         FancyArrowPatch(
             p0,
             p1,
-            arrowstyle="-|>" if solid else "-|>",
+            arrowstyle="-|>",
             mutation_scale=10,
             linewidth=style["linewidth"],
             linestyle=style["linestyle"],
@@ -392,9 +392,10 @@ def build_cross_figure_audit(
 ) -> dict[str, Any]:
     q_hashes = {m["pec_panel_id"]: m["q_hash"] for m in fig_meta}
     unique = set(q_hashes.values())
+    q_invariant = len(unique) == 1
     return {
         "schema": "jaxfne.publication.fig02_04_cross_figure_audit.v1",
-        "status": "PASSED",
+        "status": "PASSED" if q_invariant else "FAILED",
         "checkpoint": "figures_2_4_generation",
         "spec_path": "artifacts/publication/fig02_04_experiment_a_spec.json",
         "audited_at_utc": utc_now_iso(),
@@ -404,7 +405,7 @@ def build_cross_figure_audit(
             "b1_receipt": "artifacts/etudes/experiment_a/b1_canonical_receipt.json",
             "q_hash": bundle.q_hash,
         },
-        "cross_figure_q_invariant": len(unique) == 1,
+        "cross_figure_q_invariant": q_invariant,
         "q_hashes_by_figure": q_hashes,
         "neural_rerun_detected": False,
         "single_simulate_authority": "artifacts/etudes/experiment_a/b0_protocol_spec.json#causal_architecture",
@@ -492,6 +493,12 @@ def main() -> int:
         repo_head=repo_head,
     )
     cross_path = dirs["artifacts"] / "fig02_04_cross_figure_audit.json"
+    if cross_audit["status"] != "PASSED":
+        print(
+            f"cross-figure Q invariant FAILED: {cross_audit['q_hashes_by_figure']}",
+            file=sys.stderr,
+        )
+        return 1
     write_json_strict(cross_path, cross_audit)
 
     receipts = {

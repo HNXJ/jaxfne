@@ -107,8 +107,10 @@ def test_a_synthetic_vogels_nan_b_is_refused(fig07: ModuleType, tmp_path: Path) 
     synthetic = tmp_path / "vogels_nan_b.json"
     synthetic.write_text(json.dumps(vog), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="seed 4"):
+    with pytest.raises(ValueError, match="non-finite"):
         fig07.write_fig07(tmp_path / "out", vogels_path=synthetic)
+    with pytest.raises(ValueError, match="seed 4"):
+        fig07.vogels_rows(vog)
 
 
 def test_a_synthetic_vogels_nan_se_is_refused(fig07: ModuleType, tmp_path: Path) -> None:
@@ -117,8 +119,10 @@ def test_a_synthetic_vogels_nan_se_is_refused(fig07: ModuleType, tmp_path: Path)
     synthetic = tmp_path / "vogels_nan_se.json"
     synthetic.write_text(json.dumps(vog), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="seed 4"):
+    with pytest.raises(ValueError, match="non-finite"):
         fig07.write_fig07(tmp_path / "out", vogels_path=synthetic)
+    with pytest.raises(ValueError, match="seed 4"):
+        fig07.vogels_rows(vog)
 
 
 def test_empty_vogels_seeds_refused(fig07: ModuleType, tmp_path: Path) -> None:

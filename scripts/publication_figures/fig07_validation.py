@@ -20,7 +20,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from _pub_figure_common import repo_sha  # noqa: E402
+import numpy as np
+
+from _pub_figure_common import load_json_strict, repo_sha  # noqa: E402
 from _pub_semantic_styles import DASHED, SOLID  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -75,7 +77,7 @@ def pcl_rows(pcl: dict) -> list[dict]:
     for kind in ("simple", "complex"):
         field = f"t1_r_ori_{kind}"
         null99, npref99 = pcl[f"{field}_null99"], pcl[f"{field}_npref99"]
-        threshold = max(T1_FLOOR, null99, npref99)
+        threshold = float(np.max([T1_FLOOR, null99, npref99]))
         value = pcl[field]
         rows.append(_row(
             "a", "T1", field, value, threshold, ">=",
@@ -158,8 +160,8 @@ def _rel(path: Path) -> str:
 
 def write_fig07(out_dir: Path, pcl_path: Path = PCL_SCORE,
                 vogels_path: Path = VOGELS_SCORE) -> dict[str, int]:
-    pcl = json.loads(pcl_path.read_text(encoding="utf-8"))
-    vog = json.loads(vogels_path.read_text(encoding="utf-8"))
+    pcl = load_json_strict(pcl_path)
+    vog = load_json_strict(vogels_path)
     rows = pcl_rows(pcl) + vogels_rows(vog)
     out_dir.mkdir(parents=True, exist_ok=True)
     plot_f7(rows, out_dir / "F7_validation.png")

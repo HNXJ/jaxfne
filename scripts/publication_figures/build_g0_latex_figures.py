@@ -11,6 +11,7 @@ from collections import Counter, defaultdict
 import hashlib
 import json
 from pathlib import Path
+import sys
 
 import matplotlib
 matplotlib.use("Agg")
@@ -19,6 +20,14 @@ from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, Polygon
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+from _pub_figure_common import atomic_write_bytes, load_json_strict  # noqa: E402
+
 OUT_DIR = ROOT / "artifacts/programme/paper/publication/g0_latex/figures"
 V0513_RECEIPTS = ROOT / "artifacts/publication/v0513_campaign"
 
@@ -207,14 +216,14 @@ def build_fig1() -> Path:
 
 def build_fig2() -> Path:
     """Figure 2: Field generation, recording geometry, and laminar observation (canonical_source.npz)."""
-    npz = np.load(ROOT / "artifacts/etudes/experiment_a/canonical_source.npz")
-    t = npz["time_ms"]
-    win = (t >= 400.0) & (t <= 900.0)
-    tw = t[win]
-    spikes = npz["X_spikes"][win]
-    q = npz["Q"][win]
-    seed = int(npz["seed"])
-    z_pos = npz["positions"][:, 2]  # raw depth matching observe.py:44 -> proxy.py:270
+    with np.load(ROOT / "artifacts/etudes/experiment_a/canonical_source.npz", allow_pickle=False) as npz:
+        t = npz["time_ms"]
+        win = (t >= 400.0) & (t <= 900.0)
+        tw = t[win]
+        spikes = npz["X_spikes"][win]
+        q = npz["Q"][win]
+        seed = int(npz["seed"])
+        z_pos = npz["positions"][:, 2]  # raw depth matching observe.py:44 -> proxy.py:270
 
     z_c = np.linspace(0.0, 1.0, 16)
     w_proj = np.exp(-((z_c[:, None] - z_pos[None, :]) ** 2) / (2.0 * (0.10 ** 2)))
@@ -357,7 +366,7 @@ def build_fig3() -> Path:
 
 def build_fig4() -> Path:
     """Figure 4: Causal field-network interaction (two-area schematic + separated observable axes from e5 receipt)."""
-    e5 = json.loads((ROOT / "artifacts/protocol_e_integration/e5_interpretation_receipt.json").read_text(encoding="utf-8"))
+    e5 = load_json_strict(ROOT / "artifacts/protocol_e_integration/e5_interpretation_receipt.json")
     dr = e5["per_seed"][0]["Delta_R"]
     vm_vals = [
         float(dr["Delta_X_owner"]["mean_abs_V_m_deviation"]),
@@ -436,7 +445,7 @@ def build_fig4() -> Path:
 
 def build_fig5() -> Path:
     """Figure 5: Laminar cortical column (4-class+L1 anatomy, laminar profiles, 5-arm ratios, shuffle null)."""
-    p056_raw = json.loads((V0513_RECEIPTS / "p056_s08_column_receipt.json").read_text(encoding="utf-8"))
+    p056_raw = load_json_strict(V0513_RECEIPTS / "p056_s08_column_receipt.json")
     summary = p056_raw["summary"]
     contrasts = p056_raw["paired_contrasts_vs_S08"]
     per_seed = p056_raw["per_seed"]
@@ -469,8 +478,14 @@ def build_fig5() -> Path:
     s08_seeds = per_seed["S08_4class_full"]
     rate_m = [float(np.mean([s["rates_hz"][ly] for s in s08_seeds])) for ly in layers]
     rate_sd = [float(np.std([s["rates_hz"][ly] for s in s08_seeds], ddof=1)) for ly in layers]
+    def _norm_power(p_map: dict[str, float], layer: str) -> float:
+        peak = float(np.max([float(v) for v in p_map.values()]))
+        if not np.isfinite(peak) or peak <= 0.0:
+            raise ValueError(f"non-finite or non-positive peak P_8_25_hz: {peak!r}")
+        return float(p_map[layer]) / peak
+
     pow_norm = [
-        float(np.mean([s["P_8_25_hz"][ly] / max(s["P_8_25_hz"].values()) for s in s08_seeds]))
+        float(np.mean([_norm_power(s["P_8_25_hz"], ly) for s in s08_seeds]))
         for ly in layers
     ]
     x = np.arange(len(layers))
@@ -511,7 +526,7 @@ def build_fig5() -> Path:
         ax.scatter(np.full(len(r6s), x[idx] + w / 2 + 0.02), r6s, s=12, color="#004d40", zorder=5)
     p_3c_l6 = contrasts["R_L6"]["C_cellular_3class"]["p_holm"]
     # Significance bracket above max(R_L5, R_L6) on VIP->SOM arm so it never touches the bar
-    y_br = max(l5_m[1] + l5_sd[1], l6_m[1] + l6_sd[1]) + 0.35
+    y_br = float(np.max([l5_m[1] + l5_sd[1], l6_m[1] + l6_sd[1]])) + 0.35
     ax.plot([x[0] + w / 2 + 0.02, x[0] + w / 2 + 0.02, x[1] + w / 2 + 0.02, x[1] + w / 2 + 0.02],
             [y_br - 0.15, y_br, y_br, y_br - 0.15], color=RED, lw=1.1)
     ax.text((x[0] + x[1]) / 2 + w / 2 + 0.02, y_br + 0.08, f"* $p_{{\\mathrm{{Holm}}}}={p_3c_l6:.3f}$", ha="center", va="bottom", fontsize=7.0, color=RED, fontweight="bold")
@@ -548,11 +563,11 @@ def build_fig5() -> Path:
 
 def build_fig6() -> Path:
     """Figure 6: Dynamical regimes, parameter-space maps, negative outcomes, and unresolved domains."""
-    a1b = json.loads((ROOT / "artifacts/protocol_c/p2v_a1b_dynamic_search/p2v_a1b_receipt.json").read_text(encoding="utf-8"))
-    w3b = json.loads((ROOT / "artifacts/protocol_w/w3b_parameter_domain/w3b_domain_receipt.json").read_text(encoding="utf-8"))
-    d3 = json.loads((ROOT / "artifacts/protocol_d_biological_rbs/d3_interpretation_receipt.json").read_text(encoding="utf-8"))
-    h4 = json.loads((ROOT / "artifacts/protocol_h_rbd/h4_matrix/h4_interpretation_receipt.json").read_text(encoding="utf-8"))
-    v2 = json.loads((ROOT / "artifacts/e2/preregistration/E2b_confirmatory/v2_ssa_confirmatory_receipt.json").read_text(encoding="utf-8"))
+    a1b = load_json_strict(ROOT / "artifacts/protocol_c/p2v_a1b_dynamic_search/p2v_a1b_receipt.json")
+    w3b = load_json_strict(ROOT / "artifacts/protocol_w/w3b_parameter_domain/w3b_domain_receipt.json")
+    d3 = load_json_strict(ROOT / "artifacts/protocol_d_biological_rbs/d3_interpretation_receipt.json")
+    h4 = load_json_strict(ROOT / "artifacts/protocol_h_rbd/h4_matrix/h4_interpretation_receipt.json")
+    v2 = load_json_strict(ROOT / "artifacts/e2/preregistration/E2b_confirmatory/v2_ssa_confirmatory_receipt.json")
 
     fig, axes = plt.subplots(2, 2, figsize=(11.6, 6.0), constrained_layout=True)
 
@@ -566,7 +581,14 @@ def build_fig6() -> Path:
         iv = vels.index(float(p["velocity_mm_per_ms"]))
         ik = ks.index(int(p["k_neighbors"]))
         grid_r2[ik, iv] = float(np.mean([c["estimator"]["phase_fit_r2"] for c in p["cells"]]))
-    im = ax.imshow(grid_r2, aspect="auto", origin="lower", cmap="YlGnBu", vmin=0.0, vmax=max(0.5, float(grid_r2.max())))
+    im = ax.imshow(
+        grid_r2,
+        aspect="auto",
+        origin="lower",
+        cmap="YlGnBu",
+        vmin=0.0,
+        vmax=float(np.max([0.5, float(grid_r2.max())])),
+    )
     ax.set_xticks(range(len(vels)), [f"{v:.3f}" for v in vels])
     ax.set_yticks(range(len(ks)), [str(k) for k in ks])
     for ik in range(len(ks)):
@@ -643,8 +665,8 @@ def build_fig6() -> Path:
 
 def build_fig7() -> Path:
     """Figure 7: Compact computational scaling & memory boundaries (pre- vs post-optimization)."""
-    feas = json.loads((V0513_RECEIPTS / "large_n_herrera_feasibility_a03e2e8b.json").read_text(encoding="utf-8"))["runs"]
-    c02 = json.loads((V0513_RECEIPTS / "gdss_c01_c02_large_n_receipt.json").read_text(encoding="utf-8"))["runs"]
+    feas = load_json_strict(V0513_RECEIPTS / "large_n_herrera_feasibility_a03e2e8b.json")["runs"]
+    c02 = load_json_strict(V0513_RECEIPTS / "gdss_c01_c02_large_n_receipt.json")["runs"]
 
     adex_cuda = [r for r in feas if r.get("family") == "adex_edge_list" and r.get("backend") == "cuda" and r.get("status") == "OK"]
     adex_cpu = [r for r in feas if r.get("family") == "adex_edge_list" and r.get("backend") == "cpu" and r.get("status") == "OK"]
@@ -692,10 +714,10 @@ def build_fig7() -> Path:
 
 def build_figS1() -> Path:
     """Supplementary Figure S1: Verification ledger, dashboard replications, and C3/PING summaries."""
-    ledger = json.loads((ROOT / "artifacts/publication/publication_claim_ledger.json").read_text(encoding="utf-8"))["ledger"]
-    papers = json.loads((ROOT / "dashboard/data/replications.json").read_text(encoding="utf-8"))["papers"]
-    c3 = json.loads((ROOT / "artifacts/protocol_c/c3_condition_summary.json").read_text(encoding="utf-8"))
-    v1 = json.loads((ROOT / "artifacts/e2/preregistration/E2b_confirmatory/v1_ping_receipt.json").read_text(encoding="utf-8"))
+    ledger = load_json_strict(ROOT / "artifacts/publication/publication_claim_ledger.json")["ledger"]
+    papers = load_json_strict(ROOT / "dashboard/data/replications.json")["papers"]
+    c3 = load_json_strict(ROOT / "artifacts/protocol_c/c3_condition_summary.json")
+    v1 = load_json_strict(ROOT / "artifacts/e2/preregistration/E2b_confirmatory/v1_ping_receipt.json")
 
     fig, axes = plt.subplots(1, 3, figsize=(11.8, 3.8), constrained_layout=True)
 
@@ -754,8 +776,6 @@ def build_figS1() -> Path:
 
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    for stale in OUT_DIR.glob("*.pdf"):
-        stale.unlink()
     outputs = [
         build_fig1(),
         build_fig2(),
@@ -766,6 +786,10 @@ def main() -> None:
         build_fig7(),
         build_figS1(),
     ]
+    built_names = {p.name for p in outputs}
+    for stale in OUT_DIR.glob("*.pdf"):
+        if stale.name not in built_names:
+            stale.unlink()
     inputs = [
         ROOT / "artifacts/etudes/experiment_a/canonical_source.npz",
         ROOT / "artifacts/protocol_e_integration/e5_interpretation_receipt.json",
@@ -789,7 +813,10 @@ def main() -> None:
         "figures": {p.name: {"path": str(p.relative_to(ROOT)), "bytes": p.stat().st_size, "sha256": sha256_file(p)} for p in outputs},
     }
     mpath = OUT_DIR / "g0_figure_manifest.json"
-    mpath.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    atomic_write_bytes(
+        mpath,
+        (json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8"),
+    )
     print(f"Built {len(outputs)} G-0 LaTeX figures -> {OUT_DIR}")
 
 

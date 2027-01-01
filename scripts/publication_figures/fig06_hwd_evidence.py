@@ -17,7 +17,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import json
 from typing import Any
 
 import matplotlib
@@ -31,6 +30,7 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 from _pub_figure_common import (
     ensure_publication_dirs,
     figures_match_records,
+    load_json_strict,
     repo_root,
     repo_sha,
     save_matplotlib_figure,
@@ -366,7 +366,7 @@ def main() -> int:
         w3b_counts,
     )
 
-    spec = json.loads(SPEC_PATH.read_text())
+    spec = load_json_strict(SPEC_PATH)
     ev = load_fig06_evidence()
     mx = h4_primary_mx(ev)
     h3_curves = h3_memory_curves_beta_comparison(ev)
