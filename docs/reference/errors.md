@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3154 raise sites in 141 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3389 raise sites in 144 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -693,6 +693,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} does not realize Simulation.{...}; run serial simulate() instead` |
 | `ValueError` | `simulate_adex_seed_batch is only realized for emitter family 'adex'; got {...}` |
 | `ValueError` | `runtime({...}={...}) conflicts with Simulation({...}={...}): set {...} on Simulation only` |
+| `ValueError` | `intra-step fixed point reached its cap intra_step_rounds={...} with {...} undelivered same-step spik` |
 | `ValueError` | `simulate_lif_seed_batch is only realized for emitter family 'lif'; got {...}` |
 | `ValueError` | `simulate_lif_seed_batch is not realized for local_inhibition resolution {...}; run event replay thro` |
 | `ValueError` | `simulate_lif_seed_batch needs a registered hdp_rule; got hdp_rule={...}` |
@@ -951,6 +952,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} must contain only finite values` |
 | `ValueError` | `alpha must lie strictly in (0, 1); got {...}` |
 | `ValueError` | `rank_tol must be finite and non-negative; got {...}` |
+| `ValueError` | `Hessian must be real-valued` |
 | `ValueError` | `Hessian must be finite with shape ({...}, {...}); got {...}` |
 | `ValueError` | `n_samples must be a positive integer; got {...}` |
 | `ValueError` | `Specify exactly one of block_size or cluster_ids` |
@@ -960,6 +962,12 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `data must have at least 2 observations along axis 0; got shape {...}` |
 | `ValueError` | `Need at least 2 clusters/blocks to bootstrap; got {...}` |
 | `ValueError` | `fit_fn(data) returned non-finite estimate: {...}` |
+| `ValueError` | `fit_fn returned non-finite cluster bootstrap replicate at draw {...}: {...}` |
+| `ValueError` | `fit_fn returned non-finite i.i.d. bootstrap replicate at draw {...}: {...}` |
+| `ValueError` | `threshold and theta_hat must be finite; got {...}, {...}` |
+| `ValueError` | `profile_loss must contain only finite values; non-finite at indices {...}` |
+| `ValueError` | `profile_loss at nearest grid point to theta_hat ({...}) exceeds threshold ({...} > {...})` |
+| `ValueError` | `Interpolated CI is inverted: ci_low ({...}) > ci_high ({...})` |
 | `ValueError` | `dof must be a positive integer; got {...}` |
 | `ValueError` | `scale_factor must be finite and positive; got {...}` |
 | `ValueError` | `maxiter must be a positive integer; got {...}` |
@@ -992,6 +1000,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `S_I must have shape (F_freqs, N_in, N_in), got {...}` |
 | `ValueError` | `Incompatible shapes: G={...}, B={...}, S_I={...}` |
 | `ValueError` | `G_sigma frequency axis {...} != S_I {...}` |
+| `ValueError` | `Input dimensions must all be positive, got G={...}, B={...}, S_I={...}` |
 
 **`jaxfne/analysis/fisher_design.py`**
 
@@ -1001,9 +1010,12 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `theta must be a finite real array` |
 | `ValueError` | `noise_sigma must be a positive finite scalar or a length-{...} vector; got shape {...}` |
 | `ValueError` | `observable must map theta [{...}] to an array; got Jacobian shape {...}` |
+| `ValueError` | `observable must be real-valued; got complex Jacobian` |
 | `ValueError` | `observable Jacobian is not finite at theta` |
+| `ValueError` | `whitened Jacobian is not finite after dividing by noise_sigma` |
 | `ValueError` | `observables must be a non-empty sequence of callables` |
 | `ValueError` | `rank_tol must be a finite value >= 0; got {...}` |
+| `ValueError` | `whitened Jacobian is not finite after dividing by noise_sigma` |
 | `ValueError` | `reports have different parameter counts: {...} vs {...}` |
 
 **`jaxfne/analysis/granger.py`**
@@ -1018,12 +1030,21 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `granger order={...} is not realized: it takes an int >= 1` |
 | `ValueError` | `granger series (n={...}) too short for order={...}: the least-squares fit needs at least {...} post-` |
 | `ValueError` | `granger_spectral: a constant series (zero variance) has no directed spectrum; the spectra are undefi` |
-| `ValueError` | `granger freqs_hz takes a non-empty finite array` |
+| `ValueError` | `granger freqs_hz takes a non-empty 1-D finite array; got shape {...}` |
 | `ValueError` | `granger freqs_hz={...} is not realized: every entry lies in (0, Nyquist] with Nyquist={...} Hz at dt` |
+| `ValueError` | `granger VAR({...}) design matrix is rank-deficient (rank={...} < {...})` |
+| `ValueError` | `granger VAR({...}) fit is non-stationary (companion spectral radius={...} >= 1.0)` |
+| `ValueError` | `granger_spectral: residual covariance under the VAR fit is non-finite` |
 | `ValueError` | `granger_spectral: a series has zero residual variance under the VAR fit (constant or exactly predict` |
+| `ValueError` | `granger_spectral: residual covariance is singular (collinear innovations), so the directed spectra a` |
+| `ValueError` | `granger VAR({...}) transfer is ill-conditioned or singular at f={...} Hz (cond={...}): the fit is de` |
 | `ValueError` | `granger VAR({...}) transfer is singular at f={...} Hz: the fit is degenerate there (near-unit-root d` |
+| `ValueError` | `granger VAR({...}) spectral density is non-positive or non-finite at f={...} Hz` |
+| `ValueError` | `granger VAR({...}) Geweke denominator is non-positive or non-finite at f={...} Hz` |
+| `ValueError` | `granger VAR({...}) produced non-finite spectral causality at f={...} Hz` |
 | `ValueError` | `directionality shapes {...} and {...} do not broadcast` |
 | `ValueError` | `directionality inputs must stay finite` |
+| `ValueError` | `directionality inputs must be non-negative` |
 
 **`jaxfne/analysis/metrics.py`**
 
@@ -1033,26 +1054,48 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `spikes must be 2D array, got {...}D` |
 | `ValueError` | `active_fraction_threshold must be in [0,1], got {...}` |
 | `ValueError` | `spikes must be 2D array, got {...}D` |
-| `ValueError` | `bin_size_ms must be > 0, got {...}` |
-| `ValueError` | `dt_ms must be > 0, got {...}` |
+| `ValueError` | `bin_size_ms must be finite and > 0, got {...}` |
+| `ValueError` | `dt_ms must be finite and > 0, got {...}` |
 | `ValueError` | `spikes must be 2D array, got {...}D` |
-| `ValueError` | `dt_ms must be > 0, got {...}` |
-| `ValueError` | `dt_ms must be > 0, got {...}` |
-| `ValueError` | `{...} must be > 0, got {...}` |
+| `ValueError` | `dt_ms must be finite and > 0, got {...}` |
+| `ValueError` | `dt_ms must be finite and > 0, got {...}` |
+| `ValueError` | `{...} must be finite and > 0, got {...}` |
+| `ValueError` | `{...}={...} / dt_ms={...} is not finite ({...})` |
 | `ValueError` | `{...}={...} must be a positive multiple of dt_ms={...} (bin / dt = {...}, tolerance {...} relative);` |
 | `ValueError` | `spikes must be 2D [n_steps, n_neurons], got {...}D` |
 | `ValueError` | `unknown activity_regime threshold(s): {...}; known: {...}` |
 | `ValueError` | `spikes must be 2D [n_steps, n_neurons], got {...}D` |
-| `ValueError` | `dt_ms must be > 0, got {...}` |
+| `ValueError` | `dt_ms must be finite and > 0, got {...}` |
 | `ValueError` | `spikes must be 2D [n_steps, n_neurons], got {...}D` |
 | `ValueError` | `populations must be a non-empty dict of name -> neuron index array, got {...}` |
+| `ValueError` | `spikes must be 2D [n_steps, n_neurons], got {...}D` |
+| `ValueError` | `dt_ms must be finite and > 0, got {...}` |
+| `ValueError` | `spike_steps must be 1D, got {...}D` |
+| `ValueError` | `spike_steps must be strictly ascending (all ISIs > 0)` |
+| `ValueError` | `spikes must be 2D [n_steps, n_neurons], got {...}D` |
+| `ValueError` | `n_pairs must be >= 0, got {...}` |
+| `ValueError` | `spikes must be 2D [n_steps, n_neurons], got {...}D` |
+| `ValueError` | `dt_ms must be finite and > 0, got {...}` |
+| `ValueError` | `dt_ms must be finite and > 0, got {...}` |
+| `ValueError` | `window_ms must be finite and >= 0, got {...}` |
+| `ValueError` | `a and b must be 1D arrays, got {...}D and {...}D` |
+| `ValueError` | `a and b must have equal length >= 1, got {...} and {...}` |
+| `ValueError` | `cross-correlation contains non-finite values` |
+| `ValueError` | `cross-correlation is all zero; peak lag is undefined` |
 
 **`jaxfne/analysis/spectral.py`**
 
 | Class | Message |
 |---|---|
+| `ValueError` | `signal must have at least 1 timestep, got n_steps={...}` |
 | `ValueError` | `unsupported spectral window {...}; expected 'rectangular' or 'hann'` |
+| `ValueError` | `welch_numpy supports real-valued signals only` |
+| `ValueError` | `nperseg must be >= 1, got {...}` |
+| `ValueError` | `noverlap must satisfy 0 <= noverlap < nperseg ({...}), got {...}` |
 | `ValueError` | `fit_aperiodic requires at least 3 finite positive-frequency bins, got {...}` |
+| `ValueError` | `dt_s must be finite and > 0, got {...}` |
+| `ValueError` | `drop_s must be finite and >= 0, got {...}` |
+| `ValueError` | `keep_s must be finite and > 0, got {...}` |
 | `ValueError` | `lfp_sigma_ms must be finite and > 0, got {...}` |
 
 **`jaxfne/anatomy_chen2023.py`**
@@ -1465,6 +1508,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `edge_delay_steps must be >= 1; got min {...}` |
 | `ValueError` | `edge_receptor must index receptors in [0, {...}); got min {...}, max {...}` |
 | `ValueError` | `delay-0 edge arrays must be all given or all None; missing {...}` |
+| `ValueError` | `{...} must be one-dimensional, got shape {...}` |
 | `ValueError` | `{...} must be one-dimensional, got shape {...}` |
 | `ValueError` | `delay-0 edge arrays must have equal lengths; got {...}` |
 | `ValueError` | `{...} must hold integers` |
@@ -2135,6 +2179,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `coherence_bio must be finite and in [0, 1]` |
 | `ValueError` | `Provide both target_rms_mv_per_mm and model_rms_mv_per_mm, or neither` |
 | `ValueError` | `Provide either cross_to_self_ratio or coherence_bio, not both` |
+| `ValueError` | `coherence_sim must be finite and in [0, 1]` |
 | `ValueError` | `cross_to_self_ratio must be <= max(n_bio - 1, 0)` |
 | `ValueError` | `coherence_bio must be finite and in [0, 1]` |
 
@@ -2159,9 +2204,14 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `model must carry params['positions'] (a constructed jaxfne Model)` |
 | `ValueError` | `signals.sources must be [T, N], got {...}` |
 | `ValueError` | `source [T, N] and positions [N, 3] required, got {...} and {...}` |
+| `ValueError` | `positions must be finite` |
 | `ValueError` | `axis must be 0, 1 or 2, got {...}` |
-| `ValueError` | `conductivity must be > 0, got {...}` |
-| `ValueError` | `min_distance must be > 0, got {...}` |
+| `ValueError` | `conductivity must be finite and > 0, got {...}` |
+| `ValueError` | `min_distance must be finite and > 0, got {...}` |
+| `ValueError` | `electrode_xy must have shape (2,), got {...}` |
+| `ValueError` | `electrode_xy must be finite` |
+| `ValueError` | `contact_depths must be a non-empty 1D sequence, got shape {...}` |
+| `ValueError` | `contact_depths must be finite` |
 | `ValueError` | `n_columns must be >= 1, got {...}` |
 | `ValueError` | `need radius_m > 0 and 0 <= fold_amplitude_m < radius_m` |
 | `ValueError` | `max_polar_deg must be in (0, 180], got {...}` |
@@ -2223,6 +2273,12 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `n_contacts must be >= 1, got {...}` |
 | `ValueError` | `stagger_um must be finite and >= 0, got {...}` |
 | `ValueError` | `cell_xy_um must be non-empty finite [n_cells, 2], got {...}` |
+| `ValueError` | `signal must have at least 1 dimension` |
+| `ValueError` | `signal time axis (axis={...}) must be non-empty` |
+| `ValueError` | `dt_ms must be finite and strictly positive (> 0)` |
+| `ValueError` | `contact_impedance_mohm must be finite and >= 0` |
+| `ValueError` | `shunt_capacitance_pf must be finite and >= 0` |
+| `ValueError` | `input_impedance_mohm must be finite and strictly positive (> 0)` |
 
 **`jaxfne/fields/probes.py`**
 
@@ -2234,14 +2290,13 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...}({...}={...}) is not realized: the probe samples no position and applies no reference arithmeti` |
 | `ValueError` | `Probe input Q must carry representation {...}; got {...}.` |
 | `EpistemicRefusal` | `CalibrationTransform {...} must be finite; got {...}.` |
+| `EpistemicRefusal` | `CalibrationTransform {...} must be finite; got {...}.` |
 | `EpistemicRefusal` | `CalibrationTransform {...} must be positive; got {...}.` |
 | `EpistemicRefusal` | `CalibrationTransform {...} must be non-negative; got {...}.` |
 | `EpistemicRefusal` | `CalibrationTransform target_level must be CALIBRATED or REDUCED_PHYSICAL; got {...}.` |
 | `EpistemicRefusal` | `CalibrationTransform requires declared units.` |
 | `EpistemicRefusal` | `CalibrationTransform requires declared {...}.` |
-| `EpistemicRefusal` | `CalibrationTransform scale must be numeric; got {...}.` |
 | `EpistemicRefusal` | `CalibrationTransform scale must be finite and nonzero; got {...}.` |
-| `EpistemicRefusal` | `CalibrationTransform offset must be numeric; got {...}.` |
 | `EpistemicRefusal` | `CalibrationTransform offset must be finite; got {...}.` |
 | `EpistemicRefusal` | `CalibrationTransform quantity_units entries must be non-empty strings.` |
 | `EpistemicRefusal` | `AppliedCalibration cannot be constructed directly: relabel a proxy only via apply_calibration() with` |
@@ -2253,10 +2308,22 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `EpistemicRefusal` | `Proxy relabel refused: authority must be an explicit CalibrationTransform, got {...}.` |
 | `EpistemicRefusal` | `Proxy relabel refused: {...} carries no epistemic level.` |
 | `EpistemicRefusal` | `Proxy relabel refused: already {...}; re-calibration is not silent.` |
+| `EpistemicRefusal` | `Proxy relabel refused: scale/offset declared for {...} with units={...} matched no scalable field.` |
 | `EpistemicRefusal` | `Proxy relabel refused: cannot seal {...}: {...}` |
 | `ValueError` | `phi_e must be 2D (T, C); got shape {...}` |
+| `ValueError` | `field_contact_depths must be 1D (C,); got shape {...}` |
+| `ValueError` | `probe_contact_depths must be 1D (P,); got shape {...}` |
+| `ValueError` | `field_contact_depths must be non-empty.` |
+| `ValueError` | `probe_contact_depths must be non-empty.` |
 | `ValueError` | `field_contact_depths length {...} != phi_e channels {...}` |
+| `ValueError` | `field_contact_depths must be finite.` |
+| `ValueError` | `field_contact_depths must be strictly increasing.` |
+| `ValueError` | `probe_contact_depths must be finite.` |
+| `ValueError` | `phi_e must be 2D (T, C); got shape {...}` |
 | `ValueError` | `lfp_proxy_probe refuses to invent field contacts: contact_depths was given without field_contact_dep` |
+| `ValueError` | `{...} input must have at least 1 dimension; got shape {...}` |
+| `ValueError` | `{...} n_sensors must be an integer; got {...}` |
+| `ValueError` | `{...} n_sensors={...} does not match input shape[-1]={...}` |
 | `ValueError` | `orientation_convention must be 'declared' (the only supported value); got {...}` |
 | `ValueError` | `{...} must be 2D [T, K], got shape {...}` |
 | `ValueError` | `leadfield must be 2D [C, K], got shape {...}` |
@@ -2265,6 +2332,9 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `source must be 2D [T, K], got shape {...}` |
 | `ValueError` | `field_potential must be 2D [T, X], got shape {...}` |
 | `ValueError` | `Time dimension mismatch: spike_rate={...}, source={...}, field={...}` |
+| `ValueError` | `{...} must be finite; got {...}.` |
+| `ValueError` | `{...} must be non-negative; got {...}.` |
+| `ValueError` | `EMM proxy weights must have a positive finite sum; got ({...}, {...}, {...}).` |
 
 **`jaxfne/fields/proxy.py`**
 
@@ -2272,6 +2342,13 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `{...}(dtype={...}) is not realized: use 'float32' or 'float64'` |
 | `ValueError` | `{...}(dtype='float64') requested but JAX x64 is not enabled -- call jax.config.update("jax_enable_x6` |
+| `ValueError` | `positions must have shape (N, 3); got {...}` |
+| `ValueError` | `sources must have shape (T, N) matching positions N={...}; got {...}` |
+| `ValueError` | `n_contacts must be a positive integer; got {...}` |
+| `ValueError` | `width must be finite and > 0; got {...}` |
+| `ValueError` | `width must be finite and > 0; got {...}` |
+| `ValueError` | `column_height_mm must be finite and > 0; got {...}` |
+| `ValueError` | `column_height_mm must be finite and > 0; got {...}` |
 | `ValueError` | `Invalid projection mode: {...}. Must be 'row_normalize' or 'density_preserving'.` |
 | `ValueError` | `project_model_sources needs model.params['positions']; got {...} without it` |
 | `ValueError` | `sources must have shape (T, N); got {...}` |
@@ -2280,26 +2357,41 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `positions must have shape (N, 3); got {...}` |
 | `ValueError` | `non-finite diagnostic value: {...}` |
 | `ValueError` | `compute_conservation_proxy_diagnostics got a non-finite {...} array; non-finite inputs are invalid (` |
+| `ValueError` | `tau_ms must be finite and > 0; got {...}` |
+| `ValueError` | `dt_ms must be finite and >= 0; got {...}` |
 | `ValueError` | `filtered_spike_source: cell types {...} have no sign; pass cell_signs= with a sign for each (known: ` |
+| `ValueError` | `dt_ms must be finite and > 0; got {...}` |
+| `ValueError` | `dt_ms must be finite and > 0; got {...}` |
+| `ValueError` | `n_contacts must be a positive integer or None; got {...}` |
 | `ValueError` | `dt_ms must be finite and > 0; got {...}` |
 | `ValueError` | `spikes must be 2D [T, N]; got shape {...}` |
 | `ValueError` | `spikes must be non-empty; got shape {...}` |
 | `ValueError` | `spikes (shape={...}, dtype={...}) must be finite; remove NaN/Inf entries before projecting` |
 | `ValueError` | `dt_ms must be finite and > 0; got {...}` |
+| `ValueError` | `dt_ms must be finite and > 0; got {...}` |
+| `ValueError` | `x and y must be 1D series; got shapes {...} vs {...}` |
 | `ValueError` | `x and y must have equal length; got {...} vs {...}` |
 | `ValueError` | `need at least 8 samples for spectra; got {...}` |
 | `ValueError` | `cross_area_coherence inputs x and y (len={...}) must be finite; remove NaN/Inf samples before comput` |
+| `ValueError` | `n_freqs must be a positive integer; got {...}` |
+| `ValueError` | `freq_min and freq_max must be finite real numbers; got {...}, {...}` |
+| `ValueError` | `freq bounds must satisfy 0 <= freq_min < freq_max <= fs / 2 ({...}); got freq_min={...}, freq_max={.` |
 | `ValueError` | `cross_area_coherence needs T >= 288 samples for 8 Welch segments of at least 64 samples; got T = {..` |
 | `ValueError` | `cross_area_coherence needs the Welch estimate; it failed ({...}: {...}), and a single periodogram ca` |
 | `ValueError` | `W must be 2D [C, N], got {...}` |
 | `ValueError` | `source length {...} does not match W width {...}` |
 | `ValueError` | `source width {...} does not match W width {...}` |
 | `ValueError` | `source must be 1D or 2D, got {...}` |
+| `ValueError` | `phi_e_proxy must have at least 1 dimension; got shape {...}` |
+| `ValueError` | `dz must be finite and nonzero; got {...}` |
+| `ValueError` | `dz must be finite and nonzero; got {...}` |
 | `ValueError` | `cell_type length {...} does not match depth_z length {...}` |
 | `ValueError` | `sources must be 2D [T, N], got shape {...}` |
 | `ValueError` | `tau_s length {...} does not match sources width {...}` |
 | `ValueError` | `order must be a positive integer, got {...}` |
-| `ValueError` | `tau_s must be strictly positive, got range [{...}, {...}]` |
+| `ValueError` | `tau_s must be finite and strictly positive, got range [{...}, {...}]` |
+| `ValueError` | `dt_ms must be finite and > 0, got {...}` |
+| `ValueError` | `dt_ms must be finite and > 0, got {...}` |
 | `ValueError` | `total_membrane_current={...} is required for mode='total_membrane_current_proxy'; pass a non-None ar` |
 | `ValueError` | `Double-counting detected: mode='total_membrane_current_proxy' already includes synaptic_current; omi` |
 | `ValueError` | `mode='decomposed_cap_ion_plus_synaptic_proxy' requires both decomposed_cap_ion and synaptic_current;` |
@@ -2316,11 +2408,18 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `boundary must be 'mean_zero_neumann' (the only supported boundary), got {...}` |
 | `ValueError` | `gauge must be 'mean_zero' (the only supported gauge), got {...}` |
 | `ValueError` | `experimental_poisson_1d(precision='float64') requires x64 to already be enabled -- call jax.config.u` |
+| `ValueError` | `sources must be a non-empty 1D array, got shape {...}` |
 | `ValueError` | `sources must be finite` |
+| `ValueError` | `conductivity must be a scalar or 1D array of shape (N-1,)={...}, got shape {...}` |
 | `ValueError` | `conductivity array must have shape (N-1,)={...}, got {...}` |
+| `ValueError` | `precision must be 'float32' or 'float64', got {...}` |
+| `ValueError` | `experimental_poisson_1d_from_neuron_table(precision='float64') requires x64 to already be enabled --` |
+| `ValueError` | `neuron_table must be non-empty` |
+| `ValueError` | `n_bins must be an integer >= 2, got {...}` |
 | `ValueError` | `experimental_poisson_1d_from_neuron_table requires every neuron_table row to have a numeric 'z' -- g` |
-| `ValueError` | `sources length {...} must match neuron_table length {...}` |
-| `ValueError` | `z_max ({...}) must be greater than z_min ({...})` |
+| `ValueError` | `neuron_table 'z' values must be finite` |
+| `ValueError` | `sources must be 1D with length matching neuron_table length {...}, got shape {...}` |
+| `ValueError` | `z_max ({...}) must be finite and greater than finite z_min ({...})` |
 
 **`jaxfne/h3_decodability.py`**
 
@@ -2347,20 +2446,25 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `apply_drive_correction(mode='absolute') requires cfg.base_drive_by_cell_type to be an explicit dict,` |
 | `ValueError` | `Unknown mode: {...}. Choose 'multiplicative' or 'absolute'.` |
+| `ValueError` | `hdp_network.run forwards to simulate_edge_recurrent_izhikevich_hdp, which does not accept 'hdp_rule_` |
 | `ValueError` | `projection_mask needs exactly one of include / values` |
 | `ValueError` | `projection values must have shape ({...},), got {...}` |
 | `ValueError` | `projection values must be finite (got NaN/inf)` |
 | `ValueError` | `projection include must be 1-D, got shape {...}` |
+| `ValueError` | `projection include must have integer dtype, got {...}` |
+| `ValueError` | `projection include must have integer dtype, got {...}` |
 | `ValueError` | `projection indices out of range for n_edges={...}` |
 | `ValueError` | `plasticity_mask must be 1-D, got shape {...}` |
 | `ValueError` | `plasticity_mask must be finite (got NaN/inf)` |
 | `ValueError` | `enable_plasticity contradicts a present plasticity_mask; clear the mask or use disable_plasticity wi` |
+| `ValueError` | `disable_plasticity: unknown hdp_rule {...}; expected one of {...} or a registered rule` |
 | `ValueError` | `disable_plasticity: registered rule {...} has no 'k_w' coefficient; pass an explicit all-zero mask` |
 | `ValueError` | `clamp value must be a finite float, got {...}` |
 | `ValueError` | `clamp value must be a finite float, got {...}` |
 | `ValueError` | `clamp value must be a finite float, got {...}` |
 | `ValueError` | `clamp value must be a finite float, got {...}` |
 | `ValueError` | `weights {...} and mask {...} must both be 1-D with equal length` |
+| `ValueError` | `mask must be finite (got NaN/inf)` |
 
 **`jaxfne/hdp_rule.py`**
 
@@ -2368,16 +2472,19 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `HDP rule {...} declares unknown aux_layout {...}; expected one of {...}` |
 | `ValueError` | `hdp_rule {...} returned undeclared theta_targets {...}; declared: {...}` |
+| `ValueError` | `hdp_rule {...} returned dH with shape {...}, expected {...}` |
+| `ValueError` | `hdp_rule {...} returned jH with shape {...}, expected {...}` |
 | `ValueError` | `HDP rule {...} is already registered` |
 | `ValueError` | `HDP rule {...} declares unknown aux_layout {...}; expected one of {...}` |
 | `ValueError` | `HDP rule {...} declares unknown theta_targets {...}; expected subset of {...}` |
 | `ValueError` | `HDP rule {...} declares aux_coords {...} with aux_layout 'none'` |
 | `ValueError` | `HDP rule {...} declares inverted {...} {...}; expected (min, max)` |
 | `ValueError` | `unknown registered hdp_rule {...}; known: {...}` |
-| `ValueError` | `hdp_rule_params for rule {...} must be a mapping, got {...}` |
-| `ValueError` | `hdp_rule_params for rule {...} contains unrecognized keys {...}; declared params: {...}` |
+| `ValueError` | `hdp_rule_params for {...} must be a mapping, got {...}` |
+| `ValueError` | `hdp_rule_params for {...} contains unrecognized keys {...}; declared params: {...}` |
 | `ValueError` | `kernel must be 'hdp' or 'baseline', got {...}` |
 | `ValueError` | `compile_step_fn(kernel={...}) got unrecognized hdp_kwargs keys {...}; allowed: {...}` |
+| `ValueError` | `{...} must be finite and > 0, got {...}` |
 | `ValueError` | `superpose_hdp_rules({...}, ...): no components given` |
 | `ValueError` | `superpose_hdp_rules({...}, ...): duplicate components {...}; superposing a rule with itself is refus` |
 | `ValueError` | `superpose_hdp_rules({...}, ...): component {...} carries aux {...} (layout {...}); only H-only rules` |
@@ -2387,7 +2494,9 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `superpose_hdp_rules({...}, ...): components disagree on w_bounds {...}; pass w_bounds=... explicitly` |
 | `ValueError` | `hdp_rule_params for rule {...}: component {...} params must be a mapping, got {...}` |
 | `ValueError` | `hdp_rule_params for rule {...}: component {...} contains unrecognized keys {...}; declared params: {` |
-| `ValueError` | `hdp_rule {...}: component returned dH of size {...}, expected {...}` |
+| `ValueError` | `hdp_rule {...}: component {...} returned dH of size {...}, expected {...}` |
+| `ValueError` | `hdp_rule {...}: component {...} returned jH of size {...}, expected {...}` |
+| `ValueError` | `hdp_rule {...}: component {...} returned undeclared theta_targets {...}; declared: {...}` |
 | `ValueError` | `hdp_rule {...}: components disagree on d_theta {...} shape {...} vs {...}` |
 | `ValueError` | `hdp_rule {...}: components disagree on j_theta {...} shape {...} vs {...}` |
 
@@ -2400,7 +2509,9 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `normalize must be 'row' or 'none', got {...}` |
 | `ValueError` | `ephaptic_field {...} must be a finite real scalar, got a traced {...} array of shape {...}` |
 | `ValueError` | `ephaptic_field {...} must be a finite real number, got {...}` |
+| `ValueError` | `ephaptic_field {...} must be finite in {...}, got {...}` |
 | `ValueError` | `ephaptic_field {...} must be real and finite, got {...} {...}` |
+| `ValueError` | `ephaptic_field {...} must be finite in {...}, got {...}` |
 | `ValueError` | `kernel 'n' must be a non-negative integer scalar, got {...}` |
 | `ValueError` | `kernel 'weight' must be real, got complex values` |
 | `ValueError` | `kernel weight must be finite` |
@@ -2419,15 +2530,36 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 | Class | Message |
 |---|---|
-| `ValueError` | `n_macro_state must be >= 1, got {...}` |
-| `ValueError` | `delay_steps must be >= 0, got {...}` |
-| `ValueError` | `macro_stride must be >= 1, got {...}` |
+| `ValueError` | `{...} must be an integer >= {...}, got {...}` |
+| `ValueError` | `{...} must be >= {...}, got {...}` |
+| `ValueError` | `macro_state_shape {...} has product {...}, expected n_macro_state={...}` |
+| `ValueError` | `micro_mask must have shape ({...},), got {...}` |
+| `ValueError` | `target_mask must have shape ({...},), got {...}` |
+
+**`jaxfne/hdp_rules_pcl.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `pcl_stdp {...} must be a non-negative integer, got {...}` |
+| `ValueError` | `pcl_stdp {...} must be >= 0, got {...}` |
+| `ValueError` | `pcl_stdp tau must be real, got {...}` |
+| `ValueError` | `pcl_stdp tau must be real and finite > 0, got {...}` |
+| `ValueError` | `pcl_stdp tau must be finite and > 0, got {...}` |
+| `ValueError` | `pcl_stdp tau must be finite and > 0 in {...}, got {...}` |
+| `ValueError` | `pcl_stdp group must be a 1-d integer array, got {...} shape {...}` |
+| `ValueError` | `pcl_stdp group length {...} != expected {...}` |
+| `ValueError` | `pcl_stdp group must be a 1-d integer array, got {...} shape {...}` |
+| `ValueError` | `pcl_stdp group length {...} != expected {...}` |
+| `ValueError` | `pcl_stdp group ids must lie in [0, {...}), got [{...}, {...}]` |
+| `ValueError` | `pcl_stdp {...} shape {...} does not match n_edges={...}` |
+| `ValueError` | `pcl_stdp {...} must be 1-d with length {...}, got shape {...}` |
 
 **`jaxfne/hdp_rules_pkpd.py`**
 
 | Class | Message |
 |---|---|
-| `ValueError` | `pkpd_modulation requires strictly positive min_w_scale for reversible ratio updates, got {...}` |
+| `ValueError` | `pkpd_modulation requires finite, strictly positive min_w_scale for reversible ratio updates, got {..` |
+| `ValueError` | `pkpd_modulation supports 1..3-compartment rate_matrix_per_s, got K={...}` |
 
 **`jaxfne/inputs.py`**
 
@@ -2445,17 +2577,23 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `poisson XSource unit {...} is not realized: expected {...}` |
 | `ValueError` | `poisson XSource seed must be an int; got {...}` |
 | `ValueError` | `poisson XSource schedule takes (key, value) pairs; got {...}` |
+| `ValueError` | `poisson XSource schedule must not be empty; got {...}` |
+| `ValueError` | `poisson XSource schedule has duplicate keys {...}` |
 | `ValueError` | `poisson XSource schedule has unknown keys {...}; expected a subset of {...}` |
 | `ValueError` | `poisson XSource schedule {...} is not realized: 'amplitude' carries the current-route mapping, alone` |
 | `ValueError` | `poisson XSource counts={...} must be a positive integer` |
 | `ValueError` | `poisson XSource amplitude={...} takes a finite real number` |
 | `ValueError` | `poisson XSource schedule {...} is not realized: the AdEx mapping carries exactly {...}` |
-| `ValueError` | `poisson XSource n_sources={...} must be an int >= 1` |
+| `ValueError` | `poisson XSource schedule {...} is not realized: AdEx optional keys {...} require {...}` |
 | `ValueError` | `poisson XSource n_sources={...} must be an int >= 1` |
 | `ValueError` | `poisson XSource weight_nS={...} must be >= 0` |
 | `ValueError` | `poisson XSource mechanism={...} must be a non-empty string` |
-| `ValueError` | `poisson XSource delay_ms={...} takes a finite real number` |
+| `ValueError` | `poisson XSource delay_ms={...} takes a finite real number >= 0` |
+| `ValueError` | `poisson XSource target_layers={...} must be a non-empty tuple of non-empty strings` |
+| `ValueError` | `poisson XSource same_step={...} must be True when declared` |
+| `ValueError` | `poisson XSource target_compartment={...} must be a non-empty string` |
 | `ValueError` | `poisson XSource schedule {...} declares one window bound without the other; declare t_start_ms and t` |
+| `ValueError` | `poisson XSource window {...} takes finite bounds >= 0 in ms` |
 | `ValueError` | `poisson XSource window {...} takes finite bounds >= 0 in ms` |
 | `ValueError` | `poisson XSource t_start_ms={...} must be below t_stop_ms={...}` |
 | `ValueError` | `drive(baseline_drive_by_cell_type={{...}: {...}}) is not realized: it takes a finite real number` |
@@ -2468,6 +2606,32 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `poisson_drive {...} declares keys {...} the current route does not consume: it reads only {...} (no ` |
 | `ValueError` | `Simulation(poisson_drive=[...]) (a list of per-population drives) is realized only on the lif route ` |
 | `ValueError` | `poisson_drive target_layers={...} must be a non-empty list of layer names` |
+| `ValueError` | `poisson XSource rate_schedule_hz={...} must be a non-empty tuple of summary pairs` |
+| `ValueError` | `poisson XSource rate_schedule_hz={...} has duplicate summary keys` |
+| `ValueError` | `poisson XSource rate_schedule_hz has unknown summary keys {...}` |
+| `ValueError` | `poisson XSource rate_schedule_hz={...} is missing 'mean'` |
+| `ValueError` | `poisson XSource rate_schedule_hz n_steps={...} must be an int >= 1` |
+| `ValueError` | `poisson XSource rate_schedule_hz {...}={...} must be a finite real number >= 0` |
+| `ValueError` | `poisson XSource rate_schedule_hz min={...} must be <= max={...}` |
+| `ValueError` | `poisson_drive rate_schedule_hz summary has unknown keys {...}` |
+| `ValueError` | `poisson_drive rate_schedule_hz={...} is missing 'mean'` |
+| `ValueError` | `poisson_drive rate_schedule_hz n_steps={...} must be an int >= 1` |
+| `ValueError` | `poisson_drive rate_schedule_hz {...}={...} must be a finite real number >= 0` |
+| `ValueError` | `poisson_drive rate_schedule_hz min={...} must be <= max={...}` |
+| `ValueError` | `poisson_drive rate_schedule_hz={...} must be a non-empty schedule array or summary mapping` |
+| `ValueError` | `poisson_drive rate_schedule_hz={...} must be a non-empty numeric 1-D or 2-D schedule` |
+| `ValueError` | `poisson_drive rate_schedule_hz={...} must hold finite real values >= 0` |
+| `ValueError` | `poisson_drive rate_schedule_hz={...} must be a non-empty 1-D [n_steps] or 2-D [n_steps, M] array` |
+| `ValueError` | `poisson_drive rate_schedule_hz={...} must hold finite values >= 0` |
+| `ValueError` | `poisson_drive {...} declares one window bound without the other; declare t_start_ms and t_stop_ms to` |
+| `ValueError` | `poisson_drive window {...} takes finite bounds >= 0 in ms` |
+| `ValueError` | `poisson_drive window {...} takes finite bounds >= 0 in ms` |
+| `ValueError` | `poisson_drive t_start_ms={...} must be below t_stop_ms={...}` |
+| `ValueError` | `poisson_drive weight_nS={...} must be a finite real number >= 0` |
+| `ValueError` | `poisson_drive mechanism={...} must be a non-empty string` |
+| `ValueError` | `poisson_drive delay_ms={...} must be a finite real number >= 0` |
+| `ValueError` | `poisson_drive same_step={...} must be True when declared` |
+| `ValueError` | `poisson_drive target_compartment={...} must be a non-empty string` |
 | `ValueError` | `poisson_drive rate_hz={...} must name at least one rate` |
 | `ValueError` | `poisson_drive rate_hz={...} must hold rates >= 0` |
 | `ValueError` | `poisson_drive rate_hz={...} must hold distinct rates` |
@@ -2483,9 +2647,16 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `poisson_drive rate_hz={...} must be >= 0` |
 | `ValueError` | `poisson_drive amplitude={...} takes a finite real number` |
 | `ValueError` | `poisson_drive seed={...} must be an int` |
+| `ValueError` | `poisson_drive {...} declares rate_schedule_hz in place of rate_hz: pass one or the other, never both` |
 | `ValueError` | `poisson_drive {...} is missing keys {...}` |
 | `ValueError` | `poisson_drive target_cell_types={...} must be a non-empty list of cell types` |
+| `ValueError` | `poisson_drive n_sources={...} must be an int >= 1` |
+| `ValueError` | `poisson_drive seed={...} must be an int` |
+| `ValueError` | `poisson_drive rate_hz={...} must be a finite real number >= 0` |
 | `ValueError` | `recorded poisson_drive list element {...} is not a receipt mapping` |
+| `ValueError` | `recorded poisson_drive receipt with 'entries' has unexpected keys {...}` |
+| `ValueError` | `recorded poisson_drive 'entries' must be a non-empty list of receipt mappings; got {...}` |
+| `ValueError` | `recorded poisson_drive entry {...} is not a receipt mapping` |
 
 **`jaxfne/intervene.py`**
 
@@ -2529,8 +2700,13 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | Class | Message |
 |---|---|
 | `ValueError` | `istdp_vogels2011 eta must be a finite float >= 0; got {...}` |
+| `ValueError` | `istdp_vogels2011 eta must be a finite float >= 0; got {...}` |
+| `ValueError` | `istdp_vogels2011 tau_stdp_ms must be a finite float > 0; got {...}` |
 | `ValueError` | `istdp_vogels2011 tau_stdp_ms must be a finite float > 0; got {...}` |
 | `ValueError` | `istdp_vogels2011 rho0_hz must be a finite float >= 0; got {...}` |
+| `ValueError` | `istdp_vogels2011 rho0_hz must be a finite float >= 0; got {...}` |
+| `ValueError` | `istdp_vogels2011 derived alpha must be finite; got {...} from rho0_hz={...}, tau_stdp_ms={...}` |
+| `ValueError` | `istdp_plasticity_mask needs two 1-D per-edge boolean arrays of equal length; got dtypes {...} and {.` |
 | `ValueError` | `istdp_plasticity_mask needs two 1-D per-edge boolean arrays of equal length; got shapes {...} and {.` |
 | `ValueError` | `istdp_plasticity_mask selected no edge ({...} edges, 0 plastic): declare the I-to-E edges or drop th` |
 
@@ -2704,6 +2880,8 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `c_eps must be finite and >= 0.0, got {...}` |
 | `ValueError` | `grad_mode='regularized' requires c_eps > 0.0` |
 | `ValueError` | `c_eps must be 0.0 when grad_mode={...}, got {...}` |
+| `ValueError` | `ec50 must be finite and strictly positive, got {...}` |
+| `ValueError` | `hill_n must be finite and strictly positive, got {...}` |
 | `ValueError` | `mode must be 'multiplicative' or 'additive', got {...}` |
 
 **`jaxfne/neuronal_tensor.py`**
@@ -2915,20 +3093,50 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 | Class | Message |
 |---|---|
+| `ValueError` | `{...} must be a non-empty 1-D array; got shape {...}` |
+| `ValueError` | `readout['alpha_beta'] shape {...} does not match target_alpha_beta shape {...}` |
+| `ValueError` | `readout['gamma'] shape {...} does not match target_gamma shape {...}` |
+| `ValueError` | `readout['alpha_beta'] shape {...} does not match readout['gamma'] shape {...}` |
+| `ValueError` | `Spectrolaminar similarity must be finite; got {...}` |
+| `ValueError` | `spikes must be a 2-D array [T, N]; got shape {...}` |
+| `ValueError` | `spikes must contain only finite values` |
+| `ValueError` | `bin_ms must be finite and > 0; got {...}` |
+| `ValueError` | `dt_ms must be finite and > 0; got {...}` |
+| `ValueError` | `bin_steps must be >= 1; got bin_steps={...} for bin_ms={...}, dt_ms={...}` |
+| `ValueError` | `Non-finite synchrony value computed: {...}` |
+| `ValueError` | `Non-finite synchrony value computed: {...}` |
 | `ValueError` | `Unknown synchrony method: method={...}; expected 'mean_pairwise_correlation' or 'variance'` |
 | `ValueError` | `relative_standard_error must lie in (0, 1); got {...}` |
+| `ValueError` | `null_n_samples must be an integer >= 1 when nulls is non-empty; got {...}` |
+| `ValueError` | `Unknown null type(s): {...}; expected one of {...}` |
 | `ValueError` | `null normalization requires at least {...} valid null samples to estimate sigma; {...} of {...} surv` |
-| `ValueError` | `null distribution is degenerate (sigma = {...}) over {...} valid samples, so the z-score is undefine` |
 | `ValueError` | `null normalization requires at least {...} valid null samples (caller-declared minimum); {...} of {.` |
+| `ValueError` | `null distribution is degenerate (sigma = {...}) over {...} valid samples, so the z-score is undefine` |
+| `ValueError` | `synchrony_threshold must be finite; got {...}` |
+| `ValueError` | `Synchrony metric {...} returned non-finite value: {...}` |
 
 **`jaxfne/optim/agsdr.py`**
 
 | Class | Message |
 |---|---|
 | `ValueError` | `step_agsdr_transform: unknown hyperparameter(s) {...}; this kernel reads only ['eta']` |
+| `ValueError` | `{...} must be a finite float, not bool` |
+| `ValueError` | `{...} must be a finite float, got {...}` |
+| `ValueError` | `{...} must be finite, got {...}` |
+| `ValueError` | `{...} must be {...} {...}, got {...}` |
+| `ValueError` | `{...} must be {...} {...}, got {...}` |
+| `ValueError` | `{...} must be a positive int, not bool` |
+| `ValueError` | `{...} must be a positive int, got {...}` |
+| `ValueError` | `{...} must be a positive int, got {...}` |
 | `ValueError` | `Unknown AGSDR mode {...}; expected one of {...}` |
-| `ValueError` | `k_aux and k_alpha must be >= 1, got k_aux={...}, k_alpha={...}` |
 | `ValueError` | `Invalid k_min/k_max: {...}/{...}` |
+
+**`jaxfne/optim/bounds.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `enforce_parameter_bounds bounds must not contain NaN` |
+| `ValueError` | `enforce_parameter_bounds requires lows <= highs` |
 
 **`jaxfne/optim/core.py`**
 
@@ -2936,14 +3144,20 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `Unknown optimizer={...}; expected one of 'AGSDR', 'GSDR', 'RANDOM_SEARCH', 'OPTAX_ADAM', 'OPTAX_ADAM` |
 | `ValueError` | `agsdr_optax_transform requires aux_updates which Model.tune() does not wire; call tx.update(updates,` |
+| `ValueError` | `bounds must be finite; got {...}` |
+| `ValueError` | `exploration must be finite and >= 0; got {...}` |
 | `ValueError` | `parameter_bounds must be non-empty dict` |
 | `ValueError` | `n_generations and n_population must be >= 1` |
+| `ValueError` | `alpha must be finite and in [0, 1]; got {...}` |
+| `ValueError` | `exploration must be finite and >= 0; got {...}` |
 | `ValueError` | `parameter {...} needs a (lo, hi) or (lo, hi, scale) bound; got {...}` |
 | `ValueError` | `parameter {...} needs a (lo, hi) or (lo, hi, scale) bound; got {...}` |
 | `ValueError` | `parameter {...} has unknown bound scale {...}; expected "linear" or "log"` |
 | `ValueError` | `log-scale bounds for parameter {...} need finite 0 < lo < hi; got {...}` |
 | `ValueError` | `non-finite bounds for parameter {...}: {...}` |
 | `ValueError` | `degenerate bounds for parameter {...}: {...}` |
+| `ValueError` | `bounds for parameter {...} collapse to zero span or overflow in {...}; widen the bounds or enable ja` |
+| `ValueError` | `initial value for parameter {...} must be finite; got {...}` |
 | `ValueError` | `log-scale initial value for parameter {...} must be > 0; got {...}` |
 | `ValueError` | `evaluate_batch_fn returned {...} scores for {...} candidates` |
 
@@ -2951,9 +3165,11 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 | Class | Message |
 |---|---|
+| `ValueError` | `shift_steps must be a positive int, not bool` |
 | `ValueError` | `pre and post must be non-empty` |
 | `ValueError` | `smooth_k must be a positive int, not bool` |
 | `ValueError` | `step_gsdr_transform: unknown hyperparameter(s) {...}; this kernel reads only ['eta']` |
+| `ValueError` | `checkpoint_n must be a positive int, not bool` |
 | `ValueError` | `GSDR-MCDP transform requires explicit PRNG key` |
 
 **`jaxfne/optim/gsgd.py`**
@@ -2990,10 +3206,11 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `matrix tune with an inner optimizer refuses a placeholder emitter.W (recurrent_backend='edge_list'):` |
 | `ValueError` | `declared matrix parameters overlap on entries whose scale bounds have no common value; the refined W` |
-| `ValueError` | `learning_rate must be > 0; got {...}: a zero step returns the initial value as tuned and a negative ` |
+| `ValueError` | `learning_rate must be finite and > 0; got {...}: a zero step returns the initial value as tuned and ` |
 | `ValueError` | `source_scale gradient loop reads no seed of its own: seed={...} applies only to the default simulati` |
 | `ValueError` | `scalar soft-rate gradient loop reads no seed of its own: seed={...} applies only to the default simu` |
 | `ValueError` | `Differentiable tuning of {...} is not supported for edge_list-authoritative models (placeholder emit` |
+| `ValueError` | `bounds must satisfy lower <= upper; got bounds={...}` |
 
 **`jaxfne/optim/sdr.py`**
 
@@ -3005,11 +3222,20 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 | Class | Message |
 |---|---|
+| `ValueError` | `{...} must be a finite float, not bool` |
+| `ValueError` | `{...} must be a finite float, got {...}` |
+| `ValueError` | `{...} must be finite, got {...}` |
+| `ValueError` | `{...} must be {...} {...}, got {...}` |
+| `ValueError` | `{...} must be {...} {...}, got {...}` |
+| `ValueError` | `{...} must be a positive int, not bool` |
+| `ValueError` | `{...} must be a positive int, got {...}` |
+| `ValueError` | `{...} must be a positive int, got {...}` |
 | `ValueError` | `sdr_transform: {...}={...} is not consumed by this transform; only the default {...} is accepted` |
 | `ValueError` | `SDR transform requires explicit PRNG key (key=jax.random.PRNGKey(...))` |
 | `ValueError` | `gsdr_transform: checkpoint_n_steps={...} is not consumed by this transform; only the default 50 is a` |
 | `ValueError` | `GSDR transform requires explicit PRNG key` |
 | `ValueError` | `agsdr_transform: checkpoint_n_steps={...} is not consumed by this transform; only the default 50 is ` |
+| `ValueError` | `alpha_min ({...}) must be <= alpha_max ({...})` |
 | `ValueError` | `AGSDR transform requires explicit PRNG key` |
 
 **`jaxfne/paradigm.py`**
@@ -3222,6 +3448,17 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} return_state must be a bool; got {...}` |
 | `ValueError` | `{...} ns/nc must be >= 1; got {...}/{...}` |
 | `ValueError` | `{...} lif_simple and lif_complex must be given together: a partial per-NeuronType emitter declaratio` |
+
+**`jaxfne/plasticity.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `STDPPlasticityConfig.{...} must be a finite real scalar; got {...}.` |
+| `ValueError` | `STDPPlasticityConfig.tau_plus must be > 0; got {...}.` |
+| `ValueError` | `STDPPlasticityConfig.tau_minus must be > 0; got {...}.` |
+| `ValueError` | `STDPPlasticityConfig requires w_min <= w_max; got w_min={...}, w_max={...}.` |
+| `ValueError` | `stdp_weight_update requires a square 2-D weight matrix W; got shape {...}.` |
+| `ValueError` | `stdp_weight_update requires finite real w_min <= w_max; got w_min={...}, w_max={...}.` |
 
 **`jaxfne/protocol_c/c3_execution.py`**
 
@@ -3559,7 +3796,13 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 | Class | Message |
 |---|---|
+| `ValueError` | `triangular_drive {...} must be a finite real scalar; got {...}.` |
+| `ValueError` | `triangular_drive duration_ms must be > 0; got {...}.` |
+| `ValueError` | `triangular_drive dt_ms must be > 0; got {...}.` |
+| `ValueError` | `triangular_drive freq_hz must be > 0; got {...}.` |
+| `ValueError` | `triangular_drive duration_ms / dt_ms must be finite; got duration_ms={...}, dt_ms={...}.` |
 | `ValueError` | `duration_ms={...} is not a whole number of dt_ms={...} steps: the drive would silently drop the rema` |
+| `ValueError` | `triangular_drive requires at least 1 step (duration_ms={...}, dt_ms={...}).` |
 
 **`jaxfne/streaming.py`**
 
@@ -3567,12 +3810,19 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `std_u_dep={...} requires a 7-tuple state including presynaptic resource x.` |
 | `ValueError` | `Expected 6- or 7-tuple state, got length {...}.` |
+| `ValueError` | `dt_ms={...} must be finite and > 0.0.` |
 | `ValueError` | `dt_ms={...} exceeds SYN_TAU_MS={...} (minor batch): the synaptic decay factor (1 - dt/tau) would go ` |
+| `ValueError` | `{...}={...} must be finite and > 0.0.` |
 | `ValueError` | `dt_ms={...} exceeds {...}={...}: the STDP trace decay factor (1 - dt/tau) would go negative.` |
+| `ValueError` | `downsample_factor={...} must be a positive integer.` |
+| `ValueError` | `chunk_size_ms={...} must be finite and > 0.0.` |
 | `ValueError` | `std_u_dep={...} must be finite and in [0.0, 1.0).` |
 | `ValueError` | `std_tau_rec_ms={...} must be finite and > 0.0 when STD is active.` |
 | `ValueError` | `std_x_init must be 1D with shape ({...},), got shape {...}.` |
 | `ValueError` | `std_x_init values must all be finite and in [0.0, 1.0].` |
+| `ValueError` | `stim_drive must have at least 1 time step, got shape {...}.` |
+| `ValueError` | `noise shape {...} must match stim_drive shape {...}.` |
+| `ValueError` | `chunk_size_ms={...} maps to {...} steps at dt_ms={...}; must be >= 1.` |
 
 **`jaxfne/tasks/_registry.py`**
 

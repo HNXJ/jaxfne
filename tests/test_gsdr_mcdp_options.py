@@ -79,7 +79,11 @@ def _default_digest():
 
 def test_defaults_reproduce_old_trajectory_bit_for_bit():
     pytest.importorskip("optax")
-    digest, resets, accepted_values = _default_digest()
+    from jaxfne._runtime_config import _device_scope
+
+    # DEFAULT_TRAJECTORY_SHA256 was recorded on CPU float32; GPU float32 rounds differently.
+    with _device_scope("cpu"):
+        digest, resets, accepted_values = _default_digest()
     assert resets > 0 and len(accepted_values) > 3  # resets happen and `a` moves
     assert digest == DEFAULT_TRAJECTORY_SHA256
 

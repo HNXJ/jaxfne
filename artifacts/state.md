@@ -9,6 +9,10 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Works (with evidence)
 
+- **Post-`v0.5.20` `dev` head `ded3462c` (`2027-01-01`; `main` untouched at `e8f28fb5`):**
+  - Hardening and cache migrations landed across `104f03a1..ded3462c`: `_SHARED_COMPILED_CACHE` for `simulate_batch` / `_run_cached_lax_map` / candidate batch (`595c4e1e`), AdEx delay-0 tracer guards (`6e6e70e9`), and numerical/validation/AD-safety guards across `analysis/`, `fields/`, `optim/`, `streaming.py`, `objectives.py`, `plasticity.py`, `istdp_vogels2011.py`, `stimulus.py`, `inputs.py`, `multiscale/pkpd.py`, `hdp_network.py`, `hdp_rule.py`, and `hdp_rules_*`.
+  - Closing docs/index/verification refresh (this commit): regenerated `docs/reference/errors.md` (`3,154/141 -> 3,389/144`), synced `docs/reference/api/readout/objectives.md` (`synchrony_bin_ms`, `synchrony_dt_ms`) and `docs/reference/changelog.md` (`## [Unreleased]`), and scoped `tests/test_gsdr_mcdp_options.py::test_defaults_reproduce_old_trajectory_bit_for_bit` to `_device_scope("cpu")` so GPU runs match the CPU-recorded `DEFAULT_TRAJECTORY_SHA256`.
+
 - **Post-`v0.5.20` `dev` head `b9ba5b14` (`2027-01-01`, 72 seals / B18-J–B58-J; `main` untouched at `e8f28fb5`):**
   - `b9ba5b14` regenerated `docs/reference/errors.md` to `3154` raise sites in `141` modules (from `3134`).
   - Shared-cache migrations landed for `_simulate_lif` (`1a3a58b3`), `_simulate_adex` / `_simulate_adex2comp` (`d9ddf0f2`), and `_simulate_izhikevich_event` / `_homeo_packed` / `_hdp_packed` (`163bdcd6`).

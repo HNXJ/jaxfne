@@ -149,6 +149,15 @@ obj = jtfne.rate_synchrony_targets(target_rate_hz=5.0, synchrony_weight=0.5)
 result = model.tune(obj, optimizer="AGSDR", steps=50)
 ```
 
+## Spectrolaminar objective
+
+`spectrolaminar_objective` and `spectrolaminar_objective_factory` evaluate
+alpha/beta and gamma profiles against target profiles with optional null
+distributions and synchrony gating. Both accept `synchrony_bin_ms: float = 5.0`
+and `synchrony_dt_ms: float = 0.1`, forwarding them to
+`compute_synchrony_metric` for spike-binning window width and simulation step
+size (ms).
+
 ## Result object
 
 `TuneResult` exposes:
