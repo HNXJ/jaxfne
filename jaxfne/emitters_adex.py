@@ -2566,6 +2566,254 @@ def simulate_adex(
     return result
 
 
+class _IdentityRef:
+    """Hashable static wrapper keyed by object identity while retaining a strong reference."""
+
+    __slots__ = ("obj",)
+
+    def __init__(self, obj: Any) -> None:
+        self.obj = obj
+
+    def __hash__(self) -> int:
+        return id(self.obj)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _IdentityRef) and self.obj is other.obj
+
+
+def _freeze_rule_params(rule_params: Mapping[str, Any]) -> tuple[Any, tuple[Any, ...]]:
+    """Split ``rule_params`` into a hashable static template and explicit array leaves."""
+    arrays: list[Any] = []
+
+    def _freeze(val: Any) -> Any:
+        if val is None or isinstance(val, (bool, int, str, bytes)):
+            return ("_scalar", type(val), val)
+        if isinstance(val, float):
+            if math.isnan(val):
+                return ("_nan", float)
+            return ("_scalar", float, val)
+        if isinstance(val, complex):
+            return (
+                "_complex",
+                complex,
+                "_nan" if math.isnan(val.real) else val.real,
+                "_nan" if math.isnan(val.imag) else val.imag,
+            )
+        if isinstance(val, (jax.Array, np.ndarray)) or _is_traced(val):
+            idx = len(arrays)
+            arrays.append(jnp.asarray(val) if isinstance(val, np.ndarray) else val)
+            return ("_arr", idx)
+        if isinstance(val, np.generic):
+            item = val.item()
+            if isinstance(item, float) and math.isnan(item):
+                return ("_np_nan", type(val))
+            if isinstance(item, complex):
+                return (
+                    "_np_complex",
+                    type(val),
+                    "_nan" if math.isnan(item.real) else item.real,
+                    "_nan" if math.isnan(item.imag) else item.imag,
+                )
+            return ("_np_scalar", type(val), item)
+        if isinstance(val, Mapping):
+            items = sorted(val.items(), key=lambda kv: (type(kv[0]).__qualname__, repr(kv[0])))
+            return ("_map", tuple((k, _freeze(v)) for k, v in items))
+        if isinstance(val, tuple):
+            return ("_tuple", tuple(_freeze(x) for x in val))
+        if isinstance(val, list):
+            return ("_list", tuple(_freeze(x) for x in val))
+        try:
+            hash(val)
+        except TypeError:
+            return ("_id", _IdentityRef(val))
+        return ("_obj", val)
+
+    return _freeze(rule_params), tuple(arrays)
+
+
+def _thaw_rule_params(spec: Any, arrays: tuple[Any, ...]) -> Any:
+    """Reconstruct ``rule_params`` from the static template and dynamic array leaves."""
+    tag = spec[0]
+    if tag in ("_scalar", "_obj"):
+        return spec[-1]
+    if tag == "_nan":
+        return float("nan")
+    if tag == "_complex":
+        re = float("nan") if spec[2] == "_nan" else spec[2]
+        im = float("nan") if spec[3] == "_nan" else spec[3]
+        return complex(re, im)
+    if tag == "_arr":
+        return arrays[spec[1]]
+    if tag == "_np_nan":
+        return spec[1]("nan")
+    if tag == "_np_complex":
+        re = float("nan") if spec[2] == "_nan" else spec[2]
+        im = float("nan") if spec[3] == "_nan" else spec[3]
+        return spec[1](complex(re, im))
+    if tag == "_np_scalar":
+        return spec[1](spec[2])
+    if tag == "_map":
+        return {k: _thaw_rule_params(v, arrays) for k, v in spec[1]}
+    if tag == "_tuple":
+        return tuple(_thaw_rule_params(x, arrays) for x in spec[1])
+    if tag == "_list":
+        return [_thaw_rule_params(x, arrays) for x in spec[1]]
+    if tag == "_id":
+        return spec[1].obj
+    raise AssertionError(f"unknown frozen rule_params tag {tag!r}")
+
+
+class _AdExHDPScanConfig(NamedTuple):
+    """Hashable static configuration for the hoisted ``_run_adex_hdp_scan`` kernel."""
+
+    N: int
+    R: int
+    L: int
+    M: int
+    E: int
+    n_steps: int
+    dt_ms: float
+    step_order: str
+    record_w_trace: bool
+    has_ext: bool
+    d_ext: int
+    rec_ext: int
+    ext_lam_mode: str
+    window: tuple[int, int] | None
+    use_b: bool
+    has_plastic_mask: bool
+    dtype: Any
+    hdp_rule: str
+    descriptor_ref: _IdentityRef
+    rule_step_ref: _IdentityRef
+    rule_params_spec: Any
+
+
+class _AdExHDPScanConsts(NamedTuple):
+    """Explicit traced array inputs for :func:`_run_adex_hdp_scan` (never closed over)."""
+
+    param_arrays: tuple[jax.Array, ...]
+    decay_j: jax.Array
+    rev_j: jax.Array
+    I_const: jax.Array
+    pre_j: jax.Array
+    post_j: jax.Array
+    seg_j: jax.Array
+    lag_j: jax.Array
+    targets_j: jax.Array | None
+    w_ext_j: jax.Array | None
+    lam_f: jax.Array | None
+    lam_1d: jax.Array | None
+    lam_2d: jax.Array | None
+    rule_base: Any
+    plastic_edge: jax.Array | None
+    rule_params_arrays: tuple[Any, ...]
+
+
+@functools.partial(jax.jit, static_argnums=(0,))
+def _run_adex_hdp_scan(
+    cfg: _AdExHDPScanConfig,
+    consts: _AdExHDPScanConsts,
+    carry0,
+    I_all,
+):
+    """Module-level jitted scan kernel for :func:`simulate_adex_hdp_registered`.
+
+    Every array input arrives through ``consts``, ``carry0``, or ``I_all``, and every
+    control-flow/shape choice plus rule identity lives in the hashable ``cfg``, so
+    repeated calls hit JAX's in-memory compilation cache without closing over or
+    retaining stale runtime arrays.
+    """
+    from ._hdp_family_kernel import apply_registered_rule_update
+
+    N = cfg.N
+    R = cfg.R
+    L = cfg.L
+    M = cfg.M
+    E = cfg.E
+    dt_ms = cfg.dt_ms
+    step_order = cfg.step_order
+    dtype = cfg.dtype
+    params = AdExParams(*consts.param_arrays, labels=())
+    descriptor = cfg.descriptor_ref.obj
+    rule_step = cfg.rule_step_ref.obj
+    rule_params = _thaw_rule_params(cfg.rule_params_spec, consts.rule_params_arrays)
+    dt_arr = jnp.asarray(dt_ms, dtype=dtype)
+    u_zero = jnp.zeros((N,), dtype)
+    plastic_edge = consts.plastic_edge if cfg.has_plastic_mask else None
+
+    def body_hdp(carry, I_t):
+        V, w, ref, g, ring, ering, t, rkey, H, wmag, aux, bias, prev_spk = carry
+        if cfg.has_ext:
+            rkey, ks = jax.random.split(rkey)
+        I_t = consts.I_const if I_t is None else I_t
+        if E:
+            arrived = ring[(t - consts.lag_j) % L, consts.pre_j]
+            arrived_f = arrived.astype(dtype)
+            added = jax.ops.segment_sum(
+                wmag * arrived_f, consts.seg_j, num_segments=N * R
+            ).reshape(N, R)
+        else:
+            arrived_f = jnp.zeros((0,), dtype)
+            added = jnp.zeros((N, R), dtype)
+        g = g * consts.decay_j[None, :] + added
+        if cfg.has_ext:
+            earr = ering[(t - cfg.d_ext) % L]
+            g = g.at[consts.targets_j, cfg.rec_ext].add(
+                consts.w_ext_j * earr.astype(dtype)
+            )
+        I_tot = jnp.sum(g * (consts.rev_j[None, :] - V[:, None]), axis=1) + I_t
+        if cfg.use_b:
+            I_tot = I_tot + params.C_pF.astype(dtype) * bias
+        (V, w, ref), spk = adex_step((V, w, ref), I_tot, params, dt_ms, step_order)
+        spk_f = spk.astype(dtype)
+        H_next, wmag_next, aux_next, b_next = apply_registered_rule_update(
+            descriptor=descriptor,
+            rule_step=rule_step,
+            H=H,
+            aux=aux,
+            bias=bias,
+            v=V,
+            u=u_zero,
+            spikes=spk_f,
+            prev_spikes=prev_spk,
+            syn_state=wmag * arrived_f,
+            w=wmag,
+            pre=consts.pre_j,
+            post=consts.post_j,
+            exc_mask=None,
+            dt=dt_arr,
+            n_neurons=N,
+            rule_params=rule_params,
+            key=jax.random.fold_in(consts.rule_base, t),
+            pre_sp=arrived_f,
+            rule_name=cfg.hdp_rule,
+            plasticity_mask=plastic_edge,
+            dt_ms=dt_ms,
+        )
+        ring = ring.at[t % L].set(spk)
+        if cfg.has_ext:
+            if cfg.ext_lam_mode == "scalar":
+                lam_t = consts.lam_f
+            elif cfg.ext_lam_mode == "1d":
+                lam_t = consts.lam_1d[t]
+            else:
+                lam_t = consts.lam_2d[t]
+            extc = jax.random.poisson(ks, lam_t, shape=(M,)).astype(jnp.int32)
+            if cfg.window is not None:
+                t0, t1 = cfg.window
+                extc = jnp.where((t >= t0) & (t < t1), extc, jnp.zeros_like(extc))
+            ering = ering.at[t % L].set(extc)
+        carry_out = (
+            V, w, ref, g, ring, ering, t + 1, rkey,
+            H_next, wmag_next, aux_next, b_next, spk_f,
+        )
+        out = (spk, V, H_next, wmag_next) if cfg.record_w_trace else (spk, V, H_next)
+        return carry_out, out
+
+    return jax.lax.scan(body_hdp, carry0, I_all, length=cfg.n_steps)
+
+
 def simulate_adex_hdp_registered(
     params: AdExParams,
     *,
@@ -2672,7 +2920,6 @@ def simulate_adex_hdp_registered(
     without these arguments is bit-identical to the baseline.
     """
     from ._hdp_family_kernel import (  # lazy: hdp_rule owns .emitters, so top-level would cycle
-        apply_registered_rule_update,
         check_rule_family_support,
         hdp_init_carry,
         resolve_registered_rule,
@@ -2813,17 +3060,22 @@ def simulate_adex_hdp_registered(
     decay_r = np.exp(-dt_ms / tau) if decay == "exp" else 1.0 - dt_ms / tau
     decay_j = jnp.asarray(decay_r, dtype)
     rev_j = jnp.asarray(rev, dtype)
+    targets_j: jax.Array | None = None
+    w_ext_j: jax.Array | None = None
+    rec_ext = 0
+    lam_f: jax.Array | None = None
+    lam_1d: jax.Array | None = None
+    lam_2d: jax.Array | None = None
+    ext_lam_mode = "none"
     if ext is not None:
         targets_j = jnp.asarray(ext["targets"], jnp.int32)
         w_ext_j = jnp.asarray(ext["weight"], dtype)
         rec_ext = int(ext["receptor"])
         lam_kind, lam_val = ext["lambda"]
         if lam_kind == "scalar":
-            lam_f: Any = float(lam_val)
-            lam_1d = None
-            lam_2d = None
+            lam_f = jnp.asarray(float(lam_val), dtype)
+            ext_lam_mode = "scalar"
         else:
-            lam_f = None
             sched = np.asarray(lam_val, dtype=np.float64)
             if sched.ndim == 1:
                 if sched.shape[0] != n_steps:
@@ -2832,15 +3084,15 @@ def simulate_adex_hdp_registered(
                         f"({n_steps},); got {sched.shape}"
                     )
                 lam_1d = jnp.asarray(sched, dtype)
-                lam_2d = None
+                ext_lam_mode = "1d"
             else:
                 if sched.shape != (n_steps, M):
                     raise ValueError(
                         "ext_lambda schedule with per-target rates must have shape "
                         f"({n_steps}, {M}); got {sched.shape}"
                     )
-                lam_1d = None
                 lam_2d = jnp.asarray(sched, dtype)
+                ext_lam_mode = "2d"
 
     # A constant current is closed over, so no [n_steps, N] array is built for it.
     I_const = jnp.zeros((N,), dtype)
@@ -2864,8 +3116,6 @@ def simulate_adex_hdp_registered(
             raise ValueError(f"V0_mV must be None or shape ({N},); got {V0.shape}")
 
     H0, aux0, b0 = hdp_init_carry(descriptor, n_neurons=N, n_edges=E, jdtype=dtype)
-    dt_arr = jnp.asarray(dt_ms, dtype=dtype)
-    u_zero = jnp.zeros((N,), dtype)
     if hdp_key is not None:
         try:
             jax.random.split(hdp_key)
@@ -2949,73 +3199,6 @@ def simulate_adex_hdp_registered(
                     f"this network (expected {tuple(want_shape)})"
                 )
 
-    def body_hdp(carry, I_t):
-        V, w, ref, g, ring, ering, t, rkey, H, wmag, aux, bias, prev_spk = carry
-        if ext is not None:
-            rkey, ks = jax.random.split(rkey)
-        I_t = I_const if I_t is None else I_t
-        if E:
-            arrived = ring[(t - lag_j) % L, pre_j]
-            arrived_f = arrived.astype(dtype)
-            added = jax.ops.segment_sum(
-                wmag * arrived_f, seg_j, num_segments=N * R
-            ).reshape(N, R)
-        else:
-            arrived_f = jnp.zeros((0,), dtype)
-            added = jnp.zeros((N, R), dtype)
-        g = g * decay_j[None, :] + added
-        if ext is not None:
-            earr = ering[(t - d_ext) % L]
-            g = g.at[targets_j, rec_ext].add(w_ext_j * earr.astype(dtype))
-        I_tot = jnp.sum(g * (rev_j[None, :] - V[:, None]), axis=1) + I_t
-        if use_b:
-            I_tot = I_tot + params.C_pF.astype(dtype) * bias
-        (V, w, ref), spk = adex_step((V, w, ref), I_tot, params, dt_ms, step_order)
-        spk_f = spk.astype(dtype)
-        H_next, wmag_next, aux_next, b_next = apply_registered_rule_update(
-            descriptor=descriptor,
-            rule_step=rule_step,
-            H=H,
-            aux=aux,
-            bias=bias,
-            v=V,
-            u=u_zero,
-            spikes=spk_f,
-            prev_spikes=prev_spk,
-            syn_state=wmag * arrived_f,
-            w=wmag,
-            pre=pre_j,
-            post=post_j,
-            exc_mask=None,
-            dt=dt_arr,
-            n_neurons=N,
-            rule_params=rule_params,
-            key=jax.random.fold_in(rule_base, t),
-            pre_sp=arrived_f,
-            rule_name=hdp_rule,
-            plasticity_mask=plastic_edge,
-            dt_ms=float(dt_ms),
-        )
-        ring = ring.at[t % L].set(spk)
-        if ext is not None:
-            if lam_1d is None and lam_2d is None:
-                lam_t = lam_f
-            elif lam_2d is None:
-                lam_t = lam_1d[t]
-            else:
-                lam_t = lam_2d[t]
-            extc = jax.random.poisson(ks, lam_t, shape=(M,)).astype(jnp.int32)
-            if window is not None:
-                t0, t1 = window
-                extc = jnp.where((t >= t0) & (t < t1), extc, jnp.zeros_like(extc))
-            ering = ering.at[t % L].set(extc)
-        carry_out = (
-            V, w, ref, g, ring, ering, t + 1, rkey,
-            H_next, wmag_next, aux_next, b_next, spk_f,
-        )
-        out = (spk, V, H_next, wmag_next) if record_w_trace else (spk, V, H_next)
-        return carry_out, out
-
     if ext is not None:
         rkey0 = ext["key"]
         ering0 = jnp.zeros((L, M), jnp.int32)
@@ -3039,9 +3222,64 @@ def simulate_adex_hdp_registered(
     )
     if state is not None:
         carry0 = carry_from_state
+    if hdp_rule == "ephaptic_field" and all(
+        rule_params.get(k) is not None for k in ("src", "dst", "weight", "v_rest")
+    ):
+        from .hdp_rules_ephaptic import _check_id_range, _check_n, _check_weight
+        from .validation import _holds_tracer
+
+        _check_weight(rule_params["weight"])
+        _n_ep = _check_n(rule_params.get("n"))
+        if not (isinstance(_n_ep, int) and _n_ep != N):
+            for _k_ep in ("src", "dst"):
+                _ids_ep = rule_params[_k_ep]
+                if not _holds_tracer(_ids_ep):
+                    _check_id_range(_k_ep, np.asarray(_ids_ep), N, _n_ep is not None)
+    rule_params_spec, rule_params_arrays = _freeze_rule_params(rule_params)
+    scan_cfg = _AdExHDPScanConfig(
+        N=N,
+        R=R,
+        L=L,
+        M=M,
+        E=E,
+        n_steps=int(n_steps),
+        dt_ms=float(dt_ms),
+        step_order=step_order,
+        record_w_trace=bool(record_w_trace),
+        has_ext=ext is not None,
+        d_ext=d_ext,
+        rec_ext=rec_ext,
+        ext_lam_mode=ext_lam_mode,
+        window=None if window is None else (int(window[0]), int(window[1])),
+        use_b=bool(use_b),
+        has_plastic_mask=plastic_edge is not None,
+        dtype=dtype,
+        hdp_rule=str(hdp_rule),
+        descriptor_ref=_IdentityRef(descriptor),
+        rule_step_ref=_IdentityRef(rule_step),
+        rule_params_spec=rule_params_spec,
+    )
+    scan_consts = _AdExHDPScanConsts(
+        param_arrays=tuple(params[:-1]),
+        decay_j=decay_j,
+        rev_j=rev_j,
+        I_const=I_const,
+        pre_j=pre_j,
+        post_j=post_j,
+        seg_j=seg_j,
+        lag_j=lag_j,
+        targets_j=targets_j,
+        w_ext_j=w_ext_j,
+        lam_f=lam_f,
+        lam_1d=lam_1d,
+        lam_2d=lam_2d,
+        rule_base=rule_base,
+        plastic_edge=plastic_edge,
+        rule_params_arrays=rule_params_arrays,
+    )
     (Vf, wf, reff, gf, ringf, eringf, tf, rkeyf,
-     Hf, wmagf, auxf, biasf, prevf), ys = jax.lax.scan(
-        body_hdp, carry0, I_all, length=n_steps
+     Hf, wmagf, auxf, biasf, prevf), ys = _run_adex_hdp_scan(
+        scan_cfg, scan_consts, carry0, I_all
     )
     result = {
         "spikes": ys[0],
