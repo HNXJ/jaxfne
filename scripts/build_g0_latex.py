@@ -18,6 +18,71 @@ MANIFEST_PATH = LATEX_DIR / "figures" / "g0_figure_manifest.json"
 DEFAULT_OUT = Path(tempfile.gettempdir()) / "g0_manuscript_revised_2026-12-07.pdf"
 
 
+BAD_LATEX_PATTERNS = (
+    r"There were undefined references",
+    r"There were undefined citations",
+    r"Citation `[^']+' on page \d+ undefined",
+    r"Reference `[^']+' on page \d+ undefined",
+    r"LaTeX Warning: Label\(s\) may have changed",
+    r"Rerun to get cross-references right",
+    r"Missing character:",
+    r"multiply-defined",
+    r"Overfull \\hbox",
+)
+
+
+def _reject_json_constant(token: str) -> None:
+    raise ValueError(f"invalid JSON constant {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj: dict[str, object] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _load_strict_json(path: Path) -> dict:
+    data = json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_json_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+    if not isinstance(data, dict):
+        raise RuntimeError(f"Expected JSON object root in {path}, got {type(data).__name__}")
+    return data
+
+
+def _resolve_contained(root: Path, rel_path: object, label: str) -> Path:
+    if not isinstance(rel_path, str) or not rel_path:
+        raise RuntimeError(f"{label} must be a non-empty relative path string, got {rel_path!r}")
+    if "\x00" in rel_path:
+        raise RuntimeError(f"{label} contains NUL byte: {rel_path!r}")
+    p = Path(rel_path)
+    if p.is_absolute():
+        raise RuntimeError(f"{label} must be repository-relative, got absolute path: {rel_path!r}")
+    if ".." in p.parts:
+        raise RuntimeError(f"{label} must not contain '..': {rel_path!r}")
+    root_resolved = root.resolve()
+    resolved = (root / p).resolve()
+    if not resolved.is_relative_to(root_resolved):
+        raise RuntimeError(f"{label} escapes root {root_resolved}: {rel_path!r}")
+    return resolved
+
+
+def _strip_latex_comments(text: str) -> str:
+    """Drop LaTeX comments starting at the first unescaped ``%`` on each line."""
+    out: list[str] = []
+    for line in text.splitlines():
+        match = re.search(r"(?<!\\)(?:\\\\)*%", line)
+        if match is not None:
+            line = line[:match.end() - 1]
+        out.append(line)
+    return "\n".join(out)
+
+
 def _sha256(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -28,14 +93,14 @@ def _sha256(path: Path) -> str:
 
 def verify_figure_manifest(manifest_path: Path) -> None:
     """Verify all inputs and figures in g0_figure_manifest.json exist and match SHA-256 and byte size."""
-    data = json.loads(manifest_path.read_text(encoding="utf-8"))
-    inputs = data.get("inputs", {})
-    if not inputs:
+    data = _load_strict_json(manifest_path)
+    inputs = data.get("inputs")
+    if not isinstance(inputs, dict) or not inputs:
         raise RuntimeError(f"No inputs recorded in {manifest_path}")
     for rel_path, expected_sha in inputs.items():
-        if Path(rel_path).is_absolute():
-            raise RuntimeError(f"Manifest input must be repository-relative, got absolute path: {rel_path}")
-        in_path = REPO_ROOT / rel_path
+        if not isinstance(expected_sha, str):
+            raise RuntimeError(f"Manifest input SHA for {rel_path!r} must be a string, got {expected_sha!r}")
+        in_path = _resolve_contained(REPO_ROOT, rel_path, "Manifest input")
         if not in_path.is_file():
             raise FileNotFoundError(f"Missing manifest input: {in_path}")
         actual_sha = _sha256(in_path)
@@ -44,24 +109,34 @@ def verify_figure_manifest(manifest_path: Path) -> None:
                 f"Manifest input SHA mismatch for {rel_path}: expected {expected_sha}, got {actual_sha}"
             )
 
-    figures = data.get("figures", {})
-    if not figures:
+    figures = data.get("figures")
+    if not isinstance(figures, dict) or not figures:
         raise RuntimeError(f"No figures recorded in {manifest_path}")
     for name, entry in figures.items():
-        fig_path = REPO_ROOT / entry["path"]
+        if not isinstance(entry, dict):
+            raise RuntimeError(f"Manifest figure entry {name!r} must be an object, got {type(entry).__name__}")
+        fig_path = _resolve_contained(REPO_ROOT, entry.get("path"), f"Manifest figure {name!r}")
+        expected_bytes = entry.get("bytes")
+        if not isinstance(expected_bytes, int) or isinstance(expected_bytes, bool) or expected_bytes < 0:
+            raise RuntimeError(
+                f"Manifest figure {name!r} bytes must be a non-negative int, got {expected_bytes!r}"
+            )
+        expected_sha = entry.get("sha256")
+        if not isinstance(expected_sha, str):
+            raise RuntimeError(f"Manifest figure {name!r} sha256 must be a string, got {expected_sha!r}")
         if not fig_path.is_file():
             raise FileNotFoundError(f"Missing manifest figure {name}: {fig_path}")
         actual_bytes = fig_path.stat().st_size
         actual_sha = _sha256(fig_path)
-        if actual_bytes != entry["bytes"] or actual_sha != entry["sha256"]:
+        if actual_bytes != expected_bytes or actual_sha != expected_sha:
             raise RuntimeError(
-                f"Manifest mismatch for {name}: expected ({entry['bytes']}, {entry['sha256']}), "
+                f"Manifest mismatch for {name}: expected ({expected_bytes}, {expected_sha}), "
                 f"got ({actual_bytes}, {actual_sha})"
             )
 
 
 def _run(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
-    proc = subprocess.run(cmd, cwd=cwd, text=True, capture_output=True)
+    proc = subprocess.run(cmd, cwd=cwd, text=True, encoding="utf-8", errors="replace", capture_output=True)
     if proc.returncode != 0:
         raise RuntimeError(
             f"Command failed ({proc.returncode}): {' '.join(cmd)}\n"
@@ -85,15 +160,7 @@ def build_pdf(out_path: Path) -> tuple[int, str]:
             _run(cmd, cwd=workdir)
 
         log_text = (workdir / "main.log").read_text(encoding="utf-8", errors="replace")
-        bad_patterns = (
-            r"There were undefined references",
-            r"There were undefined citations",
-            r"Citation `[^']+' on page \d+ undefined",
-            r"Reference `[^']+' on page \d+ undefined",
-            r"LaTeX Warning: Label\(s\) may have changed",
-            r"Overfull \\hbox",
-        )
-        for pat in bad_patterns:
+        for pat in BAD_LATEX_PATTERNS:
             if re.search(pat, log_text):
                 raise RuntimeError(f"LaTeX log check failed on pattern {pat!r}")
 
@@ -123,14 +190,21 @@ def check_static_manuscript() -> tuple[int, int]:
     n_figs = 0
     cite_keys: set[str] = set()
     for tf in tex_files:
-        text = tf.read_text(encoding="utf-8", errors="replace")
+        text = _strip_latex_comments(tf.read_text(encoding="utf-8", errors="replace"))
         for inc in re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", text):
             n_figs += 1
-            fig_path = LATEX_DIR / inc
-            if not fig_path.is_file() and not any(
-                (LATEX_DIR / f"{inc}{ext}").is_file() for ext in (".pdf", ".png", ".jpg", ".eps")
-            ):
-                raise FileNotFoundError(f"Missing \\includegraphics target {inc!r} in {tf.name}")
+            fig_path = _resolve_contained(LATEX_DIR, inc, f"\\includegraphics target in {tf.name}")
+            if not fig_path.is_file():
+                found = False
+                for ext in (".pdf", ".png", ".jpg", ".eps"):
+                    cand = _resolve_contained(
+                        LATEX_DIR, f"{inc}{ext}", f"\\includegraphics target in {tf.name}"
+                    )
+                    if cand.is_file():
+                        found = True
+                        break
+                if not found:
+                    raise FileNotFoundError(f"Missing \\includegraphics target {inc!r} in {tf.name}")
         for grp in re.findall(r"\\cite\w*(?:\[[^\]]*\])*\{([^}]+)\}", text):
             for k in grp.split(","):
                 k = k.strip()

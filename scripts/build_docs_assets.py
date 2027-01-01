@@ -115,13 +115,52 @@ def _slug(atlas_dir: Path) -> str:
     return atlas_dir.relative_to(STATIC / "atlas").as_posix()
 
 
+def _reject_json_constant(token: str) -> None:
+    raise ValueError(f"invalid JSON constant {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj: dict[str, object] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        obj[key] = value
+    return obj
+
+
 def read_json(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_json_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+    if not isinstance(data, dict):
+        raise ValueError(f"expected JSON object root in {path}, got {type(data).__name__}")
+    return data
+
+
+def _resolve_contained(base: Path, rel_path: object, label: str, *, allow_base: bool = False) -> Path:
+    if not isinstance(rel_path, str) or not rel_path:
+        raise ValueError(f"{label}: expected non-empty relative path, got {rel_path!r}")
+    if "\x00" in rel_path:
+        raise ValueError(f"{label}: path contains NUL byte: {rel_path!r}")
+    p = Path(rel_path)
+    if p.is_absolute():
+        raise ValueError(f"{label}: absolute path not allowed: {rel_path!r}")
+    if ".." in p.parts:
+        raise ValueError(f"{label}: parent traversal '..' not allowed: {rel_path!r}")
+    base_resolved = base.resolve()
+    resolved = (base / p).resolve()
+    if not resolved.is_relative_to(base_resolved):
+        raise ValueError(f"{label}: path escapes {base_resolved}: {rel_path!r}")
+    if not allow_base and resolved == base_resolved:
+        raise ValueError(f"{label}: path must be strictly inside {base_resolved}: {rel_path!r}")
+    return resolved
 
 
 def write_manifest(path: Path, manifest: dict) -> None:
     """Write as the generators do: indent 2, CRLF, no final newline (the tracked style)."""
-    path.write_bytes(json.dumps(manifest, indent=2).replace("\n", "\r\n").encode("utf-8"))
+    path.write_bytes(json.dumps(manifest, indent=2, allow_nan=False).replace("\n", "\r\n").encode("utf-8"))
 
 
 def load_registry() -> dict:
@@ -136,6 +175,19 @@ def load_registry() -> dict:
         missing = [k for k in ETUDE_KEYS if k not in e]
         if missing:
             raise SystemExit(f"{rel(REGISTRY)}: etude {e.get('slug')!r} lacks {missing}")
+    for e in registry["atlases"] + registry["etudes"]:
+        try:
+            _resolve_contained(ROOT, e["dir"], f"{rel(REGISTRY)}: dir for {e.get('slug')!r}")
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+    for e in registry["etudes"]:
+        gen = e.get("generator")
+        if not isinstance(gen, list) or not gen or not all(isinstance(x, str) for x in gen):
+            raise SystemExit(f"{rel(REGISTRY)}: etude {e.get('slug')!r} has invalid generator {gen!r}")
+        try:
+            _resolve_contained(ROOT, gen[0], f"{rel(REGISTRY)}: generator for {e.get('slug')!r}")
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
     for key in ("slug", "dir"):
         values = [e[key] for e in registry["atlases"] + registry["etudes"]]
         dupes = sorted({v for v in values if values.count(v) > 1})
@@ -145,15 +197,25 @@ def load_registry() -> dict:
     if not isinstance(copies, list):
         raise SystemExit(f"{rel(REGISTRY)}: copies is not a list: {copies!r}")
     seen = set()
+    docs_root = (ROOT / "docs").resolve()
     for entry in copies:
         if not isinstance(entry, dict) or "dest" not in entry or "source" not in entry:
             raise SystemExit(f"{rel(REGISTRY)}: malformed copies entry {entry!r}; need dest and source")
-        if not entry["dest"].startswith("docs/"):
-            raise SystemExit(f"{rel(REGISTRY)}: copies dest outside docs/ {entry!r}")
+        try:
+            dest_resolved = _resolve_contained(
+                ROOT, entry["dest"], f"{rel(REGISTRY)}: copies dest"
+            )
+            if not dest_resolved.is_relative_to(docs_root) or dest_resolved == docs_root:
+                raise ValueError(f"{rel(REGISTRY)}: copies dest outside docs/ {entry!r}")
+            src_resolved = _resolve_contained(
+                ROOT, entry["source"], f"{rel(REGISTRY)}: copies source"
+            )
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
         if entry["dest"] in seen:
             raise SystemExit(f"{rel(REGISTRY)}: duplicate copies dest {entry['dest']!r}")
         seen.add(entry["dest"])
-        if not (ROOT / entry["source"]).is_file():
+        if not src_resolved.is_file():
             raise SystemExit(f"{rel(REGISTRY)}: copies source missing on disk {entry!r}")
     return registry
 
@@ -189,7 +251,9 @@ def write_registry() -> int:
     }
     if "copies" in tracked:
         doc["copies"] = tracked["copies"]
-    REGISTRY.write_bytes((json.dumps(doc, indent=2) + "\n").replace("\n", "\r\n").encode("utf-8"))
+    REGISTRY.write_bytes(
+        (json.dumps(doc, indent=2, allow_nan=False) + "\n").replace("\n", "\r\n").encode("utf-8")
+    )
     print(f"registry: {len(entries)} atlases, {len(doc['etudes'])} etudes -> {rel(REGISTRY)}")
     return 0
 
@@ -358,12 +422,16 @@ def run_copies(registry: dict) -> int:
     """Copy each registry source to its dest byte-exact. Returns the number of errors."""
     copies = registry.get("copies", [])
     errors = 0
+    docs_root = (ROOT / "docs").resolve()
     for entry in copies:
         try:
-            dest = ROOT / entry["dest"]
+            dest = _resolve_contained(ROOT, entry["dest"], f"copies dest {entry.get('dest')!r}")
+            if not dest.is_relative_to(docs_root) or dest == docs_root:
+                raise ValueError(f"copies dest outside docs/: {entry['dest']!r}")
+            src = _resolve_contained(ROOT, entry["source"], f"copies source {entry.get('source')!r}")
             dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / entry["source"], dest)
-        except OSError as exc:
+            shutil.copyfile(src, dest)
+        except (OSError, ValueError) as exc:
             errors += 1
             print(f"  ERROR {entry['dest']}: copy from {entry['source']} failed: {exc}")
     if errors:
@@ -374,15 +442,38 @@ def run_copies(registry: dict) -> int:
 
 
 def check_copies(registry: dict) -> list[str]:
-    """Dests that exist but differ from their source.
+    """Validate registry copy entries and flag existing dests that differ from their source.
 
     A missing dest is an unbuilt product, not an error, as with atlas HTML.
     """
     problems = []
+    docs_root = (ROOT / "docs").resolve()
     for entry in registry.get("copies", []):
-        dest = ROOT / entry["dest"]
-        if dest.is_file() and dest.read_bytes() != (ROOT / entry["source"]).read_bytes():
-            problems.append(f"ERROR {entry['dest']}: differs from {entry['source']}")
+        if not isinstance(entry, dict) or "dest" not in entry or "source" not in entry:
+            problems.append(f"ERROR malformed copies entry: {entry!r}")
+            continue
+        dest_rel = entry["dest"]
+        src_rel = entry["source"]
+        try:
+            dest = _resolve_contained(ROOT, dest_rel, f"ERROR copies dest {dest_rel!r}")
+            if not dest.is_relative_to(docs_root) or dest == docs_root:
+                raise ValueError(f"ERROR {dest_rel}: dest outside docs/")
+            src = _resolve_contained(ROOT, src_rel, f"ERROR copies source {src_rel!r}")
+        except ValueError as exc:
+            problems.append(str(exc))
+            continue
+        if not src.is_file():
+            problems.append(f"ERROR {dest_rel}: source missing at {src_rel}")
+            continue
+        dest_raw = ROOT / dest_rel
+        if dest_raw.is_symlink():
+            problems.append(f"ERROR {dest_rel}: dest must not be a symlink")
+            continue
+        if dest.exists() and not dest.is_file():
+            problems.append(f"ERROR {dest_rel}: dest is not a regular file")
+            continue
+        if dest.is_file() and dest.read_bytes() != src.read_bytes():
+            problems.append(f"ERROR {dest_rel}: differs from {src_rel}")
     return problems
 
 
@@ -413,13 +504,16 @@ def _repo_guard() -> None:
     # P-025: generators put the repo root first on sys.path; an installed jaxfne must not win.
     import jaxfne
 
-    assert "site-packages" not in jaxfne.__file__, (
-        "P-025: expected the repo jaxfne on sys.path, not site-packages")
+    if jaxfne.__file__ is None or "site-packages" in jaxfne.__file__:
+        raise RuntimeError(
+            "P-025: expected the repo jaxfne on sys.path, not site-packages"
+        )
 
 
 def _etude_cmd(entry: dict) -> list[str]:
     script, *args = entry["generator"]
-    return [sys.executable, str(ROOT / script), *args]
+    script_path = _resolve_contained(ROOT, script, f"etude {entry.get('slug')!r} generator")
+    return [sys.executable, str(script_path), *args]
 
 
 def run_etudes(registry: dict) -> int:
@@ -547,7 +641,8 @@ def pages_showing(target: str, pages: dict[Path, str],
 def _git_head() -> str:
     try:
         proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(ROOT),
-                              capture_output=True, text=True, check=True)
+                              capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              check=True)
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
     return proc.stdout.strip() or "unknown"
@@ -668,7 +763,8 @@ def _build_site_etude_slug(slug: str, out: Path, registry: dict,
 
             key = ETUDE_SITE_MODES[slug]
             built_slug, fn = MODES[key]
-            assert built_slug == slug, f"etude site mode {key} builds {built_slug}, not {slug}"
+            if built_slug != slug:
+                raise RuntimeError(f"etude site mode {key} builds {built_slug}, not {slug}")
             kw = {"retune": False} if key in FROZEN_THETA_MODES else {}
             panels = fn(Path(tmpdir.name), figures=figures, **kw)
         entry = {e["slug"]: e for e in registry["etudes"]}[slug]
@@ -702,17 +798,32 @@ def _build_site_etude_slug(slug: str, out: Path, registry: dict,
 
 def check_site_figures(site: Path) -> list[str]:
     """Every non-omitted figure needs its html and a non-empty light and dark png."""
-    manifest = read_json(Path(site) / "manifest.json")
+    site_path = Path(site)
+    manifest = read_json(site_path / "manifest.json")
+    figures = manifest.get("figures", [])
+    if not isinstance(figures, list):
+        return ["manifest figures must be a list"]
     problems = []
-    for fig in manifest.get("figures", []):
+    for fig in figures:
+        if not isinstance(fig, dict):
+            problems.append(f"malformed figure entry: {fig!r}")
+            continue
         label = f"{fig.get('slug')}/{fig.get('panel')}"
-        html = Path(site) / str(fig.get("html", ""))
-        if not html.is_file():
-            problems.append(f"{label}: html missing at {fig.get('html')}")
+        try:
+            html = _resolve_contained(site_path, fig.get("html"), f"{label}: html")
+        except ValueError as exc:
+            problems.append(f"{exc}")
+        else:
+            if not html.is_file():
+                problems.append(f"{label}: html missing at {fig.get('html')}")
         if fig.get("status") == "omitted":
             continue
         for key in ("png", "png_dark"):
-            png = Path(site) / str(fig.get(key, ""))
+            try:
+                png = _resolve_contained(site_path, fig.get(key), f"{label}: {key}")
+            except ValueError as exc:
+                problems.append(f"{exc}")
+                continue
             if not png.is_file():
                 problems.append(f"{label}: {key} missing at {fig.get(key)}")
             elif png.stat().st_size == 0:
@@ -865,13 +976,17 @@ def build_site(site: str | Path, only: list[str]) -> int:
                 entries.extend(_build_site_slug(slug, out, registry, pages))
             print(f"{slug}: {len([e for e in entries if e['slug'] == slug])} figures")
         # The etude reruns refuse with SystemExit when a frozen claim does not reproduce.
-        except (Exception, SystemExit) as exc:  # noqa: BLE001 -- one slug must not kill the site
+        except SystemExit as exc:
+            if exc.code not in (0, None):
+                errors += 1
+                print(f"[{slug}] SITE ERROR: {exc!r}")
+        except Exception as exc:  # noqa: BLE001 -- one slug must not kill the site
             errors += 1
             print(f"[{slug}] SITE ERROR: {exc!r}")
     out.mkdir(parents=True, exist_ok=True)
     (out / "manifest.json").write_text(
         json.dumps({"schema": SITE_SCHEMA, "build_sha": build_sha,
-                    "figures": entries}, indent=2) + "\n", encoding="utf-8")
+                    "figures": entries}, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     problems = check_site_figures(out) + check_cited_figures(entries, wanted, pages)
     for p in problems:
         print(f"  - {p}")
