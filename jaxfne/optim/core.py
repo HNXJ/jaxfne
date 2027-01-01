@@ -254,8 +254,8 @@ class AGSDROptimizerSpec:
 
 
 def agsdr(
-    alpha: float = 0.7,
-    exploration: float = 0.05,
+    alpha: Optional[float] = None,
+    exploration: Optional[float] = None,
     deselect_factor: float = 2.0,
     metadata: Optional[dict[str, Any]] = None,
     # Multi-parameter path
@@ -276,10 +276,10 @@ def agsdr(
 
     Parameters
     ----------
-    alpha : float
-        Step size for delta-rule center update (default 0.7 for legacy, 0.65 for multi-param).
-    exploration : float
-        Standard deviation scale for proposal distribution (default 0.05 for legacy, 0.18 for multi-param).
+    alpha : float, optional
+        Step size for delta-rule center update (defaults to 0.7 for legacy, 0.65 for multi-param).
+    exploration : float, optional
+        Standard deviation scale for proposal distribution (defaults to 0.05 for legacy, 0.18 for multi-param).
     deselect_factor : float
         Deselection factor for genetic algorithm (default 2.0). Accepted for
         API compatibility and carried in the spec, but currently has NO
@@ -317,8 +317,8 @@ def agsdr(
             parameters=parameters,
             generations=int(generations) if generations is not None else 8,
             population_size=int(population_size) if population_size is not None else 6,
-            alpha=float(alpha) if alpha != 0.7 else 0.65,  # Use 0.65 default for multi-param
-            exploration=float(exploration) if exploration != 0.05 else 0.18,  # Use 0.18 default for multi-param
+            alpha=float(alpha) if alpha is not None else 0.65,
+            exploration=float(exploration) if exploration is not None else 0.18,
             deselect_factor=float(deselect_factor),
             seed=int(seed),
             inner_optimizer=inner_optimizer,
@@ -332,8 +332,8 @@ def agsdr(
         optimizer_class="blackbox",
         differentiability_status="non_differentiable",
         surrogate_status="not_applicable",
-        alpha=alpha,
-        exploration=exploration,
+        alpha=0.7 if alpha is None else alpha,
+        exploration=0.05 if exploration is None else exploration,
         deselect_factor=deselect_factor,
         metadata=metadata or {},
     )
@@ -443,6 +443,7 @@ def _resolve_optimizer(optimizer: Any) -> OptimizerSpec:
         _reject_unwired_agsdr_transform(optimizer.optax_transform)
         return optimizer
     if isinstance(optimizer, AGSDROptimizerSpec):
+        _reject_unwired_agsdr_transform(optimizer.inner_optimizer)
         return OptimizerSpec(
             optimizer="AGSDR",
             optimizer_class="multiparameter_blackbox",
@@ -718,11 +719,17 @@ def propose_blackbox_candidates(
     multi-parameter loop is the canonical AGSDR engine used by
     ``Model.tune(optimizer="AGSDR", parameters={...})``.
     """
+    import math
     import random
 
     lo, hi = float(bounds[0]), float(bounds[1])
+    if not (math.isfinite(lo) and math.isfinite(hi)):
+        raise ValueError(f"bounds must be finite; got {bounds!r}")
     if hi < lo:
         lo, hi = hi, lo
+    exploration = float(optimizer.exploration)
+    if not (math.isfinite(exploration) and exploration >= 0.0):
+        raise ValueError(f"exploration must be finite and >= 0; got {optimizer.exploration!r}")
     n = max(0, int(n_steps))
     if n == 0:
         return []
@@ -753,7 +760,7 @@ def propose_blackbox_candidates(
         for step in range(phase_2_steps):
             # Radius shrinks over phase 2 iterations
             step_in_phase = step / max(1.0, phase_2_steps - 1)
-            radius_scale = (1.0 - step_in_phase) * (1.0 - optimizer.exploration) + optimizer.exploration
+            radius_scale = (1.0 - step_in_phase) * (1.0 - exploration) + exploration
             radius = span * radius_scale * (1.0 / (1.0 + step / max(1.0, optimizer.deselect_factor)))
             proposal = center + rng.uniform(-radius, radius)
             out.append(min(hi, max(lo, proposal)))
@@ -765,7 +772,7 @@ def propose_blackbox_candidates(
     out = []
     for step in range(n):
         frac = step / max(1, n - 1)
-        jitter = (rng.random() - 0.5) * optimizer.exploration * (hi - lo)
+        jitter = (rng.random() - 0.5) * exploration * (hi - lo)
         out.append(min(hi, max(lo, lo + frac * (hi - lo) + jitter)))
     return out
 
@@ -900,6 +907,12 @@ def _run_agsdr_optimization_loop(
         raise ValueError("parameter_bounds must be non-empty dict")
     if n_generations < 1 or n_population < 1:
         raise ValueError("n_generations and n_population must be >= 1")
+    alpha_f = float(alpha)
+    if not (math.isfinite(alpha_f) and 0.0 <= alpha_f <= 1.0):
+        raise ValueError(f"alpha must be finite and in [0, 1]; got {alpha!r}")
+    exploration_f = float(exploration)
+    if not (math.isfinite(exploration_f) and exploration_f >= 0.0):
+        raise ValueError(f"exploration must be finite and >= 0; got {exploration!r}")
 
     # Initialize deterministic JAX key for vectorized population proposal.
     base_key = jax.random.PRNGKey(int(seed))
@@ -959,12 +972,12 @@ def _run_agsdr_optimization_loop(
 
     def _to_theta(values: Any) -> dict[str, float]:
         """Map one working-space vector to a theta-unit candidate dict."""
-        return {
-            name: (
-                math.exp(float(values[idx])) if is_log[idx] else float(values[idx])
-            )
-            for idx, name in enumerate(param_names)
-        }
+        out: dict[str, float] = {}
+        for idx, name in enumerate(param_names):
+            lo, hi, _ = bounds_list[idx]
+            raw = math.exp(float(values[idx])) if is_log[idx] else float(values[idx])
+            out[name] = min(hi, max(lo, raw))
+        return out
 
     def _to_working(candidate: dict[str, float]) -> Any:
         """Map one theta-unit candidate dict back to a working-space vector."""
@@ -976,8 +989,9 @@ def _run_agsdr_optimization_loop(
             dtype=_wdtype,
         )
 
-    # v0.3.17: derive working dtype from bounds values so float64 inputs are
-    # preserved end-to-end without silent downcasting to float32.
+    # Derive working dtype from bounds via JAX type promotion; JAX defaults to
+    # float32 unless jax_enable_x64 is enabled, so verify bounds remain distinct
+    # and finite after conversion to _wdtype.
     _raw_bounds = [b[0] for b in bounds_list] + [b[1] for b in bounds_list]
     _inferred = jnp.result_type(*_raw_bounds)
     _wdtype = _inferred if jnp.issubdtype(_inferred, jnp.floating) else jnp.float32
@@ -990,6 +1004,14 @@ def _run_agsdr_optimization_loop(
         [math.log(b[1]) if log else b[1] for b, log in zip(bounds_list, is_log)],
         dtype=_wdtype,
     )
+    for i, name in enumerate(param_names):
+        lo_w = float(lows[i])
+        hi_w = float(highs[i])
+        if not (math.isfinite(lo_w) and math.isfinite(hi_w) and hi_w > lo_w):
+            raise ValueError(
+                f"bounds for parameter {name!r} collapse to zero span or overflow "
+                f"in {_wdtype}; widen the bounds or enable jax_enable_x64"
+            )
 
     # Initialize at the declared theta_0 when provided; midpoint remains the
     # backward-compatible default for scalar callers without an initial state
@@ -1000,6 +1022,11 @@ def _run_agsdr_optimization_loop(
         for i, name in enumerate(param_names):
             if name in initial_parameters:
                 value = float(initial_parameters[name])
+                if not math.isfinite(value):
+                    raise ValueError(
+                        f"initial value for parameter {name!r} must be finite; "
+                        f"got {value!r}"
+                    )
                 if is_log[i]:
                     if not value > 0.0:
                         raise ValueError(
@@ -1042,7 +1069,7 @@ def _run_agsdr_optimization_loop(
             center_arr,
             lows,
             highs,
-            float(exploration),
+            exploration_f,
             noise,
         )
 
@@ -1094,7 +1121,7 @@ def _run_agsdr_optimization_loop(
         # Delta-rule update: move center toward best candidate of this generation
         if gen_best_params:
             gen_best_arr = _to_working(gen_best_params)
-            center_arr = jnp.clip(center_arr + float(alpha) * (gen_best_arr - center_arr), lows, highs)
+            center_arr = jnp.clip(center_arr + alpha_f * (gen_best_arr - center_arr), lows, highs)
             theta_center = _to_theta(center_arr)
 
         # Record generation-local and best-so-far state.  The best_so_far field is
