@@ -31,6 +31,8 @@ axial-equivalent diameter; the branching is dropped.
 
 from __future__ import annotations
 
+import numbers
+
 import numpy as np
 
 from .kernel_lfp import CableCell, profile_cell
@@ -159,9 +161,18 @@ def hagen2016_cell(population: str, target_bounds_um, *, merge: int = 1) -> Cabl
     """
     if population not in POPULATIONS:
         raise ValueError(f"unknown Hagen 2016 population {population!r}; one of {tuple(POPULATIONS)}")
-    tb = np.asarray(target_bounds_um, np.float64)
+    raw_tb = np.asarray(target_bounds_um)
+    if (
+        raw_tb.dtype == np.bool_
+        or np.iscomplexobj(raw_tb)
+        or not np.issubdtype(raw_tb.dtype, np.number)
+    ):
+        raise ValueError("target_bounds_um must be six finite, strictly increasing depths")
+    tb = raw_tb.astype(np.float64, copy=False)
     if tb.shape != (6,) or not np.all(np.isfinite(tb)) or not np.all(np.diff(tb) > 0):
         raise ValueError("target_bounds_um must be six finite, strictly increasing depths")
+    if isinstance(merge, (bool, np.bool_)) or not isinstance(merge, numbers.Integral):
+        raise ValueError(f"merge must be an integer >= 1; got {merge!r}")
     merge = int(merge)
     if merge < 1:
         raise ValueError("merge must be >= 1")
@@ -189,7 +200,12 @@ def hagen2016_cell(population: str, target_bounds_um, *, merge: int = 1) -> Cabl
             far = np.arange(1, n // merge + 1) * merge * BIN_UM
         if not (np.all(area > 0) and np.all(d32 > 0)):
             raise ValueError(f"{population} {key} profile has an empty bin; raise merge")
-        edges = _map(src_soma + sign * (half + far), SOURCE_BOUNDS_UM, tb)
+        mapped_start = float(_map(np.array(src_soma + sign * half), SOURCE_BOUNDS_UM, tb))
+        edges = (
+            _map(src_soma + sign * (half + far), SOURCE_BOUNDS_UM, tb)
+            - mapped_start
+            + (soma + sign * half)
+        )
         edges = np.concatenate([[soma + sign * half], edges])
         branches.append({"edges_um": edges, "area_um2": area, "diam_um": d32 ** (2.0 / 3.0)})
     return profile_cell(soma, s_diam, s_len, branches)
