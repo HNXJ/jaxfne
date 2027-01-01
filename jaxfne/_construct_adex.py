@@ -269,6 +269,7 @@ def _refuse_adex_cell_params(cfg: Configuration) -> None:
     net = cfg.networks[0] if cfg.networks else {}
     declared_types = set((net.get("cell_types") or {}))
     seen: set[tuple[str, str]] = set()
+    merged: dict[str, dict[str, float]] = {}
     for pos, entry in enumerate(entries):
         where = f"cell_params entry {pos}"
         selector = dict(entry.get("selector") or {})
@@ -299,6 +300,7 @@ def _refuse_adex_cell_params(cfg: Configuration) -> None:
                 f"{where} names parameter keys {bad} the adex route does not realize "
                 f"(expected a subset of {list(_ADEX_PARAM_FIELDS)}{hint})"
             )
+        ctype_merged = merged.setdefault(str(ctype), {})
         for field, value in params.items():
             if (
                 not is_real_scalar(value)
@@ -315,12 +317,15 @@ def _refuse_adex_cell_params(cfg: Configuration) -> None:
                     "one cell_params entry per (cell type, field)"
                 )
             seen.add((str(ctype), str(field)))
-        vpeak = params.get("Vpeak_mV")
+            ctype_merged[str(field)] = float(value)
+    for ctype, ctype_params in merged.items():
+        vpeak = ctype_params.get("Vpeak_mV")
         if vpeak is not None:
-            el = params.get("EL_mV", ADEX_CELL_TYPE_DEFAULTS[ctype]["EL_mV"])
+            el = ctype_params.get("EL_mV", ADEX_CELL_TYPE_DEFAULTS[ctype]["EL_mV"])
             if not float(vpeak) > float(el):
                 raise ValueError(
-                    f"{where} Vpeak_mV={vpeak!r} must be above EL_mV={el!r}"
+                    f"cell_params for cell type {ctype!r}: "
+                    f"Vpeak_mV={vpeak!r} must be above EL_mV={el!r}"
                 )
 
 
@@ -915,7 +920,10 @@ def construct_adex_model(
         )
         area_names = sorted({str(row["area"]) for row in rows})
         layer_names = sorted({str(row["layer"]) for row in rows})
-        model_positions = jnp.asarray(np.asarray(positions, dtype=np.float64).reshape(n, 3))
+        model_positions = jnp.asarray(
+            np.asarray(positions, dtype=np.float64).reshape(n, 3),
+            dtype=jnp.dtype(dtype_name),
+        )
     # The edge seed is the plain route's: connectivity(edge_seed=) or else the runtime seed.
     edge_seed = edge_seed_from_metadata(cfg.metadata)
     # Per-(area, layer, type) drive declarations (tensor_triple_drive metadata):
@@ -1480,6 +1488,10 @@ def adex_external_drive_kwargs(model: Model, sim: Any) -> dict[str, Any]:
     except ValueError as exc:
         if same_step and _finite_real(delay_ms) and float(delay_ms) >= 0.0:
             delay_steps = 0
+        elif float(delay_ms) < 0.0:
+            raise _drive_error(
+                f"delay_ms={delay_ms!r} at dt_ms={dt} is negative; the drive needs delay_ms >= 0"
+            ) from exc
         else:
             raise _drive_error(
                 f"delay_ms={delay_ms!r} at dt_ms={dt} rounds to 0 steps; the drive needs >= 1"

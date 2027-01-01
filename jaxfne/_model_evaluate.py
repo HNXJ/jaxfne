@@ -86,7 +86,7 @@ def evaluate(
     gate_results = []
     all_gates_pass = True
     for spec in getattr(objective, "gates", []):
-        r = _evaluate_gate_spec(spec, computed_metrics, warnings, strict)
+        r = _evaluate_gate_spec(spec, computed_metrics, warnings, strict, cfg_meta=cfg_meta)
         gate_results.append(r)
         if not r.get("pass", True):
             all_gates_pass = False

@@ -439,11 +439,15 @@ def tune(
         from .optim.core import _tune_source_scale_optax, _SOURCE_SCALE_LINEAR_METRICS
 
         single_loss = getattr(objective, "losses", [])
+        obj_regularizers = getattr(objective, "regularizers", [])
+        obj_gates = getattr(objective, "gates", [])
         eligible = (
             optax_status == "available"
             and (parameter is None or parameter == "source_scale")
             and n_steps > 0
             and len(single_loss) == 1
+            and not obj_regularizers
+            and not obj_gates
             and single_loss[0].get("metric") in _SOURCE_SCALE_LINEAR_METRICS
             and single_loss[0].get("target") is not None
         )
@@ -470,17 +474,23 @@ def tune(
         # -style objective; anything else falls through to the stub below.
         from .optim.core import _tune_scalar_soft_rate_optax, _SCALAR_SOFT_RATE_PARAMETERS
 
-        has_rate_targets_gate = any(
-            isinstance(g, dict)
-            and "groups" in g.get("metadata", {})
-            and "targets_hz" in g.get("metadata", {})
-            for g in getattr(objective, "gates", [])
-        )
+        def _is_rate_targets_gate(g: Any) -> bool:
+            return (
+                isinstance(g, dict)
+                and "groups" in g.get("metadata", {})
+                and "targets_hz" in g.get("metadata", {})
+            )
+
+        has_rate_targets_gate = any(_is_rate_targets_gate(g) for g in obj_gates)
+        all_gates_are_rate_targets = all(_is_rate_targets_gate(g) for g in obj_gates)
         eligible_soft_rate = (
             optax_status == "available"
             and parameter in _SCALAR_SOFT_RATE_PARAMETERS
             and n_steps > 0
             and has_rate_targets_gate
+            and all_gates_are_rate_targets
+            and not single_loss
+            and not obj_regularizers
         )
         if eligible_soft_rate:
             return _tune_scalar_soft_rate_optax(
@@ -740,7 +750,13 @@ def tune(
                     has_loss_value = True
             gates_pass = True
             for gate_spec in getattr(batched_eval_obj, "gates", []):
-                r = _evaluate_gate_spec(gate_spec, computed_metrics, cand_warnings, strict)
+                r = _evaluate_gate_spec(
+                    gate_spec,
+                    computed_metrics,
+                    cand_warnings,
+                    strict,
+                    cfg_meta=self.cfg.metadata,
+                )
                 if not r.get("pass", True):
                     gates_pass = False
             score = _finite_or_none(total_loss) if has_loss_value else None
@@ -762,7 +778,7 @@ def tune(
         if score is None:
             score = 0.0 if gates_pass else float("inf")
         score = float(score)
-        accepted = math.isfinite(score) and (best_loss is None or score < best_loss)
+        accepted = gates_pass and math.isfinite(score) and (best_loss is None or score < best_loss)
         if accepted:
             best_loss = score
             best_value = float(candidate_value)
@@ -822,18 +838,26 @@ def tune(
             reeval_seed_list.append(re_seed)
             re_sigs = best_model.simulate(sim.with_seed(re_seed))
             re_rep = best_model.evaluate(re_sigs, objective, strict=strict)
-            re_val = re_rep.get("total_loss")
+            re_val = re_rep.get("total_score")
             if re_val is None:
-                re_val = 0.0 if bool(re_rep.get("all_gates_pass", False)) else float("inf")
-            reeval_scores.append(float(re_val))
+                re_val = re_rep.get("total_loss")
+            re_gates_pass = bool(re_rep.get("all_gates_pass", False))
+            if re_val is None:
+                re_val = 0.0 if re_gates_pass else float("inf")
+            re_val_f = float(re_val)
+            if not (re_gates_pass and math.isfinite(re_val_f)):
+                re_val_f = float("inf")
+            reeval_scores.append(re_val_f)
         assert set(reeval_seed_list).isdisjoint(opt_seed_set)
-        finite_re = [s for s in reeval_scores if math.isfinite(s)]
-        mean_re = float(sum(finite_re) / len(finite_re)) if finite_re else float("inf")
+        failed_re = sum(1 for s in reeval_scores if not math.isfinite(s))
+        all_finite_re = failed_re == 0 and bool(reeval_scores)
+        mean_re = float(sum(reeval_scores) / len(reeval_scores)) if all_finite_re else float("inf")
         reeval_fields.update({
             "reevaluated_scores": [_finite_or_none(s) for s in reeval_scores],
             "reevaluated_best_score": _finite_or_none(mean_re),
             "selection_optimism_gap": _finite_or_none(mean_re - float(best_loss)) if math.isfinite(mean_re) else None,
             "reevaluation_sim_count": int(n_re),
+            "reevaluation_failed_count": int(failed_re),
             "reevaluation_seeds_disjoint": True,
         })
     elif reevaluate_winner:  # no finite score, so no winner to score again
@@ -1122,7 +1146,7 @@ def _tune_multiparameter(
             }
         )
 
-        return float(score)
+        return float(score) if (gates_pass and math.isfinite(score)) else float("inf")
 
     # Run AGSDR optimization (scalar_bounds only, not MatrixParameterSpec objects)
     candidate_batch_mode = ["serial"]
@@ -1305,7 +1329,13 @@ def _tune_multiparameter(
                                 has_loss_value = True
                         gates_pass = True
                         for gate_spec in getattr(obj_norm, "gates", []):
-                            r = _evaluate_gate_spec(gate_spec, computed_metrics, cand_warnings, strict)
+                            r = _evaluate_gate_spec(
+                                gate_spec,
+                                computed_metrics,
+                                cand_warnings,
+                                strict,
+                                cfg_meta=self.cfg.metadata,
+                            )
                             if not r.get("pass", True):
                                 gates_pass = False
                         score_raw = _finite_or_none(total_loss) if has_loss_value else None
@@ -1345,7 +1375,9 @@ def _tune_multiparameter(
                             "state_evidence": {},
                         }
                     )
-                    out_scores.append(score)
+                    out_scores.append(
+                        float(score) if (gates_pass and math.isfinite(score)) else float("inf")
+                    )
                 return out_scores
 
             evaluate_batch_fn = _evaluate_batch_fn
@@ -1414,18 +1446,26 @@ def _tune_multiparameter(
                     re_rep = best_model.evaluate(re_sigs, objective, strict=strict)
                 else:
                     re_rep = best_model.evaluate(re_sigs, objective, strict=strict, state_diagnostics=re_diag)
-                re_val = re_rep.get("total_loss")
+                re_val = re_rep.get("total_score")
                 if re_val is None:
-                    re_val = 0.0 if bool(re_rep.get("all_gates_pass", False)) else float("inf")
-                reeval_scores.append(float(re_val))
+                    re_val = re_rep.get("total_loss")
+                re_gates_pass = bool(re_rep.get("all_gates_pass", False))
+                if re_val is None:
+                    re_val = 0.0 if re_gates_pass else float("inf")
+                re_val_f = float(re_val)
+                if not (re_gates_pass and math.isfinite(re_val_f)):
+                    re_val_f = float("inf")
+                reeval_scores.append(re_val_f)
             assert set(reeval_seed_list).isdisjoint(opt_seed_set)
-            finite_re = [s for s in reeval_scores if math.isfinite(s)]
-            mean_re = float(sum(finite_re) / len(finite_re)) if finite_re else float("inf")
+            failed_re = sum(1 for s in reeval_scores if not math.isfinite(s))
+            all_finite_re = failed_re == 0 and bool(reeval_scores)
+            mean_re = float(sum(reeval_scores) / len(reeval_scores)) if all_finite_re else float("inf")
             reeval_fields.update({
                 "reevaluated_scores": [_finite_or_none(s) for s in reeval_scores],
                 "reevaluated_best_score": _finite_or_none(mean_re),
                 "selection_optimism_gap": _finite_or_none(mean_re - float(best_score)) if math.isfinite(mean_re) else None,
                 "reevaluation_sim_count": int(n_re),
+                "reevaluation_failed_count": int(failed_re),
                 "reevaluation_seeds_disjoint": True,
             })
         elif reevaluate_winner:  # no finite score, so no winner to score again
@@ -1439,7 +1479,7 @@ def _tune_multiparameter(
         report = {
             **base_report,
             **reeval_fields,
-            "same_model_unchanged": False,
+            "same_model_unchanged": best_model is self,
             "tuning_status": "multiparameter_agsdr_v0.0.7",
             "acceptance_decision": "ACCEPT_CANDIDATE" if math.isfinite(best_score) else "REVISE",
             "best_parameters": best_parameters,
@@ -1782,42 +1822,50 @@ def _mask_for_parameter(
         W = _np_mask.asarray(getattr(emitter, target), dtype=float)
         n = W.shape[0]
 
+    if mask_type not in ("E_to_E", "E_to_I", "I_to_E", "excitatory_to_all", "all"):
+        raise ValueError(
+            f"Unknown mask type for parameter {parameter_name!r}: {mask_type!r}. "
+            "Supported: E_to_E, E_to_I, I_to_E, excitatory_to_all, all"
+        )
+
     if mask_type == "all":
         return jnp.ones((n, n), dtype=bool)
 
-    # W[post, pre]: rows are targets, columns are sources.
-    if mask_type == "excitatory_to_all":
-        # Every entry whose source column is excitatory: labeled E, or with mostly positive
-        # outgoing weights W[:, j].
-        col_mask = _np_mask.zeros(n, dtype=bool)
-        for j in range(n):
-            label = emitter.labels[j] if j < len(emitter.labels) else ""
-            if label.startswith("E") or _np_mask.sum(W[:, j] > 0) > _np_mask.sum(W[:, j] < 0):
-                col_mask[j] = True
-        return jnp.asarray(_np_mask.outer(_np_mask.ones(n, dtype=bool), col_mask), dtype=bool)
-
-    # E_to_E, E_to_I and I_to_E: identify E vs I neurons by labels
+    # Require a non-empty cell label for every neuron across all label-based
+    # masks so missing labels never silently fall into inhibitory or weight-sign
+    # heuristics.
+    labels = getattr(emitter, "labels", None)
+    if labels is None or len(labels) < n:
+        got = 0 if labels is None else len(labels)
+        raise ValueError(
+            f"Mask {mask_type!r} for parameter {parameter_name!r} requires a "
+            f"non-empty cell label for every neuron (n={n}, got {got} labels)"
+        )
+    # Identify E vs I neurons consistently across E_to_E, E_to_I, I_to_E, and
+    # excitatory_to_all (W[post, pre]: rows are targets, columns are sources).
     e_mask = _np_mask.zeros(n, dtype=bool)
     i_mask = _np_mask.zeros(n, dtype=bool)
     for idx in range(n):
-        label = emitter.labels[idx] if idx < len(emitter.labels) else ""
+        label = labels[idx]
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError(
+                f"Mask {mask_type!r} for parameter {parameter_name!r} requires a "
+                f"non-empty cell label at neuron index {idx}; got {label!r}"
+            )
         if label.startswith("E"):
             e_mask[idx] = True
         else:
             i_mask[idx] = True
+
+    if mask_type == "excitatory_to_all":
+        return jnp.asarray(_np_mask.outer(_np_mask.ones(n, dtype=bool), e_mask), dtype=bool)
 
     # outer(target rows, source columns)
     if mask_type == "E_to_E":
         return jnp.asarray(_np_mask.outer(e_mask, e_mask), dtype=bool)
     if mask_type == "E_to_I":
         return jnp.asarray(_np_mask.outer(i_mask, e_mask), dtype=bool)
-    if mask_type == "I_to_E":
-        return jnp.asarray(_np_mask.outer(e_mask, i_mask), dtype=bool)
-
-    raise ValueError(
-        f"Unknown mask type for parameter {parameter_name!r}: {mask_type!r}. "
-        "Supported: E_to_E, E_to_I, I_to_E, excitatory_to_all, all"
-    )
+    return jnp.asarray(_np_mask.outer(e_mask, i_mask), dtype=bool)
 
 
 def _edge_parameter_mask(
@@ -1892,7 +1940,14 @@ def _validate_parameter_specs(
                 f"EdgeParameterSpec for {inactive_matrix!r}"
             )
 
-    seen = np.zeros(int(model.params["edge_list"].n_edges), dtype=bool) if edge_specs else None
+    if edge_specs:
+        if "edge_list" not in model.params or model.params["edge_list"] is None:
+            raise ValueError(
+                f"EdgeParameterSpec requires a model with an EdgeList: {sorted(edge_specs)!r}"
+            )
+        seen = np.zeros(int(model.params["edge_list"].n_edges), dtype=bool)
+    else:
+        seen = None
     if seen is not None:
         for name, spec in edge_specs.items():
             mask = _edge_parameter_mask(model, name, spec)
@@ -2018,8 +2073,29 @@ def _model_with_matrix_parameter(
     """
     import numpy as _np_matrix
 
-    lo, hi = float(spec.bounds[0]), float(spec.bounds[1])
-    value = float(_np_matrix.clip(value, lo, hi))
+    lo_raw, hi_raw = spec.bounds[0], spec.bounds[1]
+    if isinstance(lo_raw, (bool, np.bool_)) or isinstance(hi_raw, (bool, np.bool_)):
+        raise ValueError(
+            f"Matrix parameter {parameter_name!r} bounds must be finite real numbers, "
+            f"not bool; got {spec.bounds!r}"
+        )
+    lo, hi = float(lo_raw), float(hi_raw)
+    if not (math.isfinite(lo) and math.isfinite(hi) and lo <= hi):
+        raise ValueError(
+            f"Matrix parameter {parameter_name!r} bounds must be finite with lo <= hi; "
+            f"got {spec.bounds!r}"
+        )
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(
+            f"Matrix parameter {parameter_name!r} value must be a finite real number, "
+            f"not bool; got {value!r}"
+        )
+    value_f = float(value)
+    if not math.isfinite(value_f):
+        raise ValueError(
+            f"Matrix parameter {parameter_name!r} value must be finite; got {value!r}"
+        )
+    value = float(_np_matrix.clip(value_f, lo, hi))
 
     target = getattr(spec, "target", "W")
     emitter = model.params["emitter"]
