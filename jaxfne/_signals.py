@@ -1845,6 +1845,96 @@ def _compute_kappa_synchrony_metric(spikes: Any) -> Optional[float]:
     return _finite_or_none(float(mean_pairwise))
 
 
+def _objective_referenced_metrics(objective: "Objective") -> frozenset[str]:
+    """Return the set of metric names referenced by an objective's specs."""
+    names: set[str] = set()
+    for group in (
+        getattr(objective, "losses", ()),
+        getattr(objective, "regularizers", ()),
+        getattr(objective, "gates", ()),
+    ):
+        for spec in group:
+            if isinstance(spec, dict):
+                metric = spec.get("metric")
+                if isinstance(metric, str):
+                    names.add(metric)
+    return frozenset(names)
+
+
+def _compute_metrics_batch(
+    time_ms: jax.Array,
+    voltages_b: jax.Array,
+    spikes_b: jax.Array,
+    field_b: Optional[FieldOutput],
+    needed_metrics: "frozenset[str]",
+    *,
+    no_spikes: bool = False,
+) -> list[dict[str, Optional[float]]]:
+    """Compute only ``needed_metrics`` across a batch ``[B, ...]`` with one host sync.
+
+    Preserves ``_compute_all_metrics`` dtype and NaN/None semantics for each
+    candidate while avoiding per-candidate device-to-host synchronizations and
+    unused reductions (notably ``kappa_synchrony``).
+    """
+    import numpy as _np
+
+    batch_size = int(voltages_b.shape[0])
+    if batch_size == 0 or not needed_metrics:
+        return [{} for _ in range(batch_size)]
+
+    need_rate = "spike_rate_hz_mean" in needed_metrics and not no_spikes
+    need_count = "spike_count_total" in needed_metrics and not no_spikes
+    need_vm = "mean_V_m" in needed_metrics
+    need_kappa = "kappa_synchrony" in needed_metrics and not no_spikes
+    need_src = "source_proxy_abs_mean" in needed_metrics and field_b is not None
+    need_csd = "csd_proxy_abs_mean" in needed_metrics and field_b is not None
+    need_lfp = "lfp_proxy_abs_mean" in needed_metrics and field_b is not None
+
+    to_fetch: dict[str, Any] = {}
+    if need_rate:
+        dt_arr = (
+            time_ms[1] - time_ms[0]
+            if time_ms.shape[0] > 1
+            else jnp.asarray(0.05, dtype=time_ms.dtype)
+        )
+        to_fetch["spike_rate_hz_mean"] = jnp.mean(spikes_b, axis=(1, 2)) * (1000.0 / dt_arr)
+    if need_count:
+        to_fetch["spike_count_total"] = jnp.sum(spikes_b, axis=(1, 2))
+    if need_vm:
+        to_fetch["mean_V_m"] = jnp.mean(voltages_b, axis=(1, 2))
+    if need_src:
+        to_fetch["source_proxy_abs_mean"] = jnp.mean(jnp.abs(field_b.source_proxy), axis=(1, 2))
+    if need_csd:
+        to_fetch["csd_proxy_abs_mean"] = jnp.mean(jnp.abs(field_b.csd_proxy), axis=(1, 2))
+    if need_lfp:
+        to_fetch["lfp_proxy_abs_mean"] = jnp.mean(jnp.abs(field_b.lfp_proxy), axis=(1, 2))
+    if need_kappa:
+        to_fetch["spikes_b"] = spikes_b
+
+    host = jax.device_get(to_fetch) if to_fetch else {}
+    host_arrays = {
+        key: _np.asarray(val, dtype=float)
+        for key, val in host.items()
+        if key != "spikes_b"
+    }
+    spikes_host = _np.asarray(host["spikes_b"]) if need_kappa else None
+
+    out: list[dict[str, Optional[float]]] = []
+    for idx in range(batch_size):
+        m: dict[str, Optional[float]] = {}
+        for key in _KNOWN_METRICS:
+            if key not in needed_metrics:
+                continue
+            if key == "kappa_synchrony":
+                m[key] = None if no_spikes else _compute_kappa_synchrony_metric(spikes_host[idx])
+            elif key in host_arrays:
+                m[key] = _finite_or_none(float(host_arrays[key][idx]))
+            else:
+                m[key] = None
+        out.append(m)
+    return out
+
+
 def _compute_all_metrics(signals: "Signals", readout: Optional[dict[str, Any]] = None) -> dict[str, Optional[float]]:
     """Compute all known scalar metrics from signals."""
     dt_ms = float(signals.time_ms[1] - signals.time_ms[0]) if signals.time_ms.shape[0] > 1 else 0.05

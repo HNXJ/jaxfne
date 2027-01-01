@@ -5391,18 +5391,19 @@ def run_trials(
 _VMAP_SCALAR_TUNE_PARAMS = frozenset({"source_scale", "drive_gain", "synaptic_gain", "gAMPA"})
 
 
-def _simulate_scalar_candidate_batch(
+def _simulate_scalar_candidate_batch_arrays(
     self: "Model",
     sim: Simulation,
     parameter: str,
     candidates: list[float],
     seeds: list[int],
-) -> list[Signals] | None:
-    """Evaluate a scalar black-box candidate sweep in one compiled jax.vmap call.
+) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array, Any, dict[str, Any]] | None:
+    """Run a scalar black-box candidate sweep in one compiled jax.vmap call.
 
-    Returns ``None`` when the model, parameter, or simulation uses an ineligible
-    route (edge_list, non-Izhikevich emitter, drives, ablations, HDP/homeostasis,
-    or ensemble streams), so ``Model.tune`` falls back cleanly to serial.
+    Returns ``(time_ms, voltages_b, spikes_b, sources_b, field_b, runtime_report)``
+    with batched leading axis ``B = len(candidates)`` and storage-dtype casting,
+    PRNG key construction, and optional laminar field projection fused inside the
+    compiled executable. Returns ``None`` when the route is ineligible for vmap.
     """
     if parameter not in _VMAP_SCALAR_TUNE_PARAMS or not candidates:
         return None
@@ -5440,8 +5441,15 @@ def _simulate_scalar_candidate_batch(
     compute_dtype = runtime_cfg.compute_dtype
     n_steps = int(sim.n_steps)
     dt_ms = float(sim.dt_ms)
+    positions = self.params.get("positions")
+    do_fields = bool(sim.record_fields and positions is not None)
+    n_contacts = int(self.static.get("n_contacts", 16))
+    col_h = self.params.get("column_height_mm")
+    col_h_key = None if col_h is None else float(col_h)
+    cast_storage = runtime_cfg.jnp_compute_dtype != runtime_cfg.jnp_dtype
 
-    def one_candidate(val: jax.Array, k: jax.Array):
+    def one_candidate(val: jax.Array, seed_u32: jax.Array):
+        k = jax.random.PRNGKey(seed_u32)
         if parameter == "source_scale":
             em = replace(emitter, source_scale=jnp.asarray(val, dtype=emitter.source_scale.dtype))
         elif parameter == "drive_gain":
@@ -5461,8 +5469,28 @@ def _simulate_scalar_candidate_batch(
             surrogate_beta=beta,
         )
 
-    vals = jnp.asarray([float(c) for c in candidates], dtype=emitter.v0.dtype)
-    keys = jnp.stack([jax.random.PRNGKey(int(s)) for s in seeds])
+    def batched_candidates(vals_arr: jax.Array, seed_arr: jax.Array):
+        v_b, spk_b, src_b = jax.vmap(one_candidate, in_axes=(0, 0))(vals_arr, seed_arr)
+        field_out_b = None
+        if do_fields:
+            field_out_b = jax.vmap(
+                lambda src_i: project_laminar_sources(
+                    sources=src_i,
+                    positions=positions,
+                    n_contacts=n_contacts,
+                    dtype=compute_dtype,
+                    column_height_mm=col_h,
+                )
+            )(src_b)
+            field_out_b = _store_field(field_out_b, runtime_cfg)
+        if cast_storage:
+            v_b = v_b.astype(runtime_cfg.jnp_dtype)
+            src_b = src_b.astype(runtime_cfg.jnp_dtype)
+        return v_b, spk_b, src_b, field_out_b
+
+    _val_np_dtype = _np_host.float64 if emitter.v0.dtype == jnp.float64 else _np_host.float32
+    vals = jnp.asarray(_np_host.asarray(candidates, dtype=_val_np_dtype), dtype=emitter.v0.dtype)
+    seed_arr = jnp.asarray(_np_host.asarray(seeds, dtype=_np_host.uint32))
     if not hasattr(self, "_compiled_cache"):
         object.__setattr__(self, "_compiled_cache", _CompiledCache())
     cache_key = (
@@ -5474,48 +5502,73 @@ def _simulate_scalar_candidate_batch(
         runtime_cfg.actual_dtype,
         runtime_cfg.selected_backend,
         beta,
+        do_fields,
+        n_contacts if do_fields else 0,
+        col_h_key if do_fields else None,
     )
     with _device_scope(runtime_cfg.selected_backend):
         if cache_key not in self._compiled_cache:
-            self._compiled_cache[cache_key] = jax.jit(
-                jax.vmap(one_candidate, in_axes=(0, 0))
-            )
-        voltages_b, spikes_b, sources_b = self._compiled_cache[cache_key](vals, keys)
+            self._compiled_cache[cache_key] = jax.jit(batched_candidates)
+        voltages_b, spikes_b, sources_b, field_b = self._compiled_cache[cache_key](vals, seed_arr)
 
     time_ms = jnp.arange(n_steps, dtype=runtime_cfg.jnp_compute_dtype) * jnp.asarray(
         dt_ms, dtype=runtime_cfg.jnp_compute_dtype
     )
-    positions = self.params.get("positions")
-    n_contacts = self.static.get("n_contacts", 16)
-    col_h = self.params.get("column_height_mm")
+    runtime_report = runtime_cfg.runtime_report(effective_jit=True)
+    return time_ms, voltages_b, spikes_b, sources_b, field_b, runtime_report
+
+
+def _simulate_scalar_candidate_batch(
+    self: "Model",
+    sim: Simulation,
+    parameter: str,
+    candidates: list[float],
+    seeds: list[int],
+) -> list[Signals] | None:
+    """Evaluate a scalar black-box candidate sweep in one compiled jax.vmap call.
+
+    Returns ``None`` when the model, parameter, or simulation uses an ineligible
+    route (edge_list, non-Izhikevich emitter, drives, ablations, HDP/homeostasis,
+    or ensemble streams), so ``Model.tune`` falls back cleanly to serial.
+    """
+    packed = _simulate_scalar_candidate_batch_arrays(self, sim, parameter, candidates, seeds)
+    if packed is None:
+        return None
+    time_ms, voltages_b, spikes_b, sources_b, field_b, runtime_report = packed
+    dt_ms = float(sim.dt_ms)
+    n_steps = int(sim.n_steps)
+    base_metadata = {
+        "batch_candidate_mode": "jax_vmap",
+        "duration_ms": float(sim.duration_ms),
+        "dt_ms": dt_ms,
+        "n_steps": n_steps,
+        "record_sources": bool(sim.record_sources),
+        "record_fields": bool(sim.record_fields),
+        "runtime": runtime_report,
+    }
+    record_sources = bool(sim.record_sources)
     out: list[Signals] = []
     for idx in range(len(candidates)):
-        src_i = sources_b[idx]
-        field_output = None
-        if sim.record_fields and positions is not None:
-            field_output = project_laminar_sources(
-                sources=src_i,
-                positions=positions,
-                n_contacts=n_contacts,
-                dtype=compute_dtype,
-                column_height_mm=col_h,
+        field_i = None
+        if field_b is not None:
+            field_i = replace(
+                field_b,
+                source_proxy=field_b.source_proxy[idx],
+                phi_e_proxy=field_b.phi_e_proxy[idx],
+                csd_proxy=field_b.csd_proxy[idx],
+                lfp_proxy=field_b.lfp_proxy[idx],
+                kernel=field_b.kernel[idx],
+                contact_depths=field_b.contact_depths[idx],
+                diagnostics={},
             )
         out.append(
             Signals(
                 time_ms=time_ms,
-                V_m=voltages_b[idx].astype(runtime_cfg.jnp_dtype),
+                V_m=voltages_b[idx],
                 spikes=spikes_b[idx],
-                sources=src_i.astype(runtime_cfg.jnp_dtype) if sim.record_sources else None,
-                field=_store_field(field_output, runtime_cfg),
-                metadata={
-                    "batch_candidate_mode": "jax_vmap",
-                    "duration_ms": float(sim.duration_ms),
-                    "dt_ms": dt_ms,
-                    "n_steps": n_steps,
-                    "record_sources": bool(sim.record_sources),
-                    "record_fields": bool(sim.record_fields),
-                    "runtime": runtime_cfg.runtime_report(effective_jit=True),
-                },
+                sources=sources_b[idx] if record_sources else None,
+                field=field_i,
+                metadata=dict(base_metadata),
             )
         )
     return out

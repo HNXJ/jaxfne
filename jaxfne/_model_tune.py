@@ -523,42 +523,109 @@ def tune(
     )
     opt_sim_seeds: list[int] = []
     batched_signals = None
+    batched_metrics: list[dict[str, Optional[float]]] | None = None
+    batched_eval_obj: Objective | None = None
     candidate_batch_mode = "serial"
     if batch_candidates:
-        from ._model_simulate import _simulate_scalar_candidate_batch
+        from ._model_evaluate import evaluate as _default_evaluate
+        from ._model_simulate import (
+            _simulate_scalar_candidate_batch,
+            _simulate_scalar_candidate_batch_arrays,
+        )
+        from ._signals import (
+            _compute_metrics_batch,
+            _evaluate_gate_spec,
+            _evaluate_loss_spec,
+            _evaluate_regularizer_spec,
+            _objective_referenced_metrics,
+        )
 
         candidate_seeds = [
             _candidate_sim_seed(int(seed), 0, 0 if common_random_numbers else idx)
             for idx in range(len(candidates))
         ]
         opt_sim_seeds.extend(int(s) for s in candidate_seeds)
-        batched_signals = _simulate_scalar_candidate_batch(
-            self,
-            sim,
-            parameter,
-            [float(c) for c in candidates],
-            candidate_seeds,
+        obj_norm = Objective(name=objective) if isinstance(objective, str) else objective
+        use_fast_batch_eval = (
+            getattr(obj_norm, "kind", "generic") != "group_rate_targets"
+            and getattr(self.evaluate, "__func__", None) is _default_evaluate
         )
-        candidate_batch_mode = (
-            "jax_vmap" if batched_signals is not None else "serial_fallback_ineligible"
-        )
+        if use_fast_batch_eval:
+            packed = _simulate_scalar_candidate_batch_arrays(
+                self,
+                sim,
+                parameter,
+                [float(c) for c in candidates],
+                candidate_seeds,
+            )
+            if packed is not None:
+                time_ms_b, voltages_b, spikes_b, _sources_b, field_b, _rt_rep = packed
+                needed_metrics = _objective_referenced_metrics(obj_norm)
+                batched_metrics = _compute_metrics_batch(
+                    time_ms_b,
+                    voltages_b,
+                    spikes_b,
+                    field_b,
+                    needed_metrics,
+                    no_spikes=False,
+                )
+                batched_eval_obj = obj_norm
+                candidate_batch_mode = "jax_vmap"
+            else:
+                candidate_batch_mode = "serial_fallback_ineligible"
+        else:
+            batched_signals = _simulate_scalar_candidate_batch(
+                self,
+                sim,
+                parameter,
+                [float(c) for c in candidates],
+                candidate_seeds,
+            )
+            candidate_batch_mode = (
+                "jax_vmap" if batched_signals is not None else "serial_fallback_ineligible"
+            )
     best_model: Model = self
     best_loss: Optional[float] = None
     best_value: Optional[float] = None
     history: list[dict[str, Any]] = []
     warnings: list[str] = []
     for idx, candidate_value in enumerate(candidates):
-        candidate_model = _model_with_scalar_parameter(self, parameter, float(candidate_value))
-        if batched_signals is not None:
-            candidate_signals = batched_signals[idx]
+        if batched_metrics is not None and batched_eval_obj is not None:
+            computed_metrics = batched_metrics[idx]
+            cand_warnings: list[str] = []
+            total_loss = 0.0
+            has_loss_value = False
+            for loss_spec in getattr(batched_eval_obj, "losses", []):
+                r = _evaluate_loss_spec(loss_spec, computed_metrics, cand_warnings, strict)
+                if r.get("weighted_value") is not None:
+                    total_loss += r["weighted_value"]
+                    has_loss_value = True
+            for reg_spec in getattr(batched_eval_obj, "regularizers", []):
+                r = _evaluate_regularizer_spec(reg_spec, computed_metrics, cand_warnings, strict)
+                if r.get("weighted_value") is not None:
+                    total_loss += r["weighted_value"]
+                    has_loss_value = True
+            gates_pass = True
+            for gate_spec in getattr(batched_eval_obj, "gates", []):
+                r = _evaluate_gate_spec(gate_spec, computed_metrics, cand_warnings, strict)
+                if not r.get("pass", True):
+                    gates_pass = False
+            score = _finite_or_none(total_loss) if has_loss_value else None
+            eval_status = "objective_evaluate_v0.0.5"
+            candidate_model = None
         else:
-            cand_row = 0 if common_random_numbers else idx
-            cand_sim_seed = _candidate_sim_seed(int(seed), 0, cand_row)
-            opt_sim_seeds.append(int(cand_sim_seed))
-            candidate_signals = candidate_model.simulate(sim.with_seed(cand_sim_seed))
-        candidate_report = candidate_model.evaluate(candidate_signals, objective, strict=strict)
-        score = candidate_report.get("total_loss")
-        gates_pass = bool(candidate_report.get("all_gates_pass", False))
+            candidate_model = _model_with_scalar_parameter(self, parameter, float(candidate_value))
+            if batched_signals is not None:
+                candidate_signals = batched_signals[idx]
+            else:
+                cand_row = 0 if common_random_numbers else idx
+                cand_sim_seed = _candidate_sim_seed(int(seed), 0, cand_row)
+                opt_sim_seeds.append(int(cand_sim_seed))
+                candidate_signals = candidate_model.simulate(sim.with_seed(cand_sim_seed))
+            candidate_report = candidate_model.evaluate(candidate_signals, objective, strict=strict)
+            score = candidate_report.get("total_loss")
+            gates_pass = bool(candidate_report.get("all_gates_pass", False))
+            eval_status = candidate_report.get("evaluation_status")
         if score is None:
             score = 0.0 if gates_pass else float("inf")
         score = float(score)
@@ -566,7 +633,8 @@ def tune(
         if accepted:
             best_loss = score
             best_value = float(candidate_value)
-            best_model = candidate_model
+            if candidate_model is not None:
+                best_model = candidate_model
 
         reasons = []
         if not gates_pass:
@@ -581,13 +649,15 @@ def tune(
                 "score": _finite_or_none(score),
                 "all_gates_pass": gates_pass,
                 "accepted_as_best": bool(accepted),
-                "evaluation_status": candidate_report.get("evaluation_status"),
+                "evaluation_status": eval_status,
                 "rejection_reasons": reasons,
             }
         )
     if best_loss is None:
         warnings.append("no_finite_candidate_score")
         best_model = self
+    elif batched_metrics is not None and best_value is not None:
+        best_model = _model_with_scalar_parameter(self, parameter, best_value)
 
     # Compute candidate statistics for enhanced report
     candidate_values = [float(h["candidate_value"]) for h in history]
