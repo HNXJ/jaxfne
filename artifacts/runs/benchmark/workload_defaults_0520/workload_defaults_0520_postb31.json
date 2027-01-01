@@ -1,0 +1,442 @@
+{
+  "benchmark_config": {
+    "N": 128,
+    "api": "Model.tune",
+    "arrays_timed_runs": 5,
+    "batch_sizes": [
+      16,
+      64
+    ],
+    "bounds": [
+      0.25,
+      4.0
+    ],
+    "dt_ms": 0.5,
+    "dtype": "float32",
+    "duration_ms": 200.0,
+    "end_to_end_timed_runs": 3,
+    "metrics_only_timed_runs": 7,
+    "n_steps": 400,
+    "objective_metric": "spike_rate_hz_mean",
+    "objective_target_hz": 12.0,
+    "optimizer": "RANDOM_SEARCH",
+    "parameter": "drive_gain",
+    "record_fields_values": [
+      false,
+      true
+    ],
+    "record_sources": true,
+    "recurrent_backend": "dense",
+    "seed": 7,
+    "warmup_runs": 1
+  },
+  "cpu_parity": {
+    "cpu_device": "cpu:0 (cpu)",
+    "jax_version": "0.10.2",
+    "rows": [
+      {
+        "B": 16,
+        "N": 128,
+        "batched_candidate_batch_mode": "jax_vmap",
+        "n_steps": 400,
+        "parity": {
+          "all_gates_pass_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameter_batched": 0.8156844022168822,
+          "best_parameter_equal": true,
+          "best_parameter_serial": 0.8156844022168822,
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 0.17797771096320503,
+          "best_score_serial": 0.17797771096320503,
+          "candidate_scores_allclose_1e6": true,
+          "candidate_values_exact_equal": true,
+          "max_abs_candidate_score_diff": 0.0,
+          "n_candidates_compared": 16,
+          "n_score_diffs_gt_0": 0
+        },
+        "record_fields": false,
+        "serial_candidate_batch_mode": "serial"
+      },
+      {
+        "B": 64,
+        "N": 128,
+        "batched_candidate_batch_mode": "jax_vmap",
+        "n_steps": 400,
+        "parity": {
+          "all_gates_pass_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameter_batched": 0.8156844022168822,
+          "best_parameter_equal": true,
+          "best_parameter_serial": 0.8156844022168822,
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 0.17797771096320503,
+          "best_score_serial": 0.17797771096320503,
+          "candidate_scores_allclose_1e6": true,
+          "candidate_values_exact_equal": true,
+          "max_abs_candidate_score_diff": 0.0,
+          "n_candidates_compared": 64,
+          "n_score_diffs_gt_0": 0
+        },
+        "record_fields": false,
+        "serial_candidate_batch_mode": "serial"
+      },
+      {
+        "B": 16,
+        "N": 128,
+        "batched_candidate_batch_mode": "jax_vmap",
+        "n_steps": 400,
+        "parity": {
+          "all_gates_pass_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameter_batched": 0.8156844022168822,
+          "best_parameter_equal": true,
+          "best_parameter_serial": 0.8156844022168822,
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 0.17797771096320503,
+          "best_score_serial": 0.17797771096320503,
+          "candidate_scores_allclose_1e6": true,
+          "candidate_values_exact_equal": true,
+          "max_abs_candidate_score_diff": 0.0,
+          "n_candidates_compared": 16,
+          "n_score_diffs_gt_0": 0
+        },
+        "record_fields": true,
+        "serial_candidate_batch_mode": "serial"
+      },
+      {
+        "B": 64,
+        "N": 128,
+        "batched_candidate_batch_mode": "jax_vmap",
+        "n_steps": 400,
+        "parity": {
+          "all_gates_pass_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameter_batched": 0.8156844022168822,
+          "best_parameter_equal": true,
+          "best_parameter_serial": 0.8156844022168822,
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 0.17797771096320503,
+          "best_score_serial": 0.17797771096320503,
+          "candidate_scores_allclose_1e6": true,
+          "candidate_values_exact_equal": true,
+          "max_abs_candidate_score_diff": 0.0,
+          "n_candidates_compared": 64,
+          "n_score_diffs_gt_0": 0
+        },
+        "record_fields": true,
+        "serial_candidate_batch_mode": "serial"
+      }
+    ]
+  },
+  "git_sha_base": "778f8d93ab7faa04dd43e016e3c6a1258e32402c",
+  "hardware": {
+    "active_cpus": 6.0,
+    "active_jobs": 2,
+    "active_ram_gib": 26.0,
+    "active_vram_gib": 5.0,
+    "cpu_device": "cpu:0 (cpu)",
+    "exclusive_lock_state": "free",
+    "gpu_device": "gpu:0 (NVIDIA RTX A4000)",
+    "gpu_vram_free_gib": 5.64,
+    "gpu_vram_total_gib": 15.99,
+    "host_cpus": 24,
+    "host_ram_avail_gib": 121.74,
+    "host_ram_total_gib": 184.13,
+    "queue_state": "empty"
+  },
+  "host_load_note": "Shared GPU host (15.99 GiB VRAM). Pre-launch totals: 5.64 GiB VRAM free (5.0 GiB leased), 121.74 / 184.13 GiB RAM available (26.0 GiB leased), 6.0 / 24 CPUs leased across 2 active jobs, exclusive lock free, queue empty. Timings reflect shared-GPU execution.",
+  "jax_default_matmul_precision": "highest",
+  "jax_version": "0.10.2",
+  "jaxfne_version": "0.5.20",
+  "schema_version": "jaxfne_workload_defaults_0520_postb31_v1",
+  "tune_batch_candidates": {
+    "gpu_parity_note": "Minor float32 CUDA/XLA reduction-order rounding diffs observed on borderline high-drive spikes between jax.vmap and single execution; see per-row gpu_parity fields. CPU parity remained bitwise exact where noted in cpu_parity.",
+    "rows": [
+      {
+        "B": 16,
+        "N": 128,
+        "batched_amortized_ms_per_candidate": 0.3851759393000975,
+        "batched_arrays_first_call_ms": 604.4136751443148,
+        "batched_arrays_steady_median_ms": 4.872500896453857,
+        "batched_arrays_steady_samples_ms": [
+          4.891556920483708,
+          4.785748897120357,
+          4.811489023268223,
+          4.884643014520407,
+          4.872500896453857
+        ],
+        "batched_candidate_batch_mode": "jax_vmap",
+        "batched_first_call_ms": 3283.3875049836934,
+        "batched_steady_median_ms": 6.16281502880156,
+        "batched_steady_samples_ms": [
+          6.179956952109933,
+          6.149515975266695,
+          6.16281502880156
+        ],
+        "compute_metrics_batch_all_metrics_samples_ms": [
+          25.25463607162237,
+          25.135111063718796,
+          24.941688869148493,
+          24.88568495027721,
+          25.20307619124651,
+          24.849636014550924,
+          24.520469130948186
+        ],
+        "compute_metrics_batch_all_metrics_steady_median_ms": 24.941688869148493,
+        "compute_metrics_batch_rate_only_samples_ms": [
+          0.939670018851757,
+          0.8646419737488031,
+          0.8470478933304548,
+          0.8128539193421602,
+          0.8693309500813484,
+          0.834855018183589,
+          0.8149149361997843
+        ],
+        "compute_metrics_batch_rate_only_steady_median_ms": 0.8470478933304548,
+        "eval_overhead_est_ms": 1.290314132347703,
+        "gpu_parity": {
+          "all_gates_pass_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameter_batched": 0.8156844022168822,
+          "best_parameter_equal": true,
+          "best_parameter_serial": 0.8156844022168822,
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 0.17797771096320503,
+          "best_score_serial": 0.17797771096320503,
+          "candidate_scores_allclose_1e6": false,
+          "candidate_values_exact_equal": true,
+          "max_abs_candidate_score_diff": 1.8535133600089466,
+          "n_candidates_compared": 16,
+          "n_score_diffs_gt_0": 1
+        },
+        "n_steps": 400,
+        "record_fields": false,
+        "serial_amortized_ms_per_candidate": 8.19652367499657,
+        "serial_candidate_batch_mode": "serial",
+        "serial_first_call_ms": 938.9963070861995,
+        "serial_steady_median_ms": 131.14437879994512,
+        "serial_steady_samples_ms": [
+          135.3251780383289,
+          131.14437879994512,
+          130.79370488412678
+        ],
+        "speedup_first_call_batched_vs_serial": 0.28598400452610084,
+        "speedup_steady_batched_vs_serial": 21.279947262257497
+      },
+      {
+        "B": 64,
+        "N": 128,
+        "batched_amortized_ms_per_candidate": 0.1193629068438895,
+        "batched_arrays_first_call_ms": 555.4449739865959,
+        "batched_arrays_steady_median_ms": 10.02325490117073,
+        "batched_arrays_steady_samples_ms": [
+          10.02325490117073,
+          10.575034888461232,
+          9.49097191914916,
+          10.18727500922978,
+          8.971383795142174
+        ],
+        "batched_candidate_batch_mode": "jax_vmap",
+        "batched_first_call_ms": 2274.501302978024,
+        "batched_steady_median_ms": 7.639226038008928,
+        "batched_steady_samples_ms": [
+          7.532764924690127,
+          8.421642938628793,
+          7.639226038008928
+        ],
+        "compute_metrics_batch_all_metrics_samples_ms": [
+          101.6884888522327,
+          105.03458185121417,
+          105.32392212189734,
+          109.66827999800444,
+          122.82081297598779,
+          108.19832794368267,
+          101.81064787320793
+        ],
+        "compute_metrics_batch_all_metrics_steady_median_ms": 105.32392212189734,
+        "compute_metrics_batch_rate_only_samples_ms": [
+          1.3129741419106722,
+          0.9825809393078089,
+          3.3037769608199596,
+          1.1942209675908089,
+          1.0094938334077597,
+          1.007037004455924,
+          1.2325800489634275
+        ],
+        "compute_metrics_batch_rate_only_steady_median_ms": 1.1942209675908089,
+        "eval_overhead_est_ms": 0.0,
+        "gpu_parity": {
+          "all_gates_pass_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameter_batched": 0.8156844022168822,
+          "best_parameter_equal": true,
+          "best_parameter_serial": 0.8156844022168822,
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 0.17797771096320503,
+          "best_score_serial": 0.17797771096320503,
+          "candidate_scores_allclose_1e6": false,
+          "candidate_values_exact_equal": true,
+          "max_abs_candidate_score_diff": 6.388847887530574,
+          "n_candidates_compared": 64,
+          "n_score_diffs_gt_0": 2
+        },
+        "n_steps": 400,
+        "record_fields": false,
+        "serial_amortized_ms_per_candidate": 11.82066368710366,
+        "serial_candidate_batch_mode": "serial",
+        "serial_first_call_ms": 658.3579678554088,
+        "serial_steady_median_ms": 756.5224759746343,
+        "serial_steady_samples_ms": [
+          756.5224759746343,
+          769.1010949201882,
+          677.9053278733045
+        ],
+        "speedup_first_call_batched_vs_serial": 0.2894515676880093,
+        "speedup_steady_batched_vs_serial": 99.03129874814029
+      },
+      {
+        "B": 16,
+        "N": 128,
+        "batched_amortized_ms_per_candidate": 0.3835425595752895,
+        "batched_arrays_first_call_ms": 699.3153758812696,
+        "batched_arrays_steady_median_ms": 5.025065969675779,
+        "batched_arrays_steady_samples_ms": [
+          5.025065969675779,
+          5.4449038580060005,
+          5.032617831602693,
+          4.946309141814709,
+          4.819056950509548
+        ],
+        "batched_candidate_batch_mode": "jax_vmap",
+        "batched_first_call_ms": 2759.1143678873777,
+        "batched_steady_median_ms": 6.136680953204632,
+        "batched_steady_samples_ms": [
+          6.136680953204632,
+          6.072048097848892,
+          6.5411420073360205
+        ],
+        "compute_metrics_batch_all_metrics_samples_ms": [
+          31.105608912184834,
+          26.042865123599768,
+          26.227330090478063,
+          26.111684972420335,
+          27.8191058896482,
+          26.242253836244345,
+          25.94603900797665
+        ],
+        "compute_metrics_batch_all_metrics_steady_median_ms": 26.227330090478063,
+        "compute_metrics_batch_rate_only_samples_ms": [
+          0.932303024455905,
+          0.917934812605381,
+          0.8616179693490267,
+          0.8306750096380711,
+          0.8111170027405024,
+          0.7960968650877476,
+          0.806331867352128
+        ],
+        "compute_metrics_batch_rate_only_steady_median_ms": 0.8306750096380711,
+        "eval_overhead_est_ms": 1.1116149835288525,
+        "gpu_parity": {
+          "all_gates_pass_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameter_batched": 0.8156844022168822,
+          "best_parameter_equal": true,
+          "best_parameter_serial": 0.8156844022168822,
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 0.17797771096320503,
+          "best_score_serial": 0.17797771096320503,
+          "candidate_scores_allclose_1e6": false,
+          "candidate_values_exact_equal": true,
+          "max_abs_candidate_score_diff": 1.8535133600089466,
+          "n_candidates_compared": 16,
+          "n_score_diffs_gt_0": 1
+        },
+        "n_steps": 400,
+        "record_fields": true,
+        "serial_amortized_ms_per_candidate": 20.817696626181714,
+        "serial_candidate_batch_mode": "serial",
+        "serial_first_call_ms": 3542.4187120515853,
+        "serial_steady_median_ms": 333.0831460189074,
+        "serial_steady_samples_ms": [
+          338.2282729726285,
+          321.01603294722736,
+          333.0831460189074
+        ],
+        "speedup_first_call_batched_vs_serial": 1.2838970190148278,
+        "speedup_steady_batched_vs_serial": 54.27740965496476
+      },
+      {
+        "B": 64,
+        "N": 128,
+        "batched_amortized_ms_per_candidate": 0.21971848400426097,
+        "batched_arrays_first_call_ms": 750.4736869595945,
+        "batched_arrays_steady_median_ms": 10.1238579954952,
+        "batched_arrays_steady_samples_ms": [
+          10.327826952561736,
+          9.553834795951843,
+          8.818203117698431,
+          10.511087952181697,
+          10.1238579954952
+        ],
+        "batched_candidate_batch_mode": "jax_vmap",
+        "batched_first_call_ms": 2810.417936183512,
+        "batched_steady_median_ms": 14.061982976272702,
+        "batched_steady_samples_ms": [
+          14.061982976272702,
+          14.801126904785633,
+          12.736504897475243
+        ],
+        "compute_metrics_batch_all_metrics_samples_ms": [
+          100.88852816261351,
+          104.13589095696807,
+          104.50907610356808,
+          109.02932798489928,
+          97.62632707133889,
+          96.56327893026173,
+          96.76833893172443
+        ],
+        "compute_metrics_batch_all_metrics_steady_median_ms": 100.88852816261351,
+        "compute_metrics_batch_rate_only_samples_ms": [
+          1.3607069849967957,
+          1.3025389052927494,
+          1.0297191329300404,
+          1.073070103302598,
+          1.2928920332342386,
+          1.2254291214048862,
+          1.4500550460070372
+        ],
+        "compute_metrics_batch_rate_only_steady_median_ms": 1.2928920332342386,
+        "eval_overhead_est_ms": 3.938124980777502,
+        "gpu_parity": {
+          "all_gates_pass_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameter_batched": 0.8156844022168822,
+          "best_parameter_equal": true,
+          "best_parameter_serial": 0.8156844022168822,
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 0.17797771096320503,
+          "best_score_serial": 0.17797771096320503,
+          "candidate_scores_allclose_1e6": false,
+          "candidate_values_exact_equal": true,
+          "max_abs_candidate_score_diff": 6.388847887530574,
+          "n_candidates_compared": 64,
+          "n_score_diffs_gt_0": 2
+        },
+        "n_steps": 400,
+        "record_fields": true,
+        "serial_amortized_ms_per_candidate": 20.483564781898167,
+        "serial_candidate_batch_mode": "serial",
+        "serial_first_call_ms": 1302.7811390347779,
+        "serial_steady_median_ms": 1310.9481460414827,
+        "serial_steady_samples_ms": [
+          1352.7541970834136,
+          1310.9481460414827,
+          1176.4285298995674
+        ],
+        "speedup_first_call_batched_vs_serial": 0.46355423592404443,
+        "speedup_steady_batched_vs_serial": 93.22640684841487
+      }
+    ],
+    "timing_note": "first_call_ms measures the first invocation on a fresh Model instance; steady_median_ms is the median of repeated calls after warmup. compute_metrics_batch timings run on pre-synchronized device arrays so kernel execution time does not bleed into the metrics timer."
+  }
+}

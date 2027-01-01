@@ -12,6 +12,7 @@ these as thin wrapper methods. Import from ``jaxfne.core`` or
 
 from __future__ import annotations
 
+import numbers
 import threading
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Mapping, Optional
@@ -5490,7 +5491,17 @@ def _simulate_scalar_candidate_batch_arrays(
 
     _val_np_dtype = _np_host.float64 if emitter.v0.dtype == jnp.float64 else _np_host.float32
     vals = jnp.asarray(_np_host.asarray(candidates, dtype=_val_np_dtype), dtype=emitter.v0.dtype)
-    seed_arr = jnp.asarray(_np_host.asarray(seeds, dtype=_np_host.uint32))
+    validated_seeds: list[int] = []
+    for idx, s in enumerate(seeds):
+        if isinstance(s, (bool, _np_host.bool_)) or not isinstance(s, numbers.Integral):
+            raise ValueError(
+                f"seeds[{idx}] must be an integer in [0, 2**32); got {s!r} ({type(s).__name__})"
+            )
+        s_int = int(s)
+        if s_int < 0 or s_int >= 2**32:
+            raise ValueError(f"seeds[{idx}] must be in [0, 2**32); got {s_int}")
+        validated_seeds.append(s_int)
+    seed_arr = jnp.asarray(_np_host.asarray(validated_seeds, dtype=_np_host.uint32))
     if not hasattr(self, "_compiled_cache"):
         object.__setattr__(self, "_compiled_cache", _CompiledCache())
     cache_key = (
@@ -5559,7 +5570,7 @@ def _simulate_scalar_candidate_batch(
                 lfp_proxy=field_b.lfp_proxy[idx],
                 kernel=field_b.kernel[idx],
                 contact_depths=field_b.contact_depths[idx],
-                diagnostics={},
+                diagnostics={},  # traced batch path omits host-side diagnostics dict
             )
         out.append(
             Signals(
