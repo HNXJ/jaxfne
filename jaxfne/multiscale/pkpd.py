@@ -58,7 +58,13 @@ def _scalar_refused(value: Any) -> bool:
     """
     if _is_bool_like(value) or _is_complex_like(value):
         return True
-    arr = _asarray_fixed(value)
+    if _holds_tracer(value):
+        arr = jnp.asarray(value)
+    else:
+        try:
+            arr = _asarray_fixed(value)
+        except (OverflowError, TypeError, ValueError):
+            return True
     if (
         arr.ndim != 0
         or jnp.issubdtype(arr.dtype, jnp.bool_)
@@ -375,7 +381,8 @@ def hill_occupancy(
       ``0``. At ``c_e == 0``, partials with respect to ``ec50``, ``hill_n``, and
       ``e_max`` are exactly ``0`` for all ``hill_n > 0`` (no ``NaN``), while the right
       derivative ``d/dc_e (0+)`` is ``0`` for ``hill_n > 1``, ``e_max / ec50`` for
-      ``hill_n == 1``, and ``+inf`` for ``0 < hill_n < 1`` (true cusp singularity).
+      ``hill_n == 1``, and ``sign(e_max) * inf`` (``0`` when ``e_max == 0``) for
+      ``0 < hill_n < 1`` (true cusp singularity).
       Under reverse-mode ``jax.grad`` symbolic zero prevents ``inf * 0``; forward-mode
       ``jax.jvp`` with a concrete float tangent ``c_dot = 0.0`` at the ``0 < hill_n < 1``
       cusp produces ``NaN`` — use ``grad_mode="regularized"`` or ``"surrogate_zero"``
@@ -393,7 +400,12 @@ def hill_occupancy(
         raise ValueError(f"grad_mode must be one of {_HILL_GRAD_MODES}, got {grad_mode!r}")
     if _is_bool_like(c_eps):
         raise ValueError(f"c_eps must be numeric, not bool, got {c_eps!r}")
-    eps_f = float(c_eps)
+    if _is_complex_like(c_eps):
+        raise ValueError(f"c_eps must be real numeric, not complex, got {c_eps!r}")
+    try:
+        eps_f = float(c_eps)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError(f"c_eps must be finite and >= 0.0, got {c_eps!r}") from exc
     if not (math.isfinite(eps_f) and eps_f >= 0.0):
         raise ValueError(f"c_eps must be finite and >= 0.0, got {c_eps!r}")
     if grad_mode == "regularized" and eps_f <= 0.0:

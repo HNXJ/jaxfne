@@ -351,6 +351,13 @@ def test_hill_occupancy_rejects_bool_and_out_of_range_c_eps() -> None:
         with pytest.raises(ValueError, match="bool"):
             hill_occupancy(c32, 1.0, 1.0, 1.0, grad_mode="exact", c_eps=bad_bool)
 
+    # Complex c_eps and huge ints that overflow Python float() must raise ValueError in all modes.
+    for bad_eps in (1 + 2j, 10**400):
+        with pytest.raises(ValueError, match="c_eps"):
+            hill_occupancy(c32, 1.0, 1.0, 1.0, grad_mode="regularized", c_eps=bad_eps)
+        with pytest.raises(ValueError, match="c_eps"):
+            hill_occupancy(c32, 1.0, 1.0, 1.0, grad_mode="exact", c_eps=bad_eps)
+
     # Underflows to 0.0 in float32 (0/0 = NaN) and overflows to inf in float32 (NaN).
     for bad_eps in (1e-46, 1e40):
         with pytest.raises(ValueError, match="c_eps"):
@@ -446,6 +453,7 @@ def test_validate_pk_params_rejects_bool_complex_and_nonscalar() -> None:
         jnp.asarray(1 + 0j),
         [1.0, 2.0],
         jnp.asarray([1.0]),
+        10**400,
     ):
         with pytest.raises(ValueError, match="input_scale"):
             validate_pk_params(CompartmentPKParams(good_A, bad_scalar, 0.5, good_V))
