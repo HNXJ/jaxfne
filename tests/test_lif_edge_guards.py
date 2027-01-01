@@ -456,10 +456,12 @@ def test_low_scalar_and_index_guards():
 
     ring = jnp.zeros((2, 3), dtype=jnp.float32)
     spk = jnp.ones((3,), dtype=jnp.float32)
-    with pytest.raises(ValueError, match="step_idx"):
-        delay_ring_push_pop(ring, spk, True)
-    with pytest.raises(ValueError, match="step_idx"):
-        delay_ring_push_pop(ring, spk, jnp.asarray(True))
+    for bad_step_idx in (True, np.bool_(True), jnp.asarray(True), 0.5, 1.0, np.float32(0.5), jnp.asarray(0.5)):
+        with pytest.raises(ValueError, match="step_idx"):
+            delay_ring_push_pop(ring, spk, bad_step_idx)
+    delayed, next_ring = jax.jit(delay_ring_push_pop)(ring, spk, jnp.int32(1))
+    assert delayed.shape == (3,)
+    assert next_ring.shape == (2, 3)
 
     # Passing a non-JAX uint32 array key still succeeds cleanly (converted with jnp.asarray).
     out = simulate_lif_edge(p, n_steps=1, dt_ms=0.5, key=np.array([0, 1], dtype=np.uint32))

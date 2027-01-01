@@ -33,7 +33,12 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from ._runtime_config import _validate_fixed_in_degree_value, is_real_scalar, refuse_float64_without_x64
+from ._runtime_config import (
+    _validate_fixed_in_degree_value,
+    is_finite_real_scalar,
+    is_real_scalar,
+    refuse_float64_without_x64,
+)
 from .pcl_topology import footprint_pairs, validate_footprint, validate_local_inhibition, validate_rounds, validate_weight_sharing
 
 __all__ = [
@@ -58,19 +63,28 @@ def delay_steps_from_ms(
     TFNE/compiler chain follows the authorized 0b rule, the hand-set EdgeList
     surface keeps its grid-alignment contract.
     """
+    if isinstance(delay_ms, (bool, np.bool_)):
+        raise ValueError(f"delay_ms must be a number in ms; got {delay_ms!r}")
+    if isinstance(dt_ms, (bool, np.bool_)):
+        raise ValueError(f"dt_ms must be a positive number; got {dt_ms!r}")
     try:
         ms = float(delay_ms)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(f"delay_ms must be a number in ms; got {delay_ms!r}")
     try:
         dt = float(dt_ms)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(f"dt_ms must be a positive number; got {dt_ms!r}")
     if not math.isfinite(dt) or dt <= 0.0:
         raise ValueError(f"dt_ms must be finite and positive; got {dt_ms!r}")
     if not math.isfinite(ms) or ms < 0.0:
         raise ValueError(f"delay_ms must be finite and >= 0; got {delay_ms!r}")
-    steps = int(math.floor(ms / dt + 0.5))
+    ratio = ms / dt
+    if not math.isfinite(ratio):
+        raise ValueError(
+            f"delay_ms / dt_ms must be finite; got delay_ms={delay_ms!r}, dt_ms={dt_ms!r}"
+        )
+    steps = int(math.floor(ratio + 0.5))
     if not allow_zero and ms > 0.0 and steps <= 0:
         raise ValueError(
             f"delay_ms={ms} at dt_ms={dt} rounds to 0 steps; a positive delay "
@@ -154,10 +168,7 @@ def _validate_weight_range(
         )
     bounds: list[float] = []
     for end in value:
-        if (
-            not is_real_scalar(end)
-            or not math.isfinite(float(end))
-        ):
+        if not is_finite_real_scalar(end):
             raise ValueError(
                 f"connection {rule_name!r} weight_range must be a 2-sequence (lo, hi) "
                 f"of finite reals; got {value!r}"

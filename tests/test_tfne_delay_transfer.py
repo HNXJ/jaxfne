@@ -69,6 +69,7 @@ def test_delay_steps_from_ms_exact_and_rounding():
 
 
 def test_delay_steps_from_ms_refusals():
+    import numpy as np
     from jaxfne.connectivity import delay_steps_from_ms
 
     with pytest.raises(ValueError, match="rounds to 0 steps"):
@@ -79,6 +80,20 @@ def test_delay_steps_from_ms_refusals():
         delay_steps_from_ms(float("inf"), 0.1)
     with pytest.raises(ValueError, match="dt_ms"):
         delay_steps_from_ms(1.0, 0.0)
+    with pytest.raises(ValueError, match="delay_ms"):
+        delay_steps_from_ms(True, 0.1)
+    with pytest.raises(ValueError, match="delay_ms"):
+        delay_steps_from_ms(np.bool_(True), 0.1)
+    with pytest.raises(ValueError, match="dt_ms"):
+        delay_steps_from_ms(1.0, True)
+    with pytest.raises(ValueError, match="dt_ms"):
+        delay_steps_from_ms(1.0, np.bool_(True))
+    with pytest.raises(ValueError, match="delay_ms"):
+        delay_steps_from_ms(10**400, 0.1)
+    with pytest.raises(ValueError, match="dt_ms"):
+        delay_steps_from_ms(1.0, 10**400)
+    with pytest.raises(ValueError, match="finite"):
+        delay_steps_from_ms(1e308, 1e-10)
 
 
 def test_positive_delay_rounding_to_zero_is_refused():

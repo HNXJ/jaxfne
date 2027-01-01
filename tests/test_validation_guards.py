@@ -365,5 +365,5 @@ class TestBoolAndNonFiniteLowGuards:
 
     def test_no_unwanted_warning_leakage_from_import_check(self):
         with warnings.catch_warnings():
-            warnings.simplefilter("always")
+            warnings.simplefilter("error")
             assert is_valid_signal({"V_m": np.array([1.0]), "spikes": np.array([0.0])}) is True

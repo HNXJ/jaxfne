@@ -3961,6 +3961,10 @@ def delay_ring_push_pop(
     step_arr = jnp.asarray(step_idx)
     if step_arr.dtype == jnp.bool_:
         raise ValueError(f"step_idx must be an integer, got bool array {step_idx!r}")
+    if not jnp.issubdtype(step_arr.dtype, jnp.integer):
+        raise ValueError(
+            f"step_idx must be an integer, got dtype {step_arr.dtype} ({step_idx!r})"
+        )
     slot = step_arr % ring_arr.shape[0]
     delayed = ring_arr[slot]
     next_ring = ring_arr.at[slot].set(jnp.asarray(new_spikes, dtype=ring_arr.dtype))

@@ -144,6 +144,8 @@ def _rule_cfg(**kw):
         ({"weight_range": (0.1, 0.2, 0.3)}, "2-sequence"),
         ({"weight_range": (0.1, float("nan"))}, "finite"),
         ({"weight_range": (True, 0.5)}, "finite"),
+        ({"weight_range": (0.0, 10**400)}, "finite"),
+        ({"weight_range": (10**400, 10**401)}, "finite"),
         ({"weight_range": (-0.1, 0.5)}, "lo must be >= 0"),
         ({"weight_range": (0.5, 0.5)}, "lo < hi"),
         ({"weight_range": (0.7, 0.2)}, "lo < hi"),

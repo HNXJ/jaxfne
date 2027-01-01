@@ -111,6 +111,18 @@ def test_json_safe_raises_on_colliding_dict_keys():
         json_safe({1: "int", "1": "str"})
 
 
+def test_json_safe_preserves_numpy_bool_as_python_bool():
+    t = json_safe(np.True_)
+    f = json_safe(np.False_)
+    assert type(t) is bool and t is True
+    assert type(f) is bool and f is False
+    arr_out = json_safe(np.array([True, False]))
+    assert [type(x) for x in arr_out] == [bool, bool]
+    assert arr_out == [True, False]
+    encoded = json.dumps({"t": t, "f": f, "a": arr_out}, allow_nan=False)
+    assert json.loads(encoded) == {"t": True, "f": False, "a": [True, False]}
+
+
 def test_config_hash_stable_for_sets():
     assert config_hash({"s": {"c", "a", "b"}}) == config_hash({"s": frozenset({"b", "c", "a"})})
 
