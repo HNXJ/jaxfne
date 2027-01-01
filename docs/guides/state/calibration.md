@@ -80,15 +80,15 @@ report = make_calibration_report(spec, readout_kind="lfp_proxy")
 # report contains:
 # - calibration_name, target, mode, status
 # - units, scale, reference, description
-# - amplitude_status: false (always)
-# - calibration_model_status: computational_proxy_with_declared_metadata
+# - physical_amplitude_calibrated: false (always)
+# - calibration_claim_level: computational_proxy_with_declared_metadata
 # - assumptions and warnings
 ```
 
 ### Important: Behavior
 
 - **All proxy readouts remain computational proxies** by default
-- `amplitude_status` stays `false` for all modes
+- `physical_amplitude_calibrated` stays `false` for all modes
 - Calibration metadata is declared; validation is pending
 - Empirical calibration requires separate geometry, reference data, and validation evidence beyond the spec
 

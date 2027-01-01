@@ -77,7 +77,7 @@ Emitter → Source → Field → Probe → Objective → Optimizer
 - `method: point_or_finite_contact_phi_proxy`
 - `units_or_status: proxy_voltage_units_or_V_if_calibrated`
 - `field_solver_status: linear_solver`
-- `amplitude_status: false`
+- `physical_amplitude_calibrated: false`
 
 **Important:** jaxfne uses `-proxy` terminology to declare operator status explicitly. Proxy-scale operators are computational readouts suitable for tutorial and validation workflows.
 
@@ -129,7 +129,7 @@ where `s_k(t)` is a declared source/current/potential feature and `L_eeg` is a t
 - `sensor_geometry_status: simulated_minimal`
 - `units_or_status: arbitrary_proxy_units`
 - `operator_status: simulated_proxy`
-- `amplitude_status: false`
+- `physical_amplitude_calibrated: false`
 
 **Scope:** EEG readouts are computational proxies with declared toy leadfields. Calibration against empirical reference data is covered in [Limitations and future plans](../../reference/project/limitations_and_future_plans.md).
 
@@ -155,7 +155,7 @@ y_meg(t, c) = sum_k L_meg[c, k] * Q_k(t)
 - `orientation_convention: none`
 - `units_or_status: arbitrary_proxy_units`
 - `operator_status: simulated_proxy`
-- `amplitude_status: false`
+- `physical_amplitude_calibrated: false`
 
 **Scope:** MEG-proxy readouts are relative linear maps on scalar ``Q``. They do not claim current orientation or physical MEG semantics. Calibration against empirical reference data is covered in [Limitations and future plans](../../reference/project/limitations_and_future_plans.md).
 
@@ -192,7 +192,7 @@ EMM(t) = w_spk * normalized_spike_rate(t)
 - `units_or_status: normalized_proxy_units`
 - `biophysical_calibration_status: uncalibrated_proxy`
 - `operator_status: simulated_proxy`
-- `amplitude_status: false`
+- `physical_amplitude_calibrated: false`
 
 **Important:** EMM-proxy is valid for relative within-run comparisons. It represents a signaling-energy proxy suitable for optimization workflows.
 
@@ -313,8 +313,10 @@ signals = model.simulate(jaxfne.simulation(duration_ms=1000.0))
 
 # Apply probe operators
 spk_readout = spk_probe(signals.spikes)
-lfp_readout = lfp_proxy_probe(signals.field.lfp)
-emm_readout = emm_proxy_probe(signals.field.lfp + signals.spikes.mean(axis=1))
+lfp_readout = lfp_proxy_probe(signals.field.lfp_proxy)
+emm_readout = emm_proxy_probe(
+    signals.field.lfp_proxy + signals.spikes.mean(axis=1, keepdims=True)
+)
 
 # Each readout has JSON-safe report
 print(spk_readout.report)
