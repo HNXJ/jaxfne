@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -101,8 +103,9 @@ def _make_state(n: int = 2) -> dict[str, np.ndarray]:
 
 
 # H1: whole-microsecond dt_ms rounding (mirroring emitters_lif)
-@pytest.mark.parametrize("dt_ms", [0.14, 0.29, 0.57, 1.14, 2.3])
+@pytest.mark.parametrize("dt_ms", [1.001, 1.003, 1.005, 1.007, 2.002])
 def test_h1_whole_us_rounding_accepts_float_representable_values(dt_ms: float) -> None:
+    assert dt_ms * 1000.0 != math.floor(dt_ms * 1000.0)
     t = np.array([0], dtype=np.int64)
     z = np.array([0], dtype=np.int64)
     cur, arr = dvs_feed_arrays(t, z, z, z, **_base_feed_kw(dt_ms=dt_ms, n_steps=2))
@@ -169,6 +172,14 @@ def test_h3_inhibition_visit_order_validates_dtypes() -> None:
     with pytest.raises(ValueError, match="members"):
         inhibition_visit_order(ranks, bool_members)
 
+    u64_members = {
+        "members": np.array([[0, 2**63]], dtype=np.uint64),
+        "member_mask": np.array([[True, True]], dtype=bool),
+        "cell_group": np.array([0, 0], dtype=np.int64),
+    }
+    with pytest.raises(ValueError, match="member"):
+        inhibition_visit_order(ranks, u64_members)
+
 
 # H4: accumulate_shared_update validates shape[1], int non-bool groups, range, and non-empty
 def test_h4_accumulate_shared_update_guards() -> None:
@@ -219,6 +230,8 @@ def test_h5_resolve_local_inhibition_guards() -> None:
         )
     with pytest.raises(ValueError, match="delta_rp"):
         resolve_local_inhibition(**_base_li_kw(delta_rp=True))
+    with pytest.raises(ValueError, match="thr"):
+        resolve_local_inhibition(**_base_li_kw(thr=True))
     with pytest.raises(ValueError, match="v_reset"):
         resolve_local_inhibition(**_base_li_kw(v_reset=float("nan")))
     with pytest.raises(ValueError, match="neg_limit"):
@@ -443,6 +456,15 @@ def test_m14_event_scan_boundary_type_guards() -> None:
         apply_event_scan_boundary(
             bad_state, base, v_thresh_pad=np.array([1.0, 1.0], dtype=np.float64)
         )
+    # Narrower integer ref_dtype overflows on reset value that fits _SCAN_STATE_DTYPE
+    reset_lup_big = tuple((k, 2**32 if k == "LUP" else v) for k, v in base.reset)
+    narrow_state = dict(state, LUP=np.zeros((2,), dtype=np.int32))
+    with pytest.raises(ValueError, match="LUP"):
+        apply_event_scan_boundary(
+            narrow_state,
+            EventScanBoundary(base.carry, reset_lup_big),
+            v_thresh_pad=np.array([1.0, 1.0], dtype=np.float64),
+        )
     # Sanity check EVENT_SCAN_RESET_THRESHOLD only allowed on TH
     reset_bad_th = tuple(
         (k, EVENT_SCAN_RESET_THRESHOLD if k == "V" else v) for k, v in base.reset
@@ -512,6 +534,10 @@ def test_m16_event_scan_drive_tables_guards() -> None:
             EventScanDrive(
                 ev, bad_t, blocks, groups, dt_ms=0.5, n_steps=2, w_update=w_upd
             )
+    with pytest.raises(ValueError, match="lat_on"):
+        EventScanDrive(
+            ev, dict(tables, lat_on=1), blocks, groups, dt_ms=0.5, n_steps=2, w_update=w_upd
+        )
 
 
 # Safe LOW guards
