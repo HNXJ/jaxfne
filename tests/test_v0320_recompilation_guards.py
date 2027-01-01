@@ -157,11 +157,9 @@ def _route_base(route):
     return _base_model, (lambda m: m.simulate(sim))
 
 
-# Per-Model-cache routes (each has its own call site of the guard; adex and adex2comp share one):
+# Per-Model-cache routes (only simulate_batch remains per-Model):
 # name -> (guard function name, builder). Builders return (make_model, run_model).
 _PER_MODEL_ROUTES = {
-    "homeostatic": ("simulate_homeostatic", lambda: _route_base("simulate_homeostatic")),
-    "hdp": ("simulate_hdp", lambda: _route_base("simulate_hdp")),
     "batch": ("simulate_batch", _route_batch),
 }
 
@@ -218,7 +216,7 @@ def test_rebuild_loop_warns_on_every_rebuild_after_the_first():
 
     compilation_registry.reset()
     compilation_registry.set_mode("warning")
-    make, run = _route_base("simulate_homeostatic")
+    make, run = _route_batch()
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         for _ in range(4):
@@ -231,17 +229,32 @@ def test_rebuild_loop_warns_on_every_rebuild_after_the_first():
 def test_original_and_deepcopy_each_compiling_a_new_key_do_not_raise():
     import copy
     import warnings
+    import test_jit_cache_call_values as J
 
     compilation_registry.reset()
     compilation_registry.set_mode("exception")
-    model = _base_model()
-    model.simulate(_guarded(enable_homeostasis=True, homeostasis_params={"k_gain": 1.0, "r_star": 0.01}))
+    model = J._col(recurrent_backend="edge_list")
+    rt_a = RuntimeConfig(recurrent_backend="edge_list", jit=True, vmap=True, recompilation_guard="exception")
+    sim_a = jtfne.Simulation(duration_ms=20.0, dt_ms=0.5, seed=1, runtime=rt_a)
+    sim_b = jtfne.Simulation(
+        duration_ms=20.0,
+        dt_ms=0.5,
+        seed=1,
+        runtime=RuntimeConfig(
+            recurrent_backend="edge_list",
+            jit=True,
+            vmap=True,
+            recompilation_guard="exception",
+            enable_homeostasis=True,
+            homeostasis_params={"k_gain": 1.0, "r_star": 0.5},
+        ),
+    )
+    model.simulate_batch(sim_a, n_seeds=2)
     twin = copy.deepcopy(model)
-    new_key = _guarded(enable_homeostasis=True, homeostasis_params={"k_gain": 1.0, "r_star": 0.5})
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        model.simulate(new_key)
-        twin.simulate(new_key)
+        model.simulate_batch(sim_b, n_seeds=2)
+        twin.simulate_batch(sim_b, n_seeds=2)
     assert len(_again(caught)) == 1, "the copy compiles the key the original compiled: a warning, no raise"
 
 
@@ -250,7 +263,7 @@ def test_registry_keeps_one_entry_per_key_however_many_models_compile_it():
 
     compilation_registry.reset()
     compilation_registry.set_mode("warning")
-    make, run = _route_base("simulate_homeostatic")
+    make, run = _route_batch()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         for _ in range(50):
@@ -259,7 +272,18 @@ def test_registry_keeps_one_entry_per_key_however_many_models_compile_it():
     assert list(compilation_registry.traced_cache_keys.values()) == [50]
 
 
-@pytest.mark.parametrize("route", ["simulate_recurrent", "simulate_lif", "simulate_adex", "simulate_adex2comp"])
+@pytest.mark.parametrize(
+    "route",
+    [
+        "simulate_recurrent",
+        "simulate_recurrent_event",
+        "simulate_homeostatic",
+        "simulate_hdp",
+        "simulate_lif",
+        "simulate_adex",
+        "simulate_adex2comp",
+    ],
+)
 def test_shared_cache_route_compiles_once_across_models_and_alerts_when_the_entry_is_lost(route):
     """The shared cache belongs to the process: a second Model reuses the entry (no trace, no alert); if
     the entry is gone and a second Model compiles the same key, that is a true sharing failure."""
@@ -268,6 +292,13 @@ def test_shared_cache_route_compiles_once_across_models_and_alerts_when_the_entr
     if route == "simulate_recurrent":
         sim = _guarded(recurrent_backend="edge_list")
         make, run = _base_model, (lambda m: m.simulate(sim))
+    elif route == "simulate_recurrent_event":
+        sim = _guarded(recurrent_backend="edge_list", edge_delivery="event")
+        make, run = _base_model, (lambda m: m.simulate(sim))
+    elif route == "simulate_homeostatic":
+        make, run = _route_base("simulate_homeostatic")
+    elif route == "simulate_hdp":
+        make, run = _route_base("simulate_hdp")
     elif route == "simulate_lif":
         make, run = _route_lif()
     elif route == "simulate_adex":

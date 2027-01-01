@@ -2141,6 +2141,124 @@ def _build_izhikevich_event_plan(
     return plan
 
 
+def _simulate_edge_recurrent_izhikevich_event_from_plan(
+    params: IzhikevichParams,
+    n_steps: int,
+    dt_ms: float,
+    key: jax.Array,
+    *,
+    dtype: str,
+    drive_schedule: "jax.Array | None" = None,
+    silence_mask: "jax.Array | None" = None,
+    noise_scale: "jax.Array | float | None" = None,
+    noise_schedule: "jax.Array | None" = None,
+    n_tau: int,
+    bufsize: int,
+    src_pre: jax.Array,
+    src_lag: jax.Array,
+    decay: jax.Array,
+    delivery_arrays: Any,
+    delivery_spec: Any,
+    record_current_trace: bool = False,
+    record_u_trace: bool = False,
+    record_v: bool = True,
+    record_sources: bool = True,
+    unroll: int = 1,
+) -> tuple[jax.Array | None, jax.Array, jax.Array | None, dict[str, jax.Array]]:
+    """Run the event-driven Izhikevich edge-list scan from explicit plan arrays and static spec."""
+    n_neurons = int(params.v0.shape[0])
+    jdtype = _dtype_from_policy(dtype)
+    a = params.a.astype(jdtype)
+    b = params.b.astype(jdtype)
+    vq = _v_coefs(params, jdtype)
+    c = params.c.astype(jdtype)
+    d = params.d.astype(jdtype)
+    drive = params.drive.astype(jdtype)
+    source_scale = params.source_scale.astype(jdtype)
+    dt = jnp.asarray(dt_ms, dtype=jdtype)
+    noise_coef = _noise_coef(noise_scale, dt_ms, jdtype)
+    if silence_mask is not None:
+        s_mask = silence_mask.astype(jdtype)
+    else:
+        s_mask = jnp.ones((n_neurons,), dtype=jdtype)
+
+    if noise_schedule is None:
+        if _is_concrete_zero(noise_scale):
+            bulk_noise = None
+        else:
+            key, noise_key = jax.random.split(key)
+            bulk_noise = jax.random.normal(noise_key, shape=(int(n_steps), n_neurons), dtype=jdtype)
+    else:
+        bulk_noise = as_noise_input(noise_schedule, jdtype)
+        if bulk_noise.shape != (int(n_steps), n_neurons):
+            raise ValueError(
+                f"noise_schedule must have shape ({int(n_steps)}, {n_neurons}), got {bulk_noise.shape}"
+            )
+    sched = None if drive_schedule is None else drive_schedule.astype(jdtype)
+
+    init = (
+        params.v0.astype(jdtype),
+        params.u0.astype(jdtype),
+        jnp.zeros((n_neurons,), dtype=jdtype),
+        jnp.zeros((n_neurons, n_tau), dtype=jdtype),
+        jnp.zeros((bufsize if bufsize > 1 else 0, n_neurons), dtype=bool),
+    )
+
+    steps = jnp.arange(int(n_steps), dtype=jnp.int32)
+    has_custom_vq = params.v_lin is not None
+    cfg = _EdgeIzhEventScanConfig(
+        n_neurons=int(n_neurons),
+        n_tau=int(n_tau),
+        n_steps=int(n_steps),
+        bufsize=int(bufsize),
+        unroll=unroll,
+        dtype=jnp.dtype(jdtype).name,
+        has_custom_vq=has_custom_vq,
+        record_v=record_v,
+        record_sources=record_sources,
+        record_current_trace=record_current_trace,
+        record_u_trace=record_u_trace,
+        delivery_spec=delivery_spec,
+    )
+    consts = _EdgeIzhEventScanConsts(
+        a=a,
+        b=b,
+        v_lin=vq[0] if has_custom_vq else None,
+        v_const=vq[1] if has_custom_vq else None,
+        c=c,
+        d=d,
+        drive=drive,
+        source_scale=source_scale,
+        dt=dt,
+        noise_coef=noise_coef,
+        s_mask=s_mask,
+        src_pre=src_pre,
+        src_lag=src_lag,
+        decay=decay,
+    )
+    final, ys = _run_edge_izh_event_scan(
+        cfg, consts, delivery_arrays, init, steps, sched, bulk_noise
+    )
+    spikes = ys[0]
+    idx = 1
+    voltages = ys[idx] if record_v else None
+    idx += int(record_v)
+    sources = ys[idx] if record_sources else None
+    idx += int(record_sources)
+    final_state = {
+        "v": final[0],
+        "u": final[1],
+        "prev_spikes": final[2],
+        "event_syn_state": final[3],
+    }
+    if record_current_trace:
+        final_state["current_trace"] = ys[idx]
+        idx += 1
+    if record_u_trace:
+        final_state["u_trace"] = ys[idx]
+    return voltages, spikes, sources, final_state
+
+
 def _simulate_edge_recurrent_izhikevich_event(
     params: IzhikevichParams,
     edges: EdgeList,
@@ -2218,97 +2336,29 @@ def _simulate_edge_recurrent_izhikevich_event(
                         "event_plan does not match the supplied edges and presynaptic signs; "
                         "rebuild it with _izhikevich_event_plan or pass event_plan=None"
                     )
-    a = params.a.astype(jdtype)
-    b = params.b.astype(jdtype)
-    vq = _v_coefs(params, jdtype)
-    c = params.c.astype(jdtype)
-    d = params.d.astype(jdtype)
-    drive = params.drive.astype(jdtype)
-    source_scale = params.source_scale.astype(jdtype)
-    dt = jnp.asarray(dt_ms, dtype=jdtype)
-    noise_coef = _noise_coef(noise_scale, dt_ms, jdtype)
-    if silence_mask is not None:
-        s_mask = silence_mask.astype(jdtype)
-    else:
-        s_mask = jnp.ones((n_neurons,), dtype=jdtype)
-
-    if noise_schedule is None:
-        if _is_concrete_zero(noise_scale):
-            bulk_noise = None
-        else:
-            key, noise_key = jax.random.split(key)
-            bulk_noise = jax.random.normal(noise_key, shape=(int(n_steps), n_neurons), dtype=jdtype)
-    else:
-        bulk_noise = as_noise_input(noise_schedule, jdtype)
-        if bulk_noise.shape != (int(n_steps), n_neurons):
-            raise ValueError(
-                f"noise_schedule must have shape ({int(n_steps)}, {n_neurons}), got {bulk_noise.shape}"
-            )
-    sched = None if drive_schedule is None else drive_schedule.astype(jdtype)
-
-    n_tau, bufsize = plan.n_tau, plan.bufsize
-    src_pre, src_lag, decay = plan.src_pre, plan.src_lag, plan.decay
-    init = (
-        params.v0.astype(jdtype),
-        params.u0.astype(jdtype),
-        jnp.zeros((n_neurons,), dtype=jdtype),
-        jnp.zeros((n_neurons, n_tau), dtype=jdtype),
-        jnp.zeros((bufsize if bufsize > 1 else 0, n_neurons), dtype=bool),
-    )
-
-    steps = jnp.arange(int(n_steps), dtype=jnp.int32)
-    has_custom_vq = params.v_lin is not None
-    cfg = _EdgeIzhEventScanConfig(
-        n_neurons=int(n_neurons),
-        n_tau=int(n_tau),
-        n_steps=int(n_steps),
-        bufsize=int(bufsize),
-        unroll=unroll,
-        dtype=jnp.dtype(jdtype).name,
-        has_custom_vq=has_custom_vq,
-        record_v=record_v,
-        record_sources=record_sources,
+    return _simulate_edge_recurrent_izhikevich_event_from_plan(
+        params,
+        n_steps,
+        dt_ms,
+        key,
+        dtype=dtype,
+        drive_schedule=drive_schedule,
+        silence_mask=silence_mask,
+        noise_scale=noise_scale,
+        noise_schedule=noise_schedule,
+        n_tau=plan.n_tau,
+        bufsize=plan.bufsize,
+        src_pre=plan.src_pre,
+        src_lag=plan.src_lag,
+        decay=plan.decay,
+        delivery_arrays=plan.delivery_arrays,
+        delivery_spec=plan.delivery_spec,
         record_current_trace=record_current_trace,
         record_u_trace=record_u_trace,
-        delivery_spec=plan.delivery_spec,
+        record_v=record_v,
+        record_sources=record_sources,
+        unroll=unroll,
     )
-    consts = _EdgeIzhEventScanConsts(
-        a=a,
-        b=b,
-        v_lin=vq[0] if has_custom_vq else None,
-        v_const=vq[1] if has_custom_vq else None,
-        c=c,
-        d=d,
-        drive=drive,
-        source_scale=source_scale,
-        dt=dt,
-        noise_coef=noise_coef,
-        s_mask=s_mask,
-        src_pre=src_pre,
-        src_lag=src_lag,
-        decay=decay,
-    )
-    final, ys = _run_edge_izh_event_scan(
-        cfg, consts, plan.delivery_arrays, init, steps, sched, bulk_noise
-    )
-    spikes = ys[0]
-    idx = 1
-    voltages = ys[idx] if record_v else None
-    idx += int(record_v)
-    sources = ys[idx] if record_sources else None
-    idx += int(record_sources)
-    final_state = {
-        "v": final[0],
-        "u": final[1],
-        "prev_spikes": final[2],
-        "event_syn_state": final[3],
-    }
-    if record_current_trace:
-        final_state["current_trace"] = ys[idx]
-        idx += 1
-    if record_u_trace:
-        final_state["u_trace"] = ys[idx]
-    return voltages, spikes, sources, final_state
 
 
 class _EdgeIzhEventScanConfig(NamedTuple):
