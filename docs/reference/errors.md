@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3134 raise sites in 141 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3154 raise sites in 141 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -698,12 +698,16 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `simulate_lif_seed_batch needs a registered hdp_rule; got hdp_rule={...}` |
 | `ValueError` | `hdp_params keys {...} are not consumed on emitter family 'lif' (consumed: {...}); leave them unset` |
 | `ValueError` | `hdp_initial_w is not realized for emitter family 'lif' under a registered rule: edge weights come fr` |
+| `ValueError` | `seeds[{...}] must be an integer in [0, 2**32); got {...} ({...})` |
+| `ValueError` | `seeds[{...}] must be in [0, 2**32); got {...}` |
+| `ValueError` | `seeds length ({...}) must match candidate batch size ({...})` |
 
 **`jaxfne/_model_tune.py`**
 
 | Class | Message |
 |---|---|
 | `ValueError` | `compact edge_list weight has no magnitude metadata` |
+| `ValueError` | `edge_list.weight_storage='sign_from_receptor' requires weight_magnitude` |
 | `ValueError` | `Either 'objective' (legacy) or 'objectives' (public) must be provided` |
 | `ValueError` | `tune() reevaluate_seeds must be an integer >= 1, got {...}` |
 | `ValueError` | `tune() option(s) {...} not used with optimizer {...}: {...}` |
@@ -713,6 +717,8 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `EdgeParameterSpec currently uses the black-box AGSDR path; inner gradient refinement is not wired to` |
 | `ValueError` | `Matrix inner-gradient refinement of parameter(s) {...} is linear-only; log-scale (lo, hi, "log") bou` |
 | `ValueError` | `tune() option(s) {...} not used with optimizer {...}: the matrix inner-gradient path (inner_optimize` |
+| `ValueError` | `source_scale is unsupported for emitter {...}` |
+| `ValueError` | `synaptic_gain is unsupported for emitter {...}` |
 | `ValueError` | `Unsupported tunable parameter: {...}. Supported parameters: {...}` |
 | `ValueError` | `Unknown mask type for parameter {...}: {...}. Supported: E_to_E, E_to_I, I_to_E, excitatory_to_all, ` |
 | `ValueError` | `Edge parameter {...} requires a model with an EdgeList` |
@@ -911,6 +917,8 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `SpikeTrainInput neuron {...} has negative spike time {...}; times must be >= 0 ms` |
 | `ValueError` | `SpikeTrainInput neuron {...} spike time {...} ms maps to step {...}, beyond n_steps={...} (dt_ms={..` |
 | `ValueError` | `SpikeTrainInput neuron {...} has two spike times in step bin {...} (dt_ms={...}); one spike per bin` |
+| `ValueError` | `voltages_b is required when 'mean_V_m' is requested` |
+| `ValueError` | `dt_ms must be finite and positive; got {...}` |
 
 **`jaxfne/adex_destexhe.py`**
 
@@ -1281,9 +1289,16 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `delay_ms length {...} != n_edges {...}` |
 | `ValueError` | `unsupported EdgeList payload backend: {...}` |
 | `ValueError` | `EdgeList payload lacks full array fields (missing: {...}); only summary payloads predate this serial` |
+| `ValueError` | `unsupported EdgeList tau_storage={...}; expected 'per_edge', 'sign_from_receptor', or 'from_mechanis` |
+| `ValueError` | `unsupported EdgeList delay_storage={...}; expected 'per_edge', 'uniform', or 'uniform_zero'` |
+| `ValueError` | `unsupported EdgeList receptor_index_storage={...}; expected 'per_edge_int32' or 'per_edge_uint8'` |
 | `ValueError` | `EdgeList payload length mismatch: {...} has {...} rows, expected {...} for n_edges={...} (tau_storag` |
+| `ValueError` | `EdgeList tau_storage='from_mechanism_table' requires a non-empty mechanism_tau_table when n_edges > ` |
 | `ValueError` | `edge_list.tau_storage='from_mechanism_table' requires mechanism_tau_table to be set` |
+| `ValueError` | `unsupported edge_list.tau_storage={...}; expected 'per_edge', 'sign_from_receptor', or 'from_mechani` |
 | `ValueError` | `edge_list.tau_ms has shape {...}, expected ({...},) or a derivable tau_storage mode` |
+| `ValueError` | `unsupported edge_list.delay_storage={...}; expected 'per_edge', 'uniform', or 'uniform_zero'` |
+| `ValueError` | `edge_list.delay_steps has shape {...}, expected ({...},) or a derivable delay_storage mode` |
 | `ValueError` | `edge_list.weight_storage='sign_from_receptor' requires weight_magnitude` |
 | `ValueError` | `edge_list.weight_storage='magnitude_times_presynaptic_sign' requires presynaptic_sign` |
 | `ValueError` | `edge_list.weight_storage='magnitude_times_presynaptic_sign' requires weight_magnitude or mechanism_w` |
@@ -1293,8 +1308,11 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `edge delay_steps must be >= 0` |
 | `ValueError` | `noise_schedule must have shape ({...}, {...}), got {...}` |
 | `ValueError` | `step_indices must have shape (n_steps,) when provided; got {...} for n_steps={...}` |
+| `ValueError` | `edge_list.weight_storage='sign_from_receptor' requires weight_magnitude` |
+| `ValueError` | `edge_list.weight_storage='magnitude_times_presynaptic_sign' requires weight_magnitude or mechanism_w` |
 | `ValueError` | `edge_delivery='event' builds its delivery tables on the host, so the edges and the emitter parameter` |
 | `ValueError` | `edge_delivery='event' keeps one synaptic state per target neuron and time constant, and this edge li` |
+| `ValueError` | `noise_schedule must have shape ({...}, {...}), got {...}` |
 | `ValueError` | `edge_delivery='event' does not take init_state or step_indices: a continuation carries the per-edge ` |
 | `ValueError` | `record_edge_current needs the per-edge synaptic state, which edge_delivery='event' does not keep (on` |
 | `ValueError` | `event_plan holds the edge weights, delays and time constants it was built from, so the edges must be` |
@@ -1303,7 +1321,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `event_plan was built for dt_ms={...}; this run has dt_ms={...}` |
 | `ValueError` | `event_plan does not match the supplied edges (weights, delays, time constants or topology differ); r` |
 | `ValueError` | `event_plan does not match the supplied edges and presynaptic signs; rebuild it with _izhikevich_even` |
-| `ValueError` | `noise_schedule must have shape ({...}, {...}), got {...}` |
 | `ValueError` | `edge_delivery must be 'all_edges' or 'event', got {...}` |
 | `ValueError` | `event_plan is read only with edge_delivery='event'` |
 | `ValueError` | `noise_schedule must have shape ({...}, {...}), got {...}` |
@@ -1439,6 +1456,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `extm_entry_sizes must hold integers >= 1; got {...}` |
 | `ValueError` | `extm_entry_sizes sums to {...} but extm_targets holds {...} cells; entries hold contiguous target bl` |
 | `ValueError` | `edge arrays must be all given or all None; missing {...}` |
+| `ValueError` | `{...} must be one-dimensional, got shape {...}` |
 | `ValueError` | `{...} must be one-dimensional, got shape {...}` |
 | `ValueError` | `edge arrays must have equal lengths; got {...}` |
 | `ValueError` | `{...} must hold integers` |
@@ -1816,6 +1834,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `lif_overrides names {...}, which matches no built neuron {...} and no PCL cell type {...}` |
 | `ValueError` | `unknown LIF parameter field {...} for {...}; expected one of {...}` |
 | `ValueError` | `edge arrays must be all given or all None; missing {...}` |
+| `ValueError` | `{...} must be one-dimensional, got shape {...}` |
 | `ValueError` | `{...} must be one-dimensional, got shape {...}` |
 | `ValueError` | `edge arrays must have equal lengths; got {...}` |
 | `ValueError` | `{...} must hold integers` |
@@ -2926,6 +2945,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `non-finite bounds for parameter {...}: {...}` |
 | `ValueError` | `degenerate bounds for parameter {...}: {...}` |
 | `ValueError` | `log-scale initial value for parameter {...} must be > 0; got {...}` |
+| `ValueError` | `evaluate_batch_fn returned {...} scores for {...} candidates` |
 
 **`jaxfne/optim/gsdr.py`**
 
