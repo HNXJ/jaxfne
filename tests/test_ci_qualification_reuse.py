@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import copy
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -61,13 +62,14 @@ def _valid_payload() -> dict:
     }
 
 
-def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
+def _run_cli(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, str(SCRIPT_PATH), *args],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         check=False,
+        env=env,
     )
 
 
@@ -566,6 +568,16 @@ def test_negative_parent_directory_symlink_rejected(tmp_path: Path, monkeypatch)
     res_direct = _run_cli(str(sym_parent / "sub" / "evidence.json"))
     assert res_direct.returncode == 1
     assert "symlink" in res_direct.stderr.lower()
+
+    # Also reject symlinked parent directories outside tempfile.gettempdir().
+    other_tmp = tmp_path / "other_tmp"
+    other_tmp.mkdir()
+    res_outside_tmp = _run_cli(
+        str(sym_parent / "sub" / "evidence.json"),
+        env={**os.environ, "TMPDIR": str(other_tmp)},
+    )
+    assert res_outside_tmp.returncode == 1
+    assert "symlink" in res_outside_tmp.stderr.lower()
 
     # Also test a symlinked parent strictly below the repository root.
     mod = _load_script_module()

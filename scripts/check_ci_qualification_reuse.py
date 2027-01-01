@@ -27,7 +27,6 @@ import json
 import os
 import re
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -72,10 +71,22 @@ def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return obj
 
 
-def _has_symlink_component_below(abs_path: Path, anchor: Path) -> bool:
+_SYSTEM_ROOT_SYMLINKS: frozenset[Path] = (
+    frozenset({Path("/var"), Path("/tmp"), Path("/etc")})
+    if sys.platform == "darwin"
+    else frozenset()
+)
+
+
+def _has_symlink_component_below(
+    abs_path: Path,
+    anchor: Path,
+    *,
+    ignore_symlinks: frozenset[Path] = frozenset(),
+) -> bool:
     cur = abs_path
     while cur != anchor:
-        if cur.is_symlink():
+        if cur not in ignore_symlinks and cur.is_symlink():
             return True
         parent = cur.parent
         if parent == cur:
@@ -102,15 +113,12 @@ def _load_strict_json_object(path: Path) -> tuple[dict[str, Any] | None, str | N
             if not path.resolve().is_relative_to(repo_resolved):
                 return None, f"{path}: unreadable file: symlink escape rejected"
         else:
-            anchors: list[Path] = []
-            if not path.is_absolute():
-                anchors.append(Path(os.path.abspath(Path.cwd())))
-            tmp_raw = Path(os.path.abspath(tempfile.gettempdir()))
-            tmp_resolved = tmp_raw.resolve()
-            anchors.extend([tmp_raw, tmp_resolved])
-            for anchor in anchors:
-                if abs_path.is_relative_to(anchor) and _has_symlink_component_below(abs_path, anchor):
-                    return None, f"{path}: unreadable file: symlink rejected"
+            if _has_symlink_component_below(
+                abs_path,
+                Path(abs_path.anchor),
+                ignore_symlinks=_SYSTEM_ROOT_SYMLINKS,
+            ):
+                return None, f"{path}: unreadable file: symlink rejected"
         if not path.is_file():
             return None, f"{path}: unreadable file: missing or non-regular file"
         raw = path.read_bytes()

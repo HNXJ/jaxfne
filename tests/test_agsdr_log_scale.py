@@ -21,22 +21,23 @@ def _log10_objective(candidate):
 
 # Baseline candidates, pinned by running the loop with
 # parameter_bounds={"x": (0.1, 10.0)}, n_generations=2, n_population=4, seed=0.
-# Updated from 0.5 * (lows + highs) after core.py switched center_arr to the
-# overflow-safe form lows + 0.5 * (highs - lows) (shift of 2**-21: 1 float32
-# ULP on [4, 8), 2 ULPs on [2, 4); 5.050000190734863 -> 5.049999713897705;
-# candidate 1 in [8, 16) is unchanged).
+# Matches core.py's overflow-safe center_arr = 0.5 * lows + 0.5 * highs
+# (exact exponent scaling for normal floats, so it reproduces the original
+# 0.5 * (lows + highs) baseline bit-for-bit; 0.5 * 0.1 + 0.5 * 10.0 rounds
+# to 5.050000190734863 in float32 vs 5.049999713897705 from
+# lows + 0.5 * (highs - lows)).
 _BASELINE_CANDIDATES = [
-    5.049999713897705,
+    5.050000190734863,
     8.659021377563477,
-    4.277334690093994,
-    4.909903526306152,
-    4.547767639160156,
-    2.815504789352417,
-    3.6651453971862793,
-    5.428750038146973,
+    4.277335166931152,
+    4.9099040031433105,
+    4.5477681159973145,
+    2.815505266189575,
+    3.6651458740234375,
+    5.428750514984131,
 ]
-_BASELINE_BEST = 2.815504789352417
-_BASELINE_BEST_SCORE = 0.002544569851907777
+_BASELINE_BEST = 2.815505266189575
+_BASELINE_BEST_SCORE = 0.0025445624313771343
 
 
 @pytest.mark.recorded_on("cpu")
