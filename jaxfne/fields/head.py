@@ -20,6 +20,7 @@ units; an absolute dipole needs an explicit, declared scale.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -35,6 +36,19 @@ MU0 = 4e-7 * np.pi
 def _check_axis(axis: int) -> None:
     if _is_bool_like(axis) or axis not in (0, 1, 2):
         raise ValueError(f"axis must be 0, 1 or 2, got {axis}")
+
+
+def _finite_real_scalar(value: Any, name: str) -> float:
+    """Convert value to a finite float, rejecting booleans."""
+    if _is_bool_like(value):
+        raise ValueError(f"{name} must be a finite real number, not bool; got {value!r}")
+    try:
+        out = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite real number; got {value!r}") from exc
+    if not math.isfinite(out):
+        raise ValueError(f"{name} must be finite; got {value!r}")
+    return out
 
 
 def column_dipole(source: jax.Array, positions: jax.Array, axis: int = 2) -> jax.Array:
@@ -245,26 +259,21 @@ def folded_sphere_surface(
     """
     if _is_bool_like(n_columns) or n_columns < 1:
         raise ValueError(f"n_columns must be >= 1, got {n_columns}")
-    if (
-        _is_bool_like(radius_m)
-        or _is_bool_like(fold_amplitude_m)
-        or not np.isfinite(radius_m)
-        or not np.isfinite(fold_amplitude_m)
-        or radius_m <= 0
-        or fold_amplitude_m < 0
-        or fold_amplitude_m >= radius_m
-    ):
+    radius = _finite_real_scalar(radius_m, "radius_m")
+    fold_amp = _finite_real_scalar(fold_amplitude_m, "fold_amplitude_m")
+    if radius <= 0 or fold_amp < 0 or fold_amp >= radius:
         raise ValueError("need radius_m > 0 and 0 <= fold_amplitude_m < radius_m")
-    if _is_bool_like(max_polar_deg) or not np.isfinite(max_polar_deg) or not 0.0 < max_polar_deg <= 180.0:
+    polar_deg = _finite_real_scalar(max_polar_deg, "max_polar_deg")
+    if not 0.0 < polar_deg <= 180.0:
         raise ValueError(f"max_polar_deg must be in (0, 180], got {max_polar_deg}")
     k_phi, k_theta = (int(k) for k in fold_frequencies)
 
     def surf(th, ph):
-        r = radius_m + fold_amplitude_m * jnp.cos(k_phi * ph + 2.5 * jnp.sin(3 * th)) * jnp.sin(k_theta * th)
+        r = radius + fold_amp * jnp.cos(k_phi * ph + 2.5 * jnp.sin(3 * th)) * jnp.sin(k_theta * th)
         return jnp.stack([r * jnp.sin(th) * jnp.cos(ph), r * jnp.sin(th) * jnp.sin(ph), r * jnp.cos(th)], -1)
 
     i = jnp.arange(n_columns) + 0.5
-    cos_max = float(np.cos(np.radians(max_polar_deg)))
+    cos_max = float(np.cos(np.radians(polar_deg)))
     th = jnp.arccos(1.0 - i / n_columns * (1.0 - cos_max))
     ph = jnp.pi * (1.0 + 5.0**0.5) * i
     pos = surf(th, ph)
@@ -320,22 +329,20 @@ def tile_column_dipoles(
 
 def sphere_sensor_cap(n: int, radius_m: float, max_polar_deg: float = 98.6) -> tuple[jax.Array, jax.Array]:
     """``n`` sensors on a spherical cap (Fibonacci lattice) and their radial normals."""
-    if (
-        _is_bool_like(n)
-        or _is_bool_like(radius_m)
-        or n < 1
-        or not np.isfinite(radius_m)
-        or radius_m <= 0
-    ):
+    if _is_bool_like(n) or n < 1:
         raise ValueError("need n >= 1 and finite radius_m > 0")
-    if _is_bool_like(max_polar_deg) or not np.isfinite(max_polar_deg) or not 0.0 < max_polar_deg <= 180.0:
+    radius = _finite_real_scalar(radius_m, "radius_m")
+    if radius <= 0:
+        raise ValueError("need n >= 1 and finite radius_m > 0")
+    polar_deg = _finite_real_scalar(max_polar_deg, "max_polar_deg")
+    if not 0.0 < polar_deg <= 180.0:
         raise ValueError(f"max_polar_deg must be in (0, 180], got {max_polar_deg}")
     j = jnp.arange(n) + 0.5
-    cos_max = float(np.cos(np.radians(max_polar_deg)))
+    cos_max = float(np.cos(np.radians(polar_deg)))
     th = jnp.arccos(1.0 - j / n * (1.0 - cos_max))
     ph = jnp.pi * (1.0 + 5.0**0.5) * j
     nrm = jnp.stack([jnp.sin(th) * jnp.cos(ph), jnp.sin(th) * jnp.sin(ph), jnp.cos(th)], -1)
-    return radius_m * nrm, nrm
+    return radius * nrm, nrm
 
 
 def _check_dipoles(dipole_pos: jax.Array, dipole_ori: jax.Array) -> tuple[jax.Array, jax.Array]:
@@ -411,8 +418,11 @@ def eeg_sphere_leadfield(
     ``average_reference`` subtracts the electrode mean. A single shell: skull
     and scalp layers are not modelled.
     """
-    if _is_bool_like(conductivity_s_per_m) or not np.isfinite(conductivity_s_per_m) or conductivity_s_per_m <= 0:
-        raise ValueError(f"conductivity_s_per_m must be finite and > 0, got {conductivity_s_per_m}")
+    if not isinstance(conductivity_s_per_m, jax.core.Tracer):
+        cond = _finite_real_scalar(conductivity_s_per_m, "conductivity_s_per_m")
+        if cond <= 0:
+            raise ValueError(f"conductivity_s_per_m must be finite and > 0, got {conductivity_s_per_m}")
+        conductivity_s_per_m = cond
     re = jnp.asarray(electrode_pos)
     if re.ndim != 2 or re.shape[1] != 3:
         raise ValueError(f"electrode_pos must be [E, 3], got {re.shape}")

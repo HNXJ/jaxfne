@@ -114,7 +114,7 @@ def test_eeg_sphere_leadfield_checks_dipole_against_min_electrode_radius():
 
 @pytest.mark.parametrize(
     "bad_radius",
-    [float("nan"), float("inf"), float("-inf"), 0.0, -0.05, True, np.bool_(True)],
+    [float("nan"), float("inf"), float("-inf"), 0.0, -0.05, True, np.bool_(True), jnp.bool_(True), 10**400],
 )
 def test_folded_sphere_surface_rejects_bad_radius(bad_radius):
     with pytest.raises(ValueError):
@@ -123,7 +123,19 @@ def test_folded_sphere_surface_rejects_bad_radius(bad_radius):
 
 @pytest.mark.parametrize(
     "bad_amp",
-    [float("nan"), float("inf"), float("-inf"), -0.01, 0.068, 0.1, False, np.bool_(False)],
+    [
+        float("nan"),
+        float("inf"),
+        float("-inf"),
+        -0.01,
+        0.068,
+        0.1,
+        False,
+        np.bool_(False),
+        jnp.bool_(True),
+        jnp.bool_(False),
+        10**400,
+    ],
 )
 def test_folded_sphere_surface_rejects_bad_fold_amplitude(bad_amp):
     with pytest.raises(ValueError):
@@ -132,7 +144,7 @@ def test_folded_sphere_surface_rejects_bad_fold_amplitude(bad_amp):
 
 @pytest.mark.parametrize(
     "bad_deg",
-    [float("nan"), float("inf"), float("-inf"), 0.0, -10.0, 180.1, True, np.bool_(True)],
+    [float("nan"), float("inf"), float("-inf"), 0.0, -10.0, 180.1, True, np.bool_(True), jnp.bool_(True), 10**400],
 )
 def test_folded_sphere_surface_rejects_bad_max_polar_deg(bad_deg):
     with pytest.raises(ValueError):
@@ -141,7 +153,7 @@ def test_folded_sphere_surface_rejects_bad_max_polar_deg(bad_deg):
 
 @pytest.mark.parametrize(
     "bad_radius",
-    [float("nan"), float("inf"), float("-inf"), 0.0, -0.1, True, np.bool_(True)],
+    [float("nan"), float("inf"), float("-inf"), 0.0, -0.1, True, np.bool_(True), jnp.bool_(True), 10**400],
 )
 def test_sphere_sensor_cap_rejects_bad_radius(bad_radius):
     with pytest.raises(ValueError):
@@ -150,7 +162,7 @@ def test_sphere_sensor_cap_rejects_bad_radius(bad_radius):
 
 @pytest.mark.parametrize(
     "bad_deg",
-    [float("nan"), float("inf"), float("-inf"), 0.0, -5.0, 180.1, True, np.bool_(True)],
+    [float("nan"), float("inf"), float("-inf"), 0.0, -5.0, 180.1, True, np.bool_(True), jnp.bool_(True), 10**400],
 )
 def test_sphere_sensor_cap_rejects_bad_max_polar_deg(bad_deg):
     with pytest.raises(ValueError):
@@ -178,6 +190,15 @@ def test_tile_column_dipoles_rejects_empty_time_axis():
 # ---------------------------------------------------------------------------
 # Finding 5: reject bool / np.bool_ / 0-D bool arrays in numeric/axis/count guards
 # ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("bad_cond", [10**400, jnp.bool_(True)])
+def test_eeg_sphere_leadfield_rejects_overflow_and_jnp_bool_conductivity(bad_cond):
+    elec, _ = sphere_sensor_cap(4, 0.1, 120.0)
+    dip_pos = jnp.asarray([[0.0, 0.0, 0.05]], dtype=jnp.float32)
+    dip_ori = jnp.asarray([[1.0, 0.0, 0.0]], dtype=jnp.float32)
+    with pytest.raises(ValueError):
+        eeg_sphere_leadfield(elec, dip_pos, dip_ori, conductivity_s_per_m=bad_cond)
 
 
 @pytest.mark.parametrize("bad_bool", [True, False, np.bool_(True), jnp.bool_(False)])
