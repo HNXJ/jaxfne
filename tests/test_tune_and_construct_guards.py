@@ -540,24 +540,25 @@ def test_homeostatic_ei_refuses_non_finite_or_bool_x_bounds(key, bad):
         jtfne.construct(cfg)
 
 
-def test_intra_step_rounds_refusal_mentions_adex_and_hh():
-    cfg = (
-        jtfne.configuration()
-        .network(n=4, cell_types={"E": 0.5, "PV": 0.5})
-        .emitter(family="izhikevich", preset="cortical_eig")
-        .connections(
-            name="c",
-            source={"cell_type": "E"},
-            target={"cell_type": "E"},
-            probability=0.5,
-            weight=0.1,
-            intra_step_rounds=2,
+@pytest.mark.parametrize("family", ["izhikevich", "hh"])
+def test_intra_step_rounds_refusal_is_adex_only(family):
+    cfg = jtfne.configuration().network(n=4, cell_types={"E": 0.5, "PV": 0.5})
+    if family == "izhikevich":
+        cfg = cfg.emitter(family="izhikevich", preset="cortical_eig").field().probe(name="p")
+    else:
+        cfg = cfg.emitter(family="hh").mechanisms(
+            name="AMPA", kind="receptor", params={"reversal_mV": 0.0, "tau_ms": 5.0}
         )
-        .field()
-        .probe(name="p")
+    cfg = cfg.connections(
+        name="c",
+        source={"cell_type": "E"},
+        target={"cell_type": "E"},
+        probability=0.5,
+        weight=0.1,
+        intra_step_rounds=2,
     )
     with pytest.raises(ValueError) as info:
         jtfne.construct(cfg)
     msg = str(info.value)
-    assert "'adex'" in msg
-    assert "'hh'" in msg
+    assert "adex route only (emitter family 'adex')" in msg
+    assert "'hh'" not in msg
