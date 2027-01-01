@@ -15,32 +15,78 @@ Lower-bound modeling constraint:
   matching ``w_bounds = (1e-4, 50.0)``). Consequently, ``pkpd_modulation`` cannot
   represent exact zero conductance (``w_eff == 0``) or sign inversion
   (``gain_w * occ <= -1``); strong inhibition saturates at ``min_w_scale * |w_base|``.
+  When ``w_bounds`` clips targeted edges, ``aux[5]`` stores the effective applied
+  scale ratio so washout recovers ``w_base`` exactly for single or homogeneous-
+  baseline targeted edges (for heterogeneous baselines where only a subset clips,
+  the mean effective ratio across targeted edges is stored because ``aux`` is scalar).
 """
 
 from __future__ import annotations
+
+import math
 
 import jax
 import jax.numpy as jnp
 
 from .hdp_rule import HDPRuleContext, HDPRuleDescriptor, HDPRuleUpdate, register_hdp_rule
-from .multiscale.pkpd import CompartmentPKParams, allosteric_modulation, hill_occupancy, step_compartment_pk
+from .multiscale.pkpd import (
+    CompartmentPKParams,
+    allosteric_modulation,
+    hill_occupancy,
+    step_compartment_pk,
+    validate_pk_params,
+)
+from .validation import _asarray_fixed, _holds_tracer
 
 PKPD_RULE_NAME = "pkpd_modulation"
+_W_BOUNDS = (1e-4, 50.0)
 
 
 def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     p = ctx.rule_params
     raw_min_scale = p.get("min_w_scale", 1e-4)
-    if not isinstance(raw_min_scale, jax.core.Tracer) and float(raw_min_scale) <= 0.0:
+    if _holds_tracer(raw_min_scale):
+        try:
+            min_scale_bad = not bool(jnp.isfinite(raw_min_scale) & (raw_min_scale > 0.0))
+        except jax.errors.ConcretizationTypeError:
+            min_scale_bad = False
+    else:
+        with jax.ensure_compile_time_eval():
+            min_scale_val = float(raw_min_scale)
+        min_scale_bad = not (math.isfinite(min_scale_val) and min_scale_val > 0.0)
+    if min_scale_bad:
         raise ValueError(
-            f"pkpd_modulation requires strictly positive min_w_scale for reversible ratio updates, got {raw_min_scale!r}"
+            "pkpd_modulation requires finite, strictly positive min_w_scale "
+            f"for reversible ratio updates, got {raw_min_scale!r}"
         )
     dt_s = ctx.dt * jnp.asarray(1e-3, dtype=ctx.v.dtype)
 
-    # Unpack 3-compartment PK + effect-site state from aux[0:4]
+    # Validate PK params before dtype casting (preserving compile-time checks inside jit)
+    raw_rate_mat = _asarray_fixed(p["rate_matrix_per_s"])
+    raw_volumes = _asarray_fixed(p["volumes_L"])
+    validate_pk_params(
+        CompartmentPKParams(
+            rate_matrix_per_s=raw_rate_mat,
+            input_scale=p["input_scale"],
+            k_e0_per_s=p["k_e0_per_s"],
+            volumes_L=raw_volumes,
+        )
+    )
+    k_comp = int(raw_rate_mat.shape[0])
+    if k_comp < 1 or k_comp > 3:
+        raise ValueError(
+            f"pkpd_modulation supports 1..3-compartment rate_matrix_per_s, got K={k_comp}"
+        )
+
+    # Unpack 3-compartment PK + effect-site state from aux[0:4]; pad K < 3 with decoupled dummies
     pk_state = ctx.aux[:4]
-    rate_mat = jnp.asarray(p["rate_matrix_per_s"], dtype=ctx.v.dtype)
-    volumes = jnp.asarray(p["volumes_L"], dtype=ctx.v.dtype)
+    rate_mat = jnp.asarray(raw_rate_mat, dtype=ctx.v.dtype)
+    volumes = jnp.asarray(raw_volumes, dtype=ctx.v.dtype)
+    if k_comp < 3:
+        padded_rate = jnp.zeros((3, 3), dtype=ctx.v.dtype)
+        rate_mat = padded_rate.at[:k_comp, :k_comp].set(rate_mat)
+        padded_vols = jnp.ones((3,), dtype=ctx.v.dtype)
+        volumes = padded_vols.at[:k_comp].set(volumes)
     pk_params = CompartmentPKParams(
         rate_matrix_per_s=rate_mat,
         input_scale=p["input_scale"],
@@ -48,7 +94,13 @@ def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
         volumes_L=volumes,
     )
     infusion = jnp.asarray(p["infusion_rate"], dtype=ctx.v.dtype)
-    pk_next, c_e = step_compartment_pk(pk_state, infusion, dt_s, pk_params)
+    pk_next, c_e = step_compartment_pk(
+        pk_state,
+        infusion,
+        dt_s,
+        pk_params,
+        integrator=p.get("pk_integrator", "rk4"),
+    )
 
     occ = hill_occupancy(
         c_e,
@@ -72,8 +124,26 @@ def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     else:
         edge_mask = jnp.asarray(edge_mask, dtype=bool)
     mag = jnp.abs(ctx.w)
-    ratio_delta = (w_scale_next / w_scale_prev) - jnp.asarray(1.0, dtype=ctx.v.dtype)
-    jw = jnp.where(edge_mask, mag * ratio_delta, jnp.zeros_like(mag))
+    ratio = w_scale_next / w_scale_prev
+    ratio_delta = ratio - jnp.asarray(1.0, dtype=ctx.v.dtype)
+    jw_unclipped = mag * ratio_delta
+    w_target = mag * ratio
+    w_lo = jnp.asarray(_W_BOUNDS[0], dtype=ctx.v.dtype)
+    w_hi = jnp.asarray(_W_BOUNDS[1], dtype=ctx.v.dtype)
+    w_clipped = jnp.clip(w_target, w_lo, w_hi)
+    was_clipped = edge_mask & (w_target != w_clipped)
+    jw = jnp.where(edge_mask, jnp.where(was_clipped, w_clipped - mag, jw_unclipped), jnp.zeros_like(mag))
+    safe_mag = jnp.where(mag > 0.0, mag, jnp.ones_like(mag))
+    eff_scale_e = jnp.where(
+        was_clipped & (mag > 0.0),
+        w_scale_prev * (w_clipped / safe_mag),
+        w_scale_next,
+    )
+    any_target = jnp.any(edge_mask)
+    any_clipped = jnp.any(was_clipped)
+    target_count = jnp.maximum(jnp.sum(edge_mask.astype(ctx.v.dtype)), jnp.asarray(1.0, dtype=ctx.v.dtype))
+    mean_eff_scale = jnp.sum(jnp.where(edge_mask, eff_scale_e, jnp.zeros_like(eff_scale_e))) / target_count
+    w_scale_stored = jnp.where(any_target & any_clipped, mean_eff_scale, w_scale_next)
 
     # Optional additive drive_bias modulation (delta relative to previous step)
     prev_occ = ctx.aux[4]
@@ -86,7 +156,7 @@ def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     jb = gain_b * (occ - prev_occ) * n_mask
 
     next_aux = jnp.concatenate(
-        [pk_next, jnp.asarray([occ, w_scale_next], dtype=ctx.v.dtype)], axis=0
+        [pk_next, jnp.asarray([occ, w_scale_stored], dtype=ctx.v.dtype)], axis=0
     )
     return HDPRuleUpdate(
         dH=jnp.zeros_like(ctx.H),
@@ -103,7 +173,7 @@ register_hdp_rule(
         aux_coords=("c1", "c2", "c3", "ce", "occ", "w_scale_prev"),
         aux_layout="scalar",
         scope="node",
-        w_bounds=(1e-4, 50.0),
+        w_bounds=_W_BOUNDS,
         b_bounds=(-float("inf"), float("inf")),
         default_params={
             "rate_matrix_per_s": [[-0.5, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
@@ -118,6 +188,7 @@ register_hdp_rule(
             "min_w_scale": 1e-4,
             "grad_mode": "exact",
             "c_eps": 0.0,
+            "pk_integrator": "rk4",
             "target_edge_mask": None,
             "target_neuron_mask": None,
         },

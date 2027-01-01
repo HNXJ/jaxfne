@@ -9,7 +9,7 @@ from typing import Any
 import jax
 import jax.numpy as jnp
 
-from ..validation import _asarray_fixed
+from ..validation import _asarray_fixed, _holds_tracer
 from .coupling import SubsystemNode
 
 
@@ -124,6 +124,24 @@ def step_compartment_pk(
 _HILL_GRAD_MODES = ("exact", "regularized", "surrogate_zero")
 
 
+def _positive_finite_refused(value: Any) -> bool:
+    """True when a scalar or array parameter has any non-finite or non-positive entry.
+
+    A fixed value is evaluated at compile time, so it is judged inside ``jax.jit`` as it is eagerly.
+    A traced value is judged when it carries a concrete value (``jax.grad``, ``jax.jvp``) and passes when it
+    does not (``jax.jit``).
+    """
+    if _holds_tracer(value):
+        try:
+            arr = jnp.asarray(value)
+            return not bool(jnp.all(jnp.isfinite(arr) & (arr > 0.0)))
+        except jax.errors.ConcretizationTypeError:
+            return False
+    arr = _asarray_fixed(value)
+    with jax.ensure_compile_time_eval():
+        return not bool(jnp.all(jnp.isfinite(arr) & (arr > 0.0)))
+
+
 def _hill_unregularized_impl(
     c_e: jax.Array,
     ec50: jax.Array,
@@ -134,12 +152,15 @@ def _hill_unregularized_impl(
 ) -> jax.Array:
     @jax.custom_jvp
     def _fn(c: jax.Array, ec_in: jax.Array, n_in: jax.Array, em_in: jax.Array) -> jax.Array:
-        c_pos = jnp.maximum(c, 0.0)
-        ec = jnp.maximum(ec_in, jnp.asarray(1e-12, dtype=c_pos.dtype))
-        safe_c = jnp.where(c_pos > 0.0, c_pos, jnp.ones_like(c_pos))
-        c_pow = jnp.where(c_pos > 0.0, safe_c ** n_in, jnp.zeros_like(c_pos))
-        ec_pow = ec ** n_in
-        return em_in * (c_pow / (ec_pow + c_pow))
+        dtype = c.dtype
+        zero = jnp.asarray(0.0, dtype=dtype)
+        one = jnp.asarray(1.0, dtype=dtype)
+        c_pos = jnp.maximum(c, zero)
+        ec = jnp.maximum(ec_in, jnp.asarray(1e-12, dtype=dtype))
+        pos = c_pos > zero
+        safe_c = jnp.where(pos, c_pos, one)
+        logit = n_in * (jnp.log(safe_c) - jnp.log(ec))
+        return em_in * jnp.where(pos, jax.nn.sigmoid(logit), zero)
 
     @_fn.defjvp
     def _jvp(primals, tangents):
@@ -156,16 +177,15 @@ def _hill_unregularized_impl(
         ec = jnp.maximum(ec_in, ec_floor)
 
         safe_c = jnp.where(pos, c, one)
-        c_pow = jnp.where(pos, safe_c ** n_in, zero)
-        ec_pow = ec ** n_in
-        denom = ec_pow + c_pow
-        denom_sq = denom * denom
-        y = em_in * (c_pow / denom)
+        log_diff = jnp.log(safe_c) - jnp.log(ec)
+        p = jnp.where(pos, jax.nn.sigmoid(n_in * log_diff), zero)
+        dp = p * (one - p)
+        y = em_in * p
 
-        # Exact partials for c > 0
-        df_dc_pos = em_in * n_in * ec_pow * (safe_c ** (n_in - one)) / denom_sq
-        df_dec_pos = -em_in * n_in * c_pow * (ec ** (n_in - one)) / denom_sq
-        df_dn_pos = em_in * c_pow * ec_pow * (jnp.log(safe_c) - jnp.log(ec)) / denom_sq
+        # Exact partials for c > 0 using p * (1 - p) without squaring denom
+        df_dc_pos = em_in * n_in * dp / safe_c
+        df_dec_pos = -em_in * n_in * dp / ec
+        df_dn_pos = em_in * dp * log_diff
 
         # Exact right derivative f'(0+) at c == 0:
         #   n > 1 -> 0; n == 1 -> e_max / ec; 0 < n < 1 -> +inf (exact) or 0 (surrogate_zero)
@@ -178,7 +198,7 @@ def _hill_unregularized_impl(
         df_dc = jnp.where(pos, df_dc_pos, jnp.where(at_zero, df_dc_zero, zero))
         df_dec = jnp.where(pos & ec_active, df_dec_pos, zero)
         df_dn = jnp.where(pos, df_dn_pos, zero)
-        df_dem = jnp.where(pos, c_pow / denom, zero)
+        df_dem = p
 
         y_dot = df_dc * c_dot + df_dec * ec_dot + df_dn * n_dot + df_dem * em_dot
         return y, y_dot
@@ -196,12 +216,18 @@ def _hill_regularized_impl(
     @jax.custom_jvp
     def _fn(c: jax.Array, ec_in: jax.Array, n_in: jax.Array, em_in: jax.Array) -> jax.Array:
         dtype = c.dtype
-        c_pos = jnp.maximum(c, jnp.asarray(0.0, dtype=dtype))
+        zero = jnp.asarray(0.0, dtype=dtype)
+        one = jnp.asarray(1.0, dtype=dtype)
+        c_pos = jnp.maximum(c, zero)
         ec = jnp.maximum(ec_in, jnp.asarray(1e-12, dtype=dtype))
         eps = jnp.asarray(eps_val, dtype=dtype)
-        w = ((c_pos + eps) ** n_in) - (eps ** n_in)
-        ec_pow = ec ** n_in
-        return em_in * (w / (ec_pow + w))
+        pos = c_pos > zero
+        u = c_pos + eps
+        neg_delta = -n_in * jnp.log1p(c_pos / eps)
+        factor = -jnp.expm1(neg_delta)
+        safe_factor = jnp.where(pos, factor, one)
+        logit = n_in * (jnp.log(u) - jnp.log(ec)) + jnp.log(safe_factor)
+        return em_in * jnp.where(pos, jax.nn.sigmoid(logit), zero)
 
     @_fn.defjvp
     def _jvp(primals, tangents):
@@ -213,27 +239,36 @@ def _hill_regularized_impl(
         ec_floor = jnp.asarray(1e-12, dtype=dtype)
 
         nonneg = c >= zero
+        pos = c > zero
         ec_active = ec_in > ec_floor
         c_pos = jnp.maximum(c, zero)
         ec = jnp.maximum(ec_in, ec_floor)
         eps = jnp.asarray(eps_val, dtype=dtype)
 
         u = c_pos + eps
-        u_pow = u ** n_in
-        eps_pow = eps ** n_in
-        w = u_pow - eps_pow
-        ec_pow = ec ** n_in
-        denom = ec_pow + w
-        denom_sq = denom * denom
-        y = em_in * (w / denom)
+        log_u_minus_eps = jnp.log1p(c_pos / eps)
+        log_u_minus_ec = jnp.log(u) - jnp.log(ec)
+        neg_delta = -n_in * log_u_minus_eps
+        q = jnp.exp(neg_delta)
+        factor = -jnp.expm1(neg_delta)
+        safe_factor = jnp.where(pos, factor, one)
+        a = n_in * log_u_minus_ec
+        logit = a + jnp.log(safe_factor)
+        logit_safe = jnp.where(pos, logit, zero)
+        p = jnp.where(pos, jax.nn.sigmoid(logit_safe), zero)
+        one_minus_p = one - p
+        sp = jnp.where(pos, jax.nn.softplus(logit_safe), zero)
+        p_over_factor = jnp.exp(a - sp)
+        y = em_in * p
 
-        dw_dc = n_in * (u ** (n_in - one))
-        dw_dn = u_pow * jnp.log(u) - eps_pow * jnp.log(eps)
-
-        df_dc = jnp.where(nonneg, em_in * ec_pow * dw_dc / denom_sq, zero)
-        df_dec = jnp.where(nonneg & ec_active, -em_in * w * n_in * (ec ** (n_in - one)) / denom_sq, zero)
-        df_dn = jnp.where(nonneg, em_in * (ec_pow * dw_dn - w * ec_pow * jnp.log(ec)) / denom_sq, zero)
-        df_dem = jnp.where(nonneg, w / denom, zero)
+        df_dc = jnp.where(nonneg, em_in * one_minus_p * (n_in / u) * p_over_factor, zero)
+        df_dec = jnp.where(nonneg & ec_active, -em_in * n_in * p * one_minus_p / ec, zero)
+        df_dn = jnp.where(
+            nonneg,
+            em_in * one_minus_p * (p * log_u_minus_ec + p_over_factor * q * log_u_minus_eps),
+            zero,
+        )
+        df_dem = p
 
         y_dot = df_dc * c_dot + df_dec * ec_dot + df_dn * n_dot + df_dem * em_dot
         return y, y_dot
@@ -282,6 +317,11 @@ def hill_occupancy(
         raise ValueError("grad_mode='regularized' requires c_eps > 0.0")
     if grad_mode != "regularized" and eps_f != 0.0:
         raise ValueError(f"c_eps must be 0.0 when grad_mode={grad_mode!r}, got {c_eps!r}")
+
+    if _positive_finite_refused(ec50):
+        raise ValueError(f"ec50 must be finite and strictly positive, got {ec50!r}")
+    if _positive_finite_refused(hill_n):
+        raise ValueError(f"hill_n must be finite and strictly positive, got {hill_n!r}")
 
     c_arr = jnp.asarray(c_e)
     dtype = c_arr.dtype if jnp.issubdtype(c_arr.dtype, jnp.floating) else (
