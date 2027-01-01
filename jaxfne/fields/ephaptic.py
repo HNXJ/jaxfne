@@ -186,14 +186,18 @@ def kirchhoff_planar_source_matrix(plane_weights: jax.Array | np.ndarray, tol: f
     """
     tol_traced = _holds_tracer(tol)
     if not tol_traced:
+        if isinstance(tol, (bool, np.bool_, str, bytes, bytearray, complex, np.complexfloating)):
+            raise ValueError(f"tol must be a finite real scalar >= 0, got {tol!r}")
         tol_raw = np.asarray(jax.device_get(tol))
         if (
             tol_raw.ndim != 0
-            or np.issubdtype(tol_raw.dtype, np.bool_)
-            or np.iscomplexobj(tol_raw)
+            or tol_raw.dtype.kind in ("b", "c", "U", "S", "O")
         ):
             raise ValueError(f"tol must be a finite real scalar >= 0, got {tol!r}")
-        tol_f = float(tol_raw)
+        try:
+            tol_f = float(tol_raw)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"tol must be a finite real scalar >= 0, got {tol!r}") from exc
         if not math.isfinite(tol_f) or tol_f < 0.0:
             raise ValueError(f"tol must be finite and >= 0, got {tol_f}")
     if not _holds_tracer(plane_weights):
@@ -206,7 +210,12 @@ def kirchhoff_planar_source_matrix(plane_weights: jax.Array | np.ndarray, tol: f
             raise ValueError(f"plane_weights must be real, got dtype {given.dtype}")
         if given.ndim != 2 or given.shape[0] <= 0 or given.shape[1] <= 0:
             raise ValueError(f"plane_weights must be a non-empty 2D array, got shape {given.shape}")
-        values = np.asarray(given, dtype=np.float64)
+        try:
+            values = np.asarray(given, dtype=np.float64)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(
+                f"plane_weights must be finite real numeric, got dtype {given.dtype}"
+            ) from exc
         if not np.all(np.isfinite(values)):
             raise ValueError("plane_weights must be finite")
         if not tol_traced:
@@ -628,15 +637,16 @@ def disc_averaged_potential_v(
     safe_sig = jnp.where(valid, sig, one)
     safe_d = jnp.where(valid, d_um, zero)
 
-    # Normalize lengths by max(R1, R2) so intermediate terms stay O(1) in float32 and float64.
+    # Normalize radii by max(R1, R2) and axial terms by max(R1, R2, |d|) so
+    # far-field |d| / max(R1, R2) never overflows to inf / inf = NaN in float32.
     r_scale_um = jnp.maximum(safe_r1, safe_r2)
     u1 = safe_r1 / r_scale_um
     u2 = safe_r2 / r_scale_um
-    ud = safe_d / r_scale_um
 
-    # Double-where guard on |ud| so jax.grad at delta_um == 0 evaluates cleanly to 0.
-    nz_d = ud != 0.0
-    abs_ud = jnp.where(nz_d, jnp.abs(ud), zero)
+    # Double-where guard on |d| so jax.grad at delta_um == 0 evaluates cleanly to 0.
+    nz_d = safe_d != 0.0
+    abs_d = jnp.where(nz_d, jnp.abs(safe_d), zero)
+    scale = jnp.maximum(r_scale_um, abs_d)
     # In the extreme point-receiver limit (R_min / R_max <= sqrt(eps)), the on-axis formula
     # matches to machine precision without catastrophic cancellation in area_tilde.
     point_thresh = math.sqrt(float(jnp.finfo(out_dtype).eps))
@@ -647,11 +657,10 @@ def disc_averaged_potential_v(
     u_sum = safe_u1 + safe_u2
     u_min = jnp.minimum(safe_u1, safe_u2)
 
-    # Scale denominators by max(1, |ud|) to avoid far-field ud^2 overflow in float32.
-    d_scale = jnp.maximum(one, abs_ud)
-    ud_s = abs_ud / d_scale
-    u_diff_s = u_diff / d_scale
-    u_sum_s = u_sum / d_scale
+    r_over_scale = r_scale_um / scale
+    ud_s = abs_d / scale
+    u_diff_s = u_diff * r_over_scale
+    u_sum_s = u_sum * r_over_scale
 
     # Inner region 0 <= s <= |R1 - R2| (cancellation-free rationalized form).
     arg1 = u_diff_s * u_diff_s + ud_s * ud_s
@@ -688,7 +697,7 @@ def disc_averaged_potential_v(
     i2_tilde = jnp.sum(integrand * w_p, axis=-1)
 
     prefactor = (curr * 1e-6) / (
-        (4.0 * (math.pi ** 3)) * safe_sig * (r_scale_um * d_scale) * (safe_u1 * safe_u1) * (safe_u2 * safe_u2)
+        (4.0 * (math.pi ** 3)) * safe_sig * scale * (safe_u1 * safe_u1) * (safe_u2 * safe_u2)
     )
     phi_quad = prefactor * (i1_tilde + i2_tilde)
     phi_ax = disc_on_axis_potential_v(safe_d, r_scale_um, curr, safe_sig)

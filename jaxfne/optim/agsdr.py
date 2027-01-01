@@ -387,6 +387,11 @@ def agsdr_optax_transform(
                 f"ema_decay={ema_decay!r} rounds to 1.0 in dtype {sdtype}; "
                 "reduce ema_decay or use float64 params with x64 enabled"
             )
+        if not (float(np.dtype(sdtype).type(g)) < 1.0):
+            raise ValueError(
+                f"alpha_ema_decay={alpha_ema_decay!r} rounds to 1.0 in dtype {sdtype}; "
+                "reduce alpha_ema_decay or use float64 params with x64 enabled"
+            )
         f0 = jnp.asarray(0.0, dtype=sdtype)
         return AGSDRStatsState(
             step=jnp.asarray(0, dtype=jnp.int32),

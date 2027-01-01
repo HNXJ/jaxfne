@@ -1792,6 +1792,8 @@ def _prepare_hh_multi_scan(
         sig_j = jnp.asarray(ou_sigma, dtype)
         if sig_j.shape != (N,):
             raise ValueError(f"ou_sigma must be None or shape ({N},); got {sig_j.shape}")
+        if not _prevalidated and not _host_all(ou_sigma, dtype, sig_j, jnp.isfinite):
+            raise ValueError(f"ou_sigma must be finite; got {ou_sigma!r}")
     else:
         sig_host = np.asarray(ou_sigma, dtype=np.float64)
         if sig_host.shape != (N,):
@@ -1844,6 +1846,11 @@ def _prepare_hh_multi_scan(
         tau_j = jnp.asarray(ou_tau, dtype)
         if tau_j.shape != (N,):
             raise ValueError(f"ou_tau must be None or shape ({N},); got {tau_j.shape}")
+        if not _prevalidated and not (
+            _host_all(ou_tau, dtype, tau_j, jnp.isfinite)
+            and _host_all(ou_tau, dtype, tau_j, lambda t: t > 0.0)
+        ):
+            raise ValueError(f"ou_tau must be finite and > 0; got {ou_tau!r}")
     else:
         tau_host = np.asarray(ou_tau, dtype=np.float64)
         if tau_host.shape != (N,):

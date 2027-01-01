@@ -26,7 +26,7 @@ def _is_disallowed_scalar(value: Any) -> bool:
     if _is_bool_scalar(value) or isinstance(value, (str, bytes, bytearray, complex)):
         return True
     dtype = getattr(value, "dtype", None)
-    if dtype is not None and getattr(dtype, "kind", None) in ("b", "c", "U", "S"):
+    if dtype is not None and getattr(dtype, "kind", None) in ("b", "c", "U", "S", "O"):
         return True
     return False
 
@@ -531,6 +531,10 @@ def gsdr_mcdp_transform(
         if loss is not None:
             if _is_disallowed_scalar(loss):
                 raise ValueError("loss must be a real scalar or None, got %r" % (loss,))
+            if hasattr(loss, "ndim") and loss.ndim != 0:
+                raise ValueError(
+                    "loss must be a real scalar or None, got shape %s" % (tuple(loss.shape),)
+                )
             try:
                 loss_f = float(loss)
             except (TypeError, ValueError, OverflowError) as exc:

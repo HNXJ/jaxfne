@@ -27,6 +27,7 @@ import math
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from .hdp_rule import HDPRuleContext, HDPRuleDescriptor, HDPRuleUpdate, register_hdp_rule
 from .multiscale.pkpd import (
@@ -46,14 +47,43 @@ def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     p = ctx.rule_params
     raw_min_scale = p.get("min_w_scale", 1e-4)
     if _holds_tracer(raw_min_scale):
-        try:
-            min_scale_bad = not bool(jnp.isfinite(raw_min_scale) & (raw_min_scale > 0.0))
-        except jax.errors.ConcretizationTypeError:
-            min_scale_bad = False
+        ms_arr = jnp.asarray(raw_min_scale)
+        if (
+            ms_arr.ndim != 0
+            or jnp.issubdtype(ms_arr.dtype, jnp.bool_)
+            or jnp.issubdtype(ms_arr.dtype, jnp.complexfloating)
+        ):
+            min_scale_bad = True
+        else:
+            try:
+                min_scale_bad = not bool(jnp.isfinite(ms_arr) & (ms_arr > 0.0))
+            except jax.errors.ConcretizationTypeError:
+                min_scale_bad = False
     else:
-        with jax.ensure_compile_time_eval():
-            min_scale_val = float(raw_min_scale)
-        min_scale_bad = not (math.isfinite(min_scale_val) and min_scale_val > 0.0)
+        min_scale_dtype = getattr(raw_min_scale, "dtype", None)
+        min_scale_ndim = getattr(raw_min_scale, "ndim", None)
+        min_scale_kind = None
+        if min_scale_dtype is not None:
+            try:
+                min_scale_kind = np.dtype(min_scale_dtype).kind
+            except TypeError:
+                min_scale_kind = None
+        if (
+            isinstance(
+                raw_min_scale,
+                (bool, np.bool_, str, bytes, bytearray, complex, np.complexfloating),
+            )
+            or (min_scale_ndim is not None and min_scale_ndim != 0)
+            or min_scale_kind in ("b", "c", "U", "S", "O")
+        ):
+            min_scale_bad = True
+        else:
+            try:
+                with jax.ensure_compile_time_eval():
+                    min_scale_val = float(raw_min_scale)
+                min_scale_bad = not (math.isfinite(min_scale_val) and min_scale_val > 0.0)
+            except (TypeError, ValueError, OverflowError):
+                min_scale_bad = True
     if min_scale_bad:
         raise ValueError(
             "pkpd_modulation requires finite, strictly positive min_w_scale "
@@ -61,9 +91,9 @@ def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
         )
     dt_s = ctx.dt * jnp.asarray(1e-3, dtype=ctx.v.dtype)
 
-    # Validate PK params before dtype casting (preserving compile-time checks inside jit)
-    raw_rate_mat = _asarray_fixed(p["rate_matrix_per_s"])
-    raw_volumes = _asarray_fixed(p["volumes_L"])
+    # Validate raw PK params before casting/converting (preserving compile-time checks inside jit)
+    raw_rate_mat = p["rate_matrix_per_s"]
+    raw_volumes = p["volumes_L"]
     validate_pk_params(
         CompartmentPKParams(
             rate_matrix_per_s=raw_rate_mat,
@@ -72,7 +102,9 @@ def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
             volumes_L=raw_volumes,
         )
     )
-    k_comp = int(raw_rate_mat.shape[0])
+    rate_mat = _asarray_fixed(raw_rate_mat, dtype=ctx.v.dtype)
+    volumes = _asarray_fixed(raw_volumes, dtype=ctx.v.dtype)
+    k_comp = int(rate_mat.shape[0])
     if k_comp < 1 or k_comp > 3:
         raise ValueError(
             f"pkpd_modulation supports 1..3-compartment rate_matrix_per_s, got K={k_comp}"
@@ -80,8 +112,6 @@ def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
 
     # Unpack 3-compartment PK + effect-site state from aux[0:4]; pad K < 3 with decoupled dummies
     pk_state = ctx.aux[:4]
-    rate_mat = jnp.asarray(raw_rate_mat, dtype=ctx.v.dtype)
-    volumes = jnp.asarray(raw_volumes, dtype=ctx.v.dtype)
     if k_comp < 3:
         padded_rate = jnp.zeros((3, 3), dtype=ctx.v.dtype)
         rate_mat = padded_rate.at[:k_comp, :k_comp].set(rate_mat)

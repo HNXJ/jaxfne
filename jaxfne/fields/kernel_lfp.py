@@ -30,7 +30,7 @@ this module holds no biological defaults.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
 import jax
 import jax.numpy as jnp
@@ -191,6 +191,49 @@ def _positive(name: str, v: float) -> float:
     if not (np.isfinite(v) and v > 0):
         raise ValueError(f"{name} must be finite and positive; got {v!r}")
     return v
+
+
+def _finite_real(name: str, v: Any) -> float:
+    if (
+        _is_bool_like(v)
+        or isinstance(v, (bool, np.bool_, str, bytes, bytearray, complex, np.complexfloating))
+    ):
+        raise ValueError(f"{name} must be a finite real scalar; got {v!r}")
+    ndim = getattr(v, "ndim", None)
+    if ndim is not None and ndim != 0:
+        raise ValueError(f"{name} must be a finite real scalar; got {v!r}")
+    dtype = getattr(v, "dtype", None)
+    if dtype is not None:
+        try:
+            kind = np.dtype(dtype).kind
+        except TypeError:
+            kind = None
+        if kind in ("b", "c", "U", "S", "O"):
+            raise ValueError(f"{name} must be a finite real scalar; got {v!r}")
+    try:
+        fv = float(v)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite real scalar; got {v!r}") from exc
+    if not np.isfinite(fv):
+        raise ValueError(f"{name} must be finite; got {v!r}")
+    return fv
+
+
+def _has_disallowed_leaf(value: Any) -> bool:
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, (list, tuple)):
+            stack.extend(item)
+        elif isinstance(item, (np.ndarray, jax.Array)):
+            if np.dtype(item.dtype).kind in ("b", "c", "U", "S", "O"):
+                return True
+        elif (
+            _is_bool_like(item)
+            or isinstance(item, (bool, np.bool_, str, bytes, bytearray, complex, np.complexfloating))
+        ):
+            return True
+    return False
 
 
 def passive_membrane_currents(
@@ -423,18 +466,37 @@ class ElectrodeProbe:
     def __post_init__(self) -> None:
         if not self.name:
             raise ValueError("ElectrodeProbe.name must be non-empty")
-        pos = np.asarray(self.positions_um, dtype=np.float64)
+        if _has_disallowed_leaf(self.positions_um):
+            raise ValueError("positions_um must be finite real numeric")
+        try:
+            pos = np.asarray(self.positions_um, dtype=np.float64)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("positions_um must be finite real numeric") from exc
         if pos.ndim != 2 or pos.shape[1] != 3 or pos.shape[0] == 0:
             raise ValueError(f"positions_um must be non-empty [n_contacts, 3], got {pos.shape}")
         if not np.all(np.isfinite(pos)):
             raise ValueError("positions_um must be finite")
-        if float(self.contact_impedance_mohm) < 0.0 or not np.isfinite(self.contact_impedance_mohm):
+        angle = _finite_real("angle_deg", self.angle_deg)
+        azimuth = _finite_real("azimuth_deg", self.azimuth_deg)
+        if not isinstance(self.tip_um, (tuple, list, np.ndarray, jax.Array)) or len(self.tip_um) != 3:
+            raise ValueError(f"tip_um must be a 3-tuple of finite real scalars, got {self.tip_um!r}")
+        tip = tuple(_finite_real("tip_um", x) for x in self.tip_um)
+        r_e = _finite_real("contact_impedance_mohm", self.contact_impedance_mohm)
+        if r_e < 0.0:
             raise ValueError(f"contact_impedance_mohm must be finite and >= 0, got {self.contact_impedance_mohm}")
-        if float(self.shunt_capacitance_pf) < 0.0 or not np.isfinite(self.shunt_capacitance_pf):
+        c_in = _finite_real("shunt_capacitance_pf", self.shunt_capacitance_pf)
+        if c_in < 0.0:
             raise ValueError(f"shunt_capacitance_pf must be finite and >= 0, got {self.shunt_capacitance_pf}")
-        if float(self.input_impedance_mohm) <= 0.0 or not np.isfinite(self.input_impedance_mohm):
+        r_in = _finite_real("input_impedance_mohm", self.input_impedance_mohm)
+        if r_in <= 0.0:
             raise ValueError(f"input_impedance_mohm must be finite and > 0, got {self.input_impedance_mohm}")
         object.__setattr__(self, "positions_um", pos.copy())
+        object.__setattr__(self, "angle_deg", angle)
+        object.__setattr__(self, "azimuth_deg", azimuth)
+        object.__setattr__(self, "tip_um", tip)
+        object.__setattr__(self, "contact_impedance_mohm", r_e)
+        object.__setattr__(self, "shunt_capacitance_pf", c_in)
+        object.__setattr__(self, "input_impedance_mohm", r_in)
 
 
 def _shank_frame(angle_deg: float, azimuth_deg: float) -> tuple[np.ndarray, np.ndarray]:
@@ -464,19 +526,27 @@ def make_dbc_probe(
     if _is_bool_like(n_contacts) or n_contacts < 1:
         raise ValueError(f"n_contacts must be >= 1 (not boolean), got {n_contacts!r}")
     pitch = _positive("pitch_um", pitch_um)
-    tip = np.array([float(x_um), float(y_um), float(tip_z_um)], dtype=np.float64)
-    u, _ = _shank_frame(angle_deg, azimuth_deg)
+    x0 = _finite_real("x_um", x_um)
+    y0 = _finite_real("y_um", y_um)
+    z0 = _finite_real("tip_z_um", tip_z_um)
+    angle = _finite_real("angle_deg", angle_deg)
+    azimuth = _finite_real("azimuth_deg", azimuth_deg)
+    r_e = _finite_real("contact_impedance_mohm", contact_impedance_mohm)
+    c_in = _finite_real("shunt_capacitance_pf", shunt_capacitance_pf)
+    r_in = _finite_real("input_impedance_mohm", input_impedance_mohm)
+    tip = np.array([x0, y0, z0], dtype=np.float64)
+    u, _ = _shank_frame(angle, azimuth)
     s = np.arange(int(n_contacts), dtype=np.float64) * pitch
     positions = tip[None, :] - s[:, None] * u[None, :]
     return ElectrodeProbe(
         name=name,
         positions_um=positions,
-        angle_deg=float(angle_deg),
-        azimuth_deg=float(azimuth_deg),
-        tip_um=(float(x_um), float(y_um), float(tip_z_um)),
-        contact_impedance_mohm=float(contact_impedance_mohm),
-        shunt_capacitance_pf=float(shunt_capacitance_pf),
-        input_impedance_mohm=float(input_impedance_mohm),
+        angle_deg=angle,
+        azimuth_deg=azimuth,
+        tip_um=(x0, y0, z0),
+        contact_impedance_mohm=r_e,
+        shunt_capacitance_pf=c_in,
+        input_impedance_mohm=r_in,
     )
 
 
@@ -501,28 +571,37 @@ def make_neuropixels_probe(
         raise ValueError(f"n_contacts must be >= 1 (not boolean), got {n_contacts!r}")
     rp = _positive("row_pitch_um", row_pitch_um)
     cp = _positive("col_pitch_um", col_pitch_um)
-    if float(stagger_um) < 0.0 or not np.isfinite(stagger_um):
+    stag = _finite_real("stagger_um", stagger_um)
+    if stag < 0.0:
         raise ValueError(f"stagger_um must be finite and >= 0, got {stagger_um}")
-    tip = np.array([float(x_um), float(y_um), float(tip_z_um)], dtype=np.float64)
-    u, e_lat = _shank_frame(angle_deg, azimuth_deg)
+    x0 = _finite_real("x_um", x_um)
+    y0 = _finite_real("y_um", y_um)
+    z0 = _finite_real("tip_z_um", tip_z_um)
+    angle = _finite_real("angle_deg", angle_deg)
+    azimuth = _finite_real("azimuth_deg", azimuth_deg)
+    r_e = _finite_real("contact_impedance_mohm", contact_impedance_mohm)
+    c_in = _finite_real("shunt_capacitance_pf", shunt_capacitance_pf)
+    r_in = _finite_real("input_impedance_mohm", input_impedance_mohm)
+    tip = np.array([x0, y0, z0], dtype=np.float64)
+    u, e_lat = _shank_frame(angle, azimuth)
     idx = np.arange(int(n_contacts), dtype=np.int64)
     row = idx // 2
     col = idx % 2
     s = row.astype(np.float64) * rp
     # Checkerboard lateral offset matching Neuropixels 1.0 staggered two-column layout.
     sign = np.where(col == 0, -0.5, 0.5)
-    shift = np.where((row % 2) == 1, 0.5 * float(stagger_um), -0.5 * float(stagger_um))
+    shift = np.where((row % 2) == 1, 0.5 * stag, -0.5 * stag)
     lat = sign * cp + shift
     positions = tip[None, :] - s[:, None] * u[None, :] + lat[:, None] * e_lat[None, :]
     return ElectrodeProbe(
         name=name,
         positions_um=positions,
-        angle_deg=float(angle_deg),
-        azimuth_deg=float(azimuth_deg),
-        tip_um=(float(x_um), float(y_um), float(tip_z_um)),
-        contact_impedance_mohm=float(contact_impedance_mohm),
-        shunt_capacitance_pf=float(shunt_capacitance_pf),
-        input_impedance_mohm=float(input_impedance_mohm),
+        angle_deg=angle,
+        azimuth_deg=azimuth,
+        tip_um=(x0, y0, z0),
+        contact_impedance_mohm=r_e,
+        shunt_capacitance_pf=c_in,
+        input_impedance_mohm=r_in,
     )
 
 

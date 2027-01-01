@@ -8,6 +8,7 @@ from typing import Any
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from ..validation import _asarray_fixed, _holds_tracer
 from .coupling import SubsystemNode
@@ -80,36 +81,40 @@ def _scalar_refused(value: Any) -> bool:
         return bool(arr < 0.0 or not jnp.isfinite(arr))
 
 
+def _as_real_array_for_validation(value: Any, name: str) -> Any:
+    if _is_bool_like(value) or _is_complex_like(value):
+        raise ValueError(
+            f"{name} must be real numeric, not bool or complex, got {value!r}"
+        )
+    if _holds_tracer(value):
+        arr = jnp.asarray(value)
+    else:
+        raw = np.asarray(value)
+        if raw.dtype.kind in ("b", "c", "U", "S", "O"):
+            raise ValueError(f"{name} must be real numeric, got dtype {raw.dtype}")
+        try:
+            arr = _asarray_fixed(value)
+        except (OverflowError, TypeError, ValueError) as exc:
+            raise ValueError(f"{name} must be real numeric, got {value!r}") from exc
+    if jnp.issubdtype(arr.dtype, jnp.bool_) or jnp.issubdtype(arr.dtype, jnp.complexfloating):
+        raise ValueError(
+            f"{name} must be real numeric, not bool or complex, got dtype {arr.dtype}"
+        )
+    return arr
+
+
 def validate_pk_params(params: CompartmentPKParams) -> None:
     """Eagerly validate positivity and finiteness of ``CompartmentPKParams``.
 
     A fixed parameter is checked inside ``jax.jit`` too. A traced one is checked when it carries a
     concrete value (``jax.grad``, ``jax.jvp``) and passes inside ``jax.jit``.
     """
-    A = _asarray_fixed(params.rate_matrix_per_s)
-    V = _asarray_fixed(params.volumes_L)
+    A = _as_real_array_for_validation(params.rate_matrix_per_s, "rate_matrix_per_s")
+    V = _as_real_array_for_validation(params.volumes_L, "volumes_L")
     if A.ndim != 2 or A.shape[0] != A.shape[1] or A.shape[0] < 1:
         raise ValueError(f"rate_matrix_per_s must be square (K, K) with K>=1, got {A.shape}")
     if V.shape != (A.shape[0],):
         raise ValueError(f"volumes_L must have shape ({A.shape[0]},), got {V.shape}")
-    if (
-        _is_bool_like(params.rate_matrix_per_s)
-        or _is_complex_like(params.rate_matrix_per_s)
-        or jnp.issubdtype(A.dtype, jnp.bool_)
-        or jnp.issubdtype(A.dtype, jnp.complexfloating)
-    ):
-        raise ValueError(
-            f"rate_matrix_per_s must be real numeric, not bool or complex, got dtype {A.dtype}"
-        )
-    if (
-        _is_bool_like(params.volumes_L)
-        or _is_complex_like(params.volumes_L)
-        or jnp.issubdtype(V.dtype, jnp.bool_)
-        or jnp.issubdtype(V.dtype, jnp.complexfloating)
-    ):
-        raise ValueError(
-            f"volumes_L must be real numeric, not bool or complex, got dtype {V.dtype}"
-        )
     # Inside jit a jnp operation on a fixed array is traced unless it is evaluated at compile time.
     with jax.ensure_compile_time_eval():
         if not isinstance(A, jax.core.Tracer) and not bool(jnp.all(jnp.isfinite(A))):
@@ -147,7 +152,10 @@ def step_compartment_pk(
     K = A.shape[0]
     if state.shape != (K + 1,):
         raise ValueError(f"state must have shape ({K + 1},), got {state.shape}")
-    V1 = jnp.asarray(params.volumes_L[0], dtype=dtype)
+    V = jnp.asarray(params.volumes_L, dtype=dtype)
+    if V.shape != (K,):
+        raise ValueError(f"volumes_L must have shape ({K},), got {V.shape}")
+    V1 = V[0]
     dt = jnp.asarray(dt_s, dtype=dtype)
     k_e0 = jnp.asarray(params.k_e0_per_s, dtype=dtype)
     inp = jnp.asarray(params.input_scale, dtype=dtype) * jnp.asarray(infusion_rate, dtype=dtype) / V1

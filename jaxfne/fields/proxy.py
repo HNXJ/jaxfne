@@ -520,6 +520,32 @@ def project_model_sources(
     return replace(out, diagnostics=diagnostics)
 
 
+def _parse_dt_ms(value: Any, *, allow_zero: bool = False) -> float:
+    """Validate and convert a concrete real scalar ``dt_ms`` to float."""
+    op = ">=" if allow_zero else ">"
+    err = f"dt_ms must be finite and {op} 0; got {value!r}"
+    if isinstance(value, (bool, np.bool_, str, bytes, bytearray, complex, np.complexfloating)):
+        raise ValueError(err)
+    ndim = getattr(value, "ndim", None)
+    if ndim is not None and ndim != 0:
+        raise ValueError(err)
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None:
+        try:
+            kind = np.dtype(dtype).kind
+        except TypeError:
+            kind = None
+        if kind in ("b", "c", "U", "S", "O"):
+            raise ValueError(err)
+    try:
+        dt = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(err) from exc
+    if not math.isfinite(dt) or (dt < 0.0 if allow_zero else dt <= 0.0):
+        raise ValueError(err)
+    return dt
+
+
 def validate_source_field_status(
     field_output: FieldOutput | None = None,
     cfg_metadata: Mapping[str, Any] | None = None,
@@ -565,7 +591,7 @@ def validate_source_field_status(
     )
     physical_amplitude_calibrated = False
     field_claim_level = "proxy_readout"
-    if "uncalibrated" in source_status:
+    if not is_calibrated:
         warnings.append("uncalibrated_reduced_emitter_source")
     if is_proxy:
         warnings.append("linear_solver_not_physical_field_solution")
@@ -918,8 +944,7 @@ def exponential_synaptic_trace(
         if isinstance(tau_ms, bool) or not math.isfinite(float(tau_ms)) or float(tau_ms) <= 0.0:
             raise ValueError(f"tau_ms must be finite and > 0; got {tau_ms!r}")
     if not _holds_tracer(dt_ms):
-        if isinstance(dt_ms, bool) or not math.isfinite(float(dt_ms)) or float(dt_ms) < 0.0:
-            raise ValueError(f"dt_ms must be finite and >= 0; got {dt_ms!r}")
+        _parse_dt_ms(dt_ms, allow_zero=True)
     jdtype = _infer_proxy_dtype(spikes)
     alpha = jnp.exp(-jnp.asarray(dt_ms, dtype=jdtype) / jnp.asarray(tau_ms, dtype=jdtype))
     spikes_arr = jnp.asarray(spikes, dtype=jdtype)
@@ -1106,11 +1131,7 @@ def spectrolaminar_psd(
     freq_max: float = 150.0,
 ) -> tuple[jax.Array, jax.Array]:
     """Documented public function `spectrolaminar_psd`."""
-    if isinstance(dt_ms, bool):
-        raise ValueError(f"dt_ms must be finite and > 0; got {dt_ms!r}")
-    dt = float(dt_ms)
-    if not math.isfinite(dt) or dt <= 0.0:
-        raise ValueError(f"dt_ms must be finite and > 0; got {dt_ms!r}")
+    dt = _parse_dt_ms(dt_ms)
     jdtype = _infer_proxy_dtype(signal_arr)
     np_dtype = np.float64 if jdtype == jnp.float64 else np.float32
     signal_arr = np.asarray(signal_arr, dtype=np_dtype)
@@ -1311,11 +1332,7 @@ def population_rate(
     else:
         jdtype = _resolve_proxy_dtype(dtype, name="population_rate")
     np_dtype = np.float64 if jdtype == jnp.float64 else np.float32
-    if isinstance(dt_ms, (bool, np.bool_)):
-        raise ValueError(f"dt_ms must be finite and > 0; got {dt_ms!r}")
-    dt = float(dt_ms)
-    if not np.isfinite(dt) or dt <= 0.0:
-        raise ValueError(f"dt_ms must be finite and > 0; got {dt_ms!r}")
+    dt = _parse_dt_ms(dt_ms)
     s = np.asarray(spikes, dtype=np_dtype)
     if s.ndim != 2:
         raise ValueError(f"spikes must be 2D [T, N]; got shape {s.shape}")
@@ -1351,11 +1368,7 @@ def cross_area_coherence(
     declared refusal, never a silent NaN. Inputs must be finite 1D series
     of equal length; violations fail closed. ``nperseg`` is returned.
     """
-    if isinstance(dt_ms, bool):
-        raise ValueError(f"dt_ms must be finite and > 0; got {dt_ms!r}")
-    dt = float(dt_ms)
-    if not np.isfinite(dt) or dt <= 0.0:
-        raise ValueError(f"dt_ms must be finite and > 0; got {dt_ms!r}")
+    dt = _parse_dt_ms(dt_ms)
     xa = np.asarray(x, dtype=np.float64)
     ya = np.asarray(y, dtype=np.float64)
     if xa.ndim != 1 or ya.ndim != 1:
@@ -1686,11 +1699,7 @@ def cable_filter_sources(
                 f"[{float(tau_s_np.min())}, {float(tau_s_np.max())}]"
             )
     if not _holds_tracer(dt_ms):
-        if isinstance(dt_ms, bool):
-            raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms!r}")
-        dt_ms_f = float(dt_ms)
-        if not math.isfinite(dt_ms_f) or dt_ms_f <= 0.0:
-            raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms!r}")
+        dt_ms_f = _parse_dt_ms(dt_ms)
         dt_s = dt_ms_f / 1000.0
     else:
         dt_s = dt_ms / 1000.0
