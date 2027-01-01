@@ -14,26 +14,52 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import contextlib
 import hashlib
 import json
 import argparse
+import os
+import tempfile
 
 import numpy as np
 
 import jaxfne as jtfne
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+ROOT_DIR = Path(__file__).resolve().parents[1]
+
+if "site-packages" in (getattr(sys.modules["jaxfne"], "__file__", None) or ""):
+    raise RuntimeError(
+        "P-025: expected the repo jaxfne on sys.path, not site-packages"
+    )
+
+
+def _atomic_write_text(path: Path, payload: str) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write symlink: {path}")
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
+
+
+def _manifest_figure_path(output_dir: Path, filename: str) -> str:
+    fig_path = output_dir / filename
+    try:
+        return fig_path.resolve().relative_to(ROOT_DIR.resolve()).as_posix()
+    except ValueError:
+        return filename
 
 
 def safe_to_numpy(arr):
-    """Convert JAX array to NumPy safely."""
-    try:
-        return np.asarray(arr)
-    except Exception as e:
-        print(f"Warning: Failed to convert array: {e}", file=sys.stderr)
-        return np.array([])
+    """Convert JAX array to NumPy."""
+    return np.asarray(arr)
 
 
 def build_config():
@@ -130,11 +156,8 @@ def gen_source_proxy_heatmap(signals, output_dir):
 
 def gen_lfp_proxy_trace(signals, output_dir):
     """LFP proxy trace (mean across contacts)."""
-    try:
-        lfp_proxy = safe_to_numpy(signals.field.lfp_proxy)
-        if lfp_proxy.size == 0:
-            return None
-    except Exception:
+    lfp_proxy = safe_to_numpy(signals.field.lfp_proxy)
+    if lfp_proxy.size == 0:
         return None
 
     time_steps, n_contacts = lfp_proxy.shape
@@ -151,11 +174,8 @@ def gen_lfp_proxy_trace(signals, output_dir):
 
 def gen_csd_proxy_heatmap(signals, output_dir):
     """CSD proxy heatmap (spatial proxy)."""
-    try:
-        csd_proxy = safe_to_numpy(signals.field.csd_proxy)
-        if csd_proxy.size == 0:
-            return None
-    except Exception:
+    csd_proxy = safe_to_numpy(signals.field.csd_proxy)
+    if csd_proxy.size == 0:
         return None
 
     fig = jtfne.vis.tutorial_matrix_heatmap(
@@ -177,11 +197,8 @@ def gen_csd_proxy_heatmap(signals, output_dir):
 
 def gen_phi_e_proxy_heatmap(signals, output_dir):
     """Extracellular potential proxy heatmap."""
-    try:
-        phi_e_proxy = safe_to_numpy(signals.field.phi_e_proxy)
-        if phi_e_proxy.size == 0:
-            return None
-    except Exception:
+    phi_e_proxy = safe_to_numpy(signals.field.phi_e_proxy)
+    if phi_e_proxy.size == 0:
         return None
 
     fig = jtfne.vis.tutorial_matrix_heatmap(
@@ -203,11 +220,8 @@ def gen_phi_e_proxy_heatmap(signals, output_dir):
 
 def gen_source_proxy_spatial(signals, output_dir):
     """Source proxy in space (contact-averaged source)."""
-    try:
-        source_proxy = safe_to_numpy(signals.field.source_proxy)
-        if source_proxy.size == 0:
-            return None
-    except Exception:
+    source_proxy = safe_to_numpy(signals.field.source_proxy)
+    if source_proxy.size == 0:
         return None
 
     fig = jtfne.vis.tutorial_matrix_heatmap(
@@ -229,11 +243,8 @@ def gen_source_proxy_spatial(signals, output_dir):
 
 def gen_conservation_diagnostics(manifest, output_dir):
     """Conservation proxy diagnostics bar chart."""
-    try:
-        diag = manifest.get("conservation_proxy_diagnostics", {})
-        if not diag:
-            return None
-    except Exception:
+    diag = manifest.get("conservation_proxy_diagnostics", {})
+    if not diag:
         return None
 
     metrics = {
@@ -254,11 +265,8 @@ def gen_conservation_diagnostics(manifest, output_dir):
 
 def gen_contact_depths_profile(signals, output_dir):
     """Contact depths (laminar profile axis)."""
-    try:
-        contact_depths = safe_to_numpy(signals.field.contact_depths)
-        if contact_depths.size == 0:
-            return None
-    except Exception:
+    contact_depths = safe_to_numpy(signals.field.contact_depths)
+    if contact_depths.size == 0:
         return None
 
     fig = jtfne.vis.tutorial_contact_depths_barh(contact_depths, title="Laminar Profile (Contact Depths)")
@@ -390,17 +398,13 @@ def main():
     ]
 
     for figure_name, generator_func in generators:
-        try:
-            if figure_name in ["conservation_diagnostics", "status_checks_summary"]:
-                result = generator_func(manifest, output_dir)
-            else:
-                result = generator_func(signals, output_dir)
+        if figure_name in ["conservation_diagnostics", "status_checks_summary"]:
+            result = generator_func(manifest, output_dir)
+        else:
+            result = generator_func(signals, output_dir)
 
-            if result:
-                figures_metadata.append(result)
-        except Exception as e:
-            print(f"  ✗ {figure_name}: {e}")
-            continue
+        if result:
+            figures_metadata.append(result)
 
     print()
     print("[3/3] Writing manifest...")
@@ -423,7 +427,7 @@ def main():
         "figures": [
             {
                 **fig,
-                "path": f"docs/_static/tutorial_figures/{fig['filename']}",
+                "path": _manifest_figure_path(output_dir, fig["filename"]),
                 "visually_confirmed": False,  # To be updated in Phase E
                 "visual_status": "pending",
                 "readout_status": "simulated_proxy",
@@ -434,14 +438,15 @@ def main():
     }
 
     manifest_path = output_dir / "figure_manifest.json"
-    with open(manifest_path, "w") as f:
-        json.dump(manifest_dict, f, indent=2)
+    _atomic_write_text(manifest_path, json.dumps(manifest_dict, indent=2, allow_nan=False) + "\n")
 
     print(f"✓ Manifest: {manifest_path}")
     print()
     print(f"Summary: {len(figures_metadata)} figures ({real_data_count} with real data)")
-    print(f"Status: {'PASS (>= 10 real data)' if real_data_count >= 10 else 'FAIL (< 10 real data)'}")
+    passed = real_data_count >= 10
+    print(f"Status: {'PASS (>= 10 real data)' if passed else 'FAIL (< 10 real data)'}")
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -31,9 +31,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import argparse
+import contextlib
 import json
+import os
 import platform
 import statistics
+import tempfile
 import time
 from typing import Any, Optional
 
@@ -306,9 +309,9 @@ def gpu_skip_report() -> dict[str, Any]:
     }
 
 
-def _device_summary(backend: str) -> dict[str, Any]:
+def _device_summary(backend: Optional[str]) -> dict[str, Any]:
     try:
-        devices = jax.devices(backend if backend != "cpu" else "cpu")
+        devices = jax.devices() if backend in (None, "auto") else jax.devices(backend)
     except Exception:  # pragma: no cover
         devices = []
     return {
@@ -367,11 +370,28 @@ def _fmt(v: Optional[float]) -> str:
     return f"{v:.4f}s" if v is not None else "n/a"
 
 
+def _atomic_write_text(path: Path, payload: str) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write symlink: {path}")
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
+
+
 def _write_report(report: dict[str, Any], path: Optional[str]) -> None:
     if path is None:
         return
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2, allow_nan=False)
+    out_path = Path(path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    _atomic_write_text(out_path, json.dumps(report, indent=2, allow_nan=False))
     print(f"report -> {path}")
 
 
