@@ -48,11 +48,19 @@ def _dense_recurrent_weight_host(model: "Model", target: str = "W") -> np.ndarra
     edge_list = model.params.get("edge_list")
     if edge_list is None or edge_list.n_edges == 0:
         return np.zeros((emitter.n_neurons, emitter.n_neurons), dtype=float)
+    dtype_ref = getattr(emitter, "v0", None)
+    if dtype_ref is None:
+        dtype_ref = getattr(emitter, "drive", None)
+    w_dtype = (
+        dtype_ref.dtype
+        if dtype_ref is not None and hasattr(dtype_ref, "dtype")
+        else edge_list.weight.dtype
+    )
     return np.asarray(
         materialize_dense_W_from_edge_list(
             edge_list,
             emitter.n_neurons,
-            dtype=emitter.v0.dtype,
+            dtype=w_dtype,
             presynaptic_sign=emitter.sign,
         ),
         dtype=float,

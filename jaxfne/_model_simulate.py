@@ -4303,7 +4303,7 @@ def _simulate_lif(
             I_ext_pA=drive_in,
             record_v=True,
             local_inhibition_rounds=(
-                None if inhibition_spec is None else inhibition_spec["rounds"]),
+                None if inhibition_spec is None else inhibition_spec.get("rounds")),
             local_inhibition_order=(
                 "ascending" if inhibition_spec is None else inhibition_spec["order"]),
             local_inhibition_groups=inhibition_groups,
@@ -4325,11 +4325,25 @@ def _simulate_lif(
     elif effective_jit:
         if not hasattr(self, "_compiled_cache"):
             object.__setattr__(self, "_compiled_cache", _CompiledCache())
+        from .emitters_lif import LIFParams
         from .validation import make_recompilation_guard
 
         n_edges = int(edge_pre.shape[0])
         guard_mode = getattr(runtime_cfg, "recompilation_guard", "warning")
         hdp_key = hdp_kwargs.get("key")
+        _has_hdp = hdp_rule_name is not None
+        _hdp_rule_params = hdp_kwargs.get("hdp_rule_params")
+        _plasticity_mask = hdp_kwargs.get("plasticity_mask")
+        _h0_in = hdp_kwargs.get("H0")
+        _inhib_rounds = None if inhibition_spec is None else inhibition_spec.get("rounds")
+        _inhib_order = "ascending" if inhibition_spec is None else inhibition_spec["order"]
+        _inhib_key = None if inhibition_spec is None else (_inhib_rounds, _inhib_order)
+        # LIFParams.labels is static non-array metadata and tau_syn_ms is checked
+        # concretely in simulate_lif_edge; the remaining 9 parameter arrays flow
+        # as explicit traced args so parameter sweeps reuse one compiled kernel.
+        _entry_labels = tuple(lif_params.labels)
+        lif_param_arrays = tuple(lif_params[:-2])
+        _tau_syn_ms = lif_params.tau_syn_ms
         cache_key = (
             "simulate_lif",
             int(n_neurons),
@@ -4340,30 +4354,102 @@ def _simulate_lif(
             hdp_rule_name,
             ("hdp_key", hdp_key is not None),
         ) + _call_cache_suffix(sim, runtime_cfg) + _drive_cache_suffix(drive_2d)
+        shared_key = cache_key + (
+            ("dt_ms", float(dt_ms)),
+            ("inhibition_key", _inhib_key),
+            ("lif_labels", _entry_labels),
+            ("lif_param_arrays_sig", _pytree_structural_sig(lif_param_arrays)),
+            ("tau_syn_ms", _tree_fingerprint(_tau_syn_ms)),
+            ("edge_pre", _tree_fingerprint(edge_pre)),
+            ("edge_post", _tree_fingerprint(edge_post)),
+            ("edge_delay_steps", _tree_fingerprint(edge_delay_steps)),
+            ("edge_group", _tree_fingerprint(edge_group)),
+            ("edge_weight_sig", _pytree_structural_sig(edge_weight)),
+            ("inhibition_groups_sig", _pytree_structural_sig(inhibition_groups)),
+            ("h0_sig", _pytree_structural_sig(_h0_in)),
+            ("hdp_rule_params", _tree_fingerprint(_hdp_rule_params)),
+            ("plasticity_mask", _tree_fingerprint(_plasticity_mask)),
+        )
         with _device_scope(runtime_cfg.selected_backend):
-            if cache_key not in self._compiled_cache:
+            if shared_key not in _SHARED_COMPILED_CACHE:
+                _entry_tau_syn_ms = _private_copy(_tau_syn_ms)
+                _entry_edge_pre = _private_copy(edge_pre)
+                _entry_edge_post = _private_copy(edge_post)
+                _entry_edge_delay_steps = _private_copy(edge_delay_steps)
+                _entry_edge_group = _private_copy(edge_group)
+                _entry_hdp_rule_params = _private_copy(_hdp_rule_params)
+                _entry_plasticity_mask = _private_copy(_plasticity_mask)
+
+                def target_fn(lp_arrays, ew_in, ig_in, drive_in, key_in, h0_in):
+                    lp_run = LIFParams(*lp_arrays, _entry_tau_syn_ms, _entry_labels)
+                    kw: dict[str, Any] = {}
+                    if _has_hdp:
+                        kw["hdp_rule"] = str(hdp_rule_name)
+                        kw["hdp_rule_params"] = _entry_hdp_rule_params
+                        kw["plasticity_mask"] = _entry_plasticity_mask
+                        kw["H0"] = h0_in
+                        kw["key"] = key_in
+                    return simulate_lif_edge(
+                        lp_run,
+                        n_steps=n_steps,
+                        dt_ms=dt_ms,
+                        edge_pre=_entry_edge_pre,
+                        edge_post=_entry_edge_post,
+                        edge_weight=ew_in,
+                        edge_delay_steps=_entry_edge_delay_steps,
+                        edge_group=_entry_edge_group,
+                        I_ext_pA=drive_in,
+                        record_v=True,
+                        local_inhibition_rounds=_inhib_rounds,
+                        local_inhibition_order=_inhib_order,
+                        local_inhibition_groups=ig_in,
+                        **kw,
+                    )
+
                 target_fn = make_recompilation_guard(
-                    _run_lif_kernel,
+                    target_fn,
                     name="simulate_lif",
                     recompilation_guard=guard_mode,
                     B=1,
                     Z=n_edges,
                     C=int(n_neurons),
                     T=int(sim.n_steps),
-                    cache_key=cache_key,
-                    compile_cache=self._compiled_cache,
+                    cache_key=shared_key,
                 )
-                self._compiled_cache[cache_key] = jax.jit(target_fn)
+                shared_fn = jax.jit(target_fn)
+                _SHARED_COMPILED_CACHE[shared_key] = shared_fn
+                self._compiled_cache[cache_key] = (
+                    lambda drive_in, key_in,
+                    _lp=lif_param_arrays,
+                    _ew=edge_weight,
+                    _ig=inhibition_groups,
+                    _h0=_h0_in,
+                    _fn=shared_fn: _fn(_lp, _ew, _ig, drive_in, key_in, _h0)
+                )
                 import time as _time
 
                 t0 = _time.perf_counter()
-                out = self._compiled_cache[cache_key](drive_2d, hdp_key)
+                out = shared_fn(
+                    lif_param_arrays, edge_weight, inhibition_groups, drive_2d, hdp_key, _h0_in
+                )
                 t1 = _time.perf_counter()
                 if not hasattr(self, "_warmup_times"):
                     object.__setattr__(self, "_warmup_times", [])
                 self._warmup_times.append(t1 - t0)
             else:
-                out = self._compiled_cache[cache_key](drive_2d, hdp_key)
+                shared_fn = _SHARED_COMPILED_CACHE[shared_key]
+                if cache_key not in self._compiled_cache:
+                    self._compiled_cache[cache_key] = (
+                        lambda drive_in, key_in,
+                        _lp=lif_param_arrays,
+                        _ew=edge_weight,
+                        _ig=inhibition_groups,
+                        _h0=_h0_in,
+                        _fn=shared_fn: _fn(_lp, _ew, _ig, drive_in, key_in, _h0)
+                    )
+                out = shared_fn(
+                    lif_param_arrays, edge_weight, inhibition_groups, drive_2d, hdp_key, _h0_in
+                )
     else:
         with _device_scope(runtime_cfg.selected_backend):
             out = _run_lif_kernel(drive_2d, hdp_kwargs.get("key"))
@@ -5304,7 +5390,7 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
             edge_pre=edge_pre, edge_post=edge_post, edge_weight=edge_weight,
             edge_delay_steps=edge_delay, edge_group=edge_group,
             I_ext_pA=drive_row, record_v=True,
-            local_inhibition_rounds=(None if inhibition_spec is None else inhibition_spec["rounds"]),
+            local_inhibition_rounds=(None if inhibition_spec is None else inhibition_spec.get("rounds")),
             local_inhibition_order=("ascending" if inhibition_spec is None else inhibition_spec["order"]),
             local_inhibition_groups=inhibition_groups, **kw,
         )
@@ -5522,7 +5608,7 @@ def _simulate_lif_param_dict_candidate_batch_arrays(
             I_ext_pA=drive_2d,
             record_v=record_v,
             local_inhibition_rounds=(
-                None if inhibition_spec is None else inhibition_spec["rounds"]
+                None if inhibition_spec is None else inhibition_spec.get("rounds")
             ),
             local_inhibition_order=(
                 "ascending" if inhibition_spec is None else inhibition_spec["order"]

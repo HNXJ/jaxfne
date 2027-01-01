@@ -162,7 +162,6 @@ def _route_base(route):
 _PER_MODEL_ROUTES = {
     "homeostatic": ("simulate_homeostatic", lambda: _route_base("simulate_homeostatic")),
     "hdp": ("simulate_hdp", lambda: _route_base("simulate_hdp")),
-    "lif": ("simulate_lif", _route_lif),
     "adex": ("simulate_adex", lambda: _route_adex("adex")),
     "adex2comp": ("simulate_adex2comp", lambda: _route_adex("adex2comp")),
     "batch": ("simulate_batch", _route_batch),
@@ -262,22 +261,27 @@ def test_registry_keeps_one_entry_per_key_however_many_models_compile_it():
     assert list(compilation_registry.traced_cache_keys.values()) == [50]
 
 
-def test_shared_cache_route_compiles_once_across_models_and_alerts_when_the_entry_is_lost():
+@pytest.mark.parametrize("route", ["simulate_recurrent", "simulate_lif"])
+def test_shared_cache_route_compiles_once_across_models_and_alerts_when_the_entry_is_lost(route):
     """The shared cache belongs to the process: a second Model reuses the entry (no trace, no alert); if
     the entry is gone and a second Model compiles the same key, that is a true sharing failure."""
     from jaxfne import _model_simulate as sim_mod
 
-    sim = _guarded(recurrent_backend="edge_list")
+    if route == "simulate_recurrent":
+        sim = _guarded(recurrent_backend="edge_list")
+        make, run = _base_model, (lambda m: m.simulate(sim))
+    else:
+        make, run = _route_lif()
     compilation_registry.reset()
     compilation_registry.set_mode("exception")
-    first, second = _base_model(), _base_model()
-    first.simulate(sim)
-    second.simulate(sim)
-    assert {k[0] for k in second._compiled_cache} == {"simulate_recurrent"}
+    first, second = make(), make()
+    run(first)
+    run(second)
+    assert {k[0] for k in second._compiled_cache} == {route}
     assert len(sim_mod._SHARED_COMPILED_CACHE) == 1, "fixture: one shared entry for both Models"
     sim_mod._SHARED_COMPILED_CACHE.clear()
     with pytest.raises(ValueError, match="compiled 2 times"):
-        _base_model().simulate(sim)
+        run(make())
 
 
 def test_compile_count_follows_the_compile_cache_object():
