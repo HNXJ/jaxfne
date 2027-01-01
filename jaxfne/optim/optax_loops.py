@@ -244,7 +244,10 @@ def _tune_matrix_agsdr_optax(
 
     # AGSDR outer loop setup
     param_names = sorted(scalar_bounds.keys())
-    bounds_list = [(float(scalar_bounds[n][0]), float(scalar_bounds[n][1])) for n in param_names]
+    bounds_list = [
+        _as_finite_bounds(scalar_bounds[n], name=f"bounds for {n!r}")
+        for n in param_names
+    ]
 
     # v0.3.17: derive working dtype from bounds to avoid silent float32 downcast.
     _raw_outer = [b[0] for b in bounds_list] + [b[1] for b in bounds_list]
@@ -253,7 +256,12 @@ def _tune_matrix_agsdr_optax(
 
     lows = jnp.asarray([b[0] for b in bounds_list], dtype=_wdtype_outer)
     highs = jnp.asarray([b[1] for b in bounds_list], dtype=_wdtype_outer)
-    center_arr = lows + 0.5 * (highs - lows)
+    if not bool(jnp.all(jnp.isfinite(lows) & jnp.isfinite(highs))):
+        raise ValueError(
+            f"scalar bounds overflow to non-finite values in {_wdtype_outer}; "
+            "narrow the bounds or enable jax_enable_x64"
+        )
+    center_arr = 0.5 * lows + 0.5 * highs
 
     best_score = float("inf")
     best_parameters: dict = {}

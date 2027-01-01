@@ -593,3 +593,80 @@ def test_as_finite_real_rejects_bool_arrays(bad_bool):
 def test_as_finite_bounds_rejects_string_and_byte_sequences(bad_bounds):
     with pytest.raises(ValueError, match="pair"):
         optax_loops._as_finite_bounds(bad_bounds, name="bounds")
+
+
+# ---------------------------------------------------------------------------
+# 10. _tune_matrix_agsdr_optax: scalar_bounds validation & overflow-safe midpoint
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "extreme_bounds, expected_mid",
+    [
+        ((2e38, 3e38), 2.5e38),
+        ((-3e38, 3e38), 0.0),
+    ],
+)
+def test_matrix_agsdr_optax_midpoint_avoids_float32_overflow(monkeypatch, extreme_bounds, expected_mid):
+    optax = pytest.importorskip("optax")
+    import jaxfne.optim.core as opt_core
+
+    base = _field_model(n=4)
+    sim = jtfne.simulation(duration_ms=10.0, dt_ms=0.5, seed=0)
+    captured_centers: list[np.ndarray] = []
+
+    def _capture_candidates(center, lows, highs, exploration, noise):
+        captured_centers.append(np.asarray(center))
+        raise RuntimeError("captured_center")
+
+    monkeypatch.setattr(opt_core, "_agsdr_candidates_from_noise", _capture_candidates)
+    with pytest.raises(RuntimeError, match="captured_center"):
+        optax_loops._tune_matrix_agsdr_optax(
+            model=base,
+            objective=_rate_obj(n=4),
+            parameters={},
+            param_specs={},
+            scalar_bounds={"gAMPA_w": extreme_bounds},
+            inner_optimizer=optax.adam(1e-2),
+            inner_steps=0,
+            inner_objective=None,
+            spec=_resolve_optimizer("AGSDR"),
+            generations=1,
+            population_size=1,
+            seed=0,
+            strict=False,
+            simulation=sim,
+            base_report={},
+        )
+    assert len(captured_centers) == 1
+    mid = float(captured_centers[0][0])
+    assert math.isfinite(mid)
+    assert math.isclose(mid, expected_mid, rel_tol=1e-5, abs_tol=1e-5)
+
+
+@pytest.mark.parametrize(
+    "bad_bounds",
+    [(2.0, 1.0), (float("nan"), 1.0), (0.0, float("inf")), (True, 2.0), (1e40, 2e40)],
+)
+def test_matrix_agsdr_optax_validates_scalar_bounds(bad_bounds):
+    optax = pytest.importorskip("optax")
+    base = _field_model(n=4)
+    sim = jtfne.simulation(duration_ms=10.0, dt_ms=0.5, seed=0)
+    with pytest.raises(ValueError, match="bounds"):
+        optax_loops._tune_matrix_agsdr_optax(
+            model=base,
+            objective=_rate_obj(n=4),
+            parameters={},
+            param_specs={},
+            scalar_bounds={"gAMPA_w": bad_bounds},
+            inner_optimizer=optax.adam(1e-2),
+            inner_steps=0,
+            inner_objective=None,
+            spec=_resolve_optimizer("AGSDR"),
+            generations=1,
+            population_size=1,
+            seed=0,
+            strict=False,
+            simulation=sim,
+            base_report={},
+        )

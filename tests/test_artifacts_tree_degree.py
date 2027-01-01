@@ -102,8 +102,10 @@ EXEMPT_FOLDERS = {
                                              "scripts/run_multiscale_observation_etude.py writes all files",
     # O-18: release- or script-generated series kept whole so each set stays addressable
     "programme/receipts/tfne": "TFNE receipt series",
+    "runs/benchmark": "benchmark suite root (8 folders, 5 files): pinned records (prereg/) and sibling benchmark scripts/results",
     "runs/benchmark/prereg": "B1 prereg and its amendments and errata: pinned write-once records "
                              "(scripts/record_hashes.json); moving one breaks its pin",
+    "runs/benchmark/workload_defaults_0520": "one 0.5.20 benchmark series (6 scripts and 6 JSON receipts across post-checkpoint runs)",
     "tutorials/etudes": "lane notebook series",
     "tutorials/versioned": "versioned notebook series",
     "programme/paper/publication": "frozen G-0 publication packet: 7 records pinned by scripts/record_hashes.json plus evidence_checklist_path() and mkdocs redirect targets",

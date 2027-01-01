@@ -82,6 +82,8 @@ def apply_independent_probe(
         raise KeyError(f"unknown B2 probe {probe_id!r}")
 
     q_after = array_sha256(dataset.Q)
+    if q_after != q_before:
+        raise RuntimeError(f"Q mutated during probe {probe_id!r}")
     return FactorizedObservation(
         field_id="lfp_ref",
         probe_id=probe_id,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -70,11 +71,30 @@ def run_observation_suite(
     spec = spec or load_protocol_spec()
     Q = dataset.Q
     positions = dataset.positions
+    if positions.ndim != 2 or positions.shape[1] != 3:
+        raise ValueError(f"positions must have shape (n, 3); got {positions.shape}")
     # P-066: mm z is divided by the dataset's column height before the relative-depth leadfield.
     height = dataset.column_height_mm
+    if height is not None:
+        if isinstance(height, (bool, np.bool_)):
+            raise ValueError(f"column_height_mm must be finite and > 0; got {height!r}")
+        height = float(height)
+        if not (math.isfinite(height) and height > 0.0):
+            raise ValueError(f"column_height_mm must be finite and > 0; got {height!r}")
     z = positions[:, 2] if height is None else positions[:, 2] / height
     dt_ms = float(spec["neural_system"]["dt_ms"])
-    burn = int(round(BURN_IN_MS / dt_ms))
+    if not (math.isfinite(dt_ms) and dt_ms > 0.0):
+        raise ValueError(f"dt_ms must be finite and > 0; got {dt_ms!r}")
+    burn_ratio = BURN_IN_MS / dt_ms
+    if not math.isfinite(burn_ratio):
+        raise ValueError(f"burn-in ratio must be finite for BURN_IN_MS={BURN_IN_MS}, dt_ms={dt_ms}")
+    burn = int(round(burn_ratio))
+    if not (0 <= burn < Q.shape[0]):
+        raise ValueError(
+            f"burn-in slice out of range: burn={burn} ({BURN_IN_MS} ms at dt_ms={dt_ms}) "
+            f"for Q with {Q.shape[0]} steps"
+        )
+    fs = 1000.0 / dt_ms
     q_hash = array_sha256(Q)
 
     fields: dict[str, Any] = {}
@@ -116,11 +136,11 @@ def run_observation_suite(
     freqs = jnp.linspace(1.0, 150.0, 96, dtype=jnp.float32)
     freqs_np = np.asarray(freqs)
     Q_spec = Q[burn:]
-    psd_q = psd_of(Q_spec, freqs)
-    psd_lfp = psd_of(np.asarray(lfp_ref.lfp_proxy)[burn:], freqs)
-    psd_csd = psd_of(np.asarray(lfp_ref.csd_proxy)[burn:], freqs)
-    psd_eeg_sup = psd_of(Y_eeg_sup[burn:], freqs)
-    psd_eeg_deep = psd_of(Y_eeg_deep[burn:], freqs)
+    psd_q = psd_of(Q_spec, freqs, fs=fs)
+    psd_lfp = psd_of(np.asarray(lfp_ref.lfp_proxy)[burn:], freqs, fs=fs)
+    psd_csd = psd_of(np.asarray(lfp_ref.csd_proxy)[burn:], freqs, fs=fs)
+    psd_eeg_sup = psd_of(Y_eeg_sup[burn:], freqs, fs=fs)
+    psd_eeg_deep = psd_of(Y_eeg_deep[burn:], freqs, fs=fs)
 
     r90 = {
         name: mean_r90(np.asarray(fo.kernel), z, np.asarray(fo.contact_depths))
@@ -219,10 +239,10 @@ def write_b3_bundle(
     """
     root = bundle_root or BUNDLE_ROOT
     repo = REPO_ROOT
-    spec = load_protocol_spec()
     spec_path = root / "b0_protocol_spec.json"
     if not spec_path.is_file():
         spec_path = PROTOCOL_SPEC_PATH
+    spec = load_protocol_spec(spec_path)
     head = _git_head(repo)
 
     dataset = freeze_canonical_dataset(spec=spec, package_head=head)
@@ -258,7 +278,7 @@ def write_b3_bundle(
         "amplitude_semantics": "relative",
         "validation_status": "computational",
         "physical_claim": "proxy_readout",
-        "q_hash_invariant": True,
+        "q_hash_invariant": bool(suite["levels"]["A"]),
     }
     metrics_path = root / "metrics.json"
     metrics_ver = _tracked_write(metrics_path, metrics, name="metrics.json")
@@ -327,7 +347,7 @@ def write_b3_bundle(
         "canonical_hashes": _verify_canonical_hashes(
             dataset.cause_hashes, root / "b1_canonical_receipt.json"
         ),
-        "q_hash_invariant": True,
+        "q_hash_invariant": bool(suite["levels"]["A"]),
         "tracked_receipts": {
             name: ver
             for name, ver in [
@@ -402,8 +422,10 @@ def _compare_value(old: Any, new: Any, at: str = "") -> tuple[bool, float, str]:
         if delta <= _FLOAT_ATOL + _FLOAT_RTOL * denom:
             return True, rel, ""
         return False, rel, f"{at}: {old!r} vs {new!r}"
+    if isinstance(old, bool) != isinstance(new, bool):
+        return False, 0.0, f"{at}: {old!r} vs {new!r}"
     if isinstance(old, bool) and isinstance(new, bool):
-        return old is new, 0.0, ""
+        return old is new, 0.0, ("" if old is new else f"{at}: {old!r} vs {new!r}")
     if old != new:
         return False, 0.0, f"{at}: {str(old)[:60]!r} vs {str(new)[:60]!r}"
     return True, 0.0, ""
