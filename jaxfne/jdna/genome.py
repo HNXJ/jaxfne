@@ -18,12 +18,14 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import numbers
 from collections import Counter
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
 import jax
+import numpy as np
 
 from .._runtime_config import is_finite_real_scalar
 from ..io import save_json, load_json
@@ -45,6 +47,9 @@ from ..neuronal_tensor import (
     PlasticParams,
     Pose3D,
     StaticParams,
+    _check_connection_in_degree,
+    _check_connection_probability,
+    _check_connection_sampling,
 )
 
 PSEUDOGENOME_SCHEMA_VERSION = "pseudogenome_v1"
@@ -214,10 +219,17 @@ def _finite(ref: str, value: Any) -> float:
     return float(value)
 
 
+def _strict_int(ref: str, value: Any) -> int:
+    """An exact integer (not bool/float/str) as a plain int."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Integral):
+        raise ValueError(f"{ref} must be an integer; got {value!r}")
+    return int(value)
+
+
 def _unit_float(rule_ref: str, name: str, value: Any, lo: float, hi: float,
                 lo_open: bool = False) -> float:
-    v = float(value)
-    if not math.isfinite(v) or v > hi or v < lo or (lo_open and v == lo):
+    v = _finite(f"{rule_ref}: {name}", value)
+    if v > hi or v < lo or (lo_open and v == lo):
         bound = f"({lo}, {hi}]" if lo_open else f"[{lo}, {hi}]"
         raise ValueError(f"{rule_ref}: {name} must be in {bound}; got {value!r}")
     return v
@@ -229,6 +241,39 @@ def _positive_gain(ref: str, value: Any) -> float:
             or not (math.isfinite(value) and value > 0.0):
         raise ValueError(f"{ref}: w_mech must be finite and > 0; got {value!r}")
     return float(value)
+
+
+def _validate_connection_rule_fields(
+    ref: str,
+    *,
+    probability: Any,
+    delay_ms: Any,
+    sampling: Any,
+    in_degree: Any,
+) -> None:
+    """Validate optional rule sampler/timing fields matching tensor connection contracts."""
+    checked_prob = _check_connection_probability(probability, label=ref)
+    if delay_ms is not None:
+        ms = _finite(f"{ref}: delay_ms", delay_ms)
+        if ms < 0.0:
+            raise ValueError(f"{ref}: delay_ms must be finite and >= 0; got {delay_ms!r}")
+    checked_sampling = _check_connection_sampling(sampling, label=ref)
+    checked_degree = _check_connection_in_degree(in_degree, label=ref, sampling=checked_sampling)
+    if checked_prob is not None and checked_degree is not None:
+        raise ValueError(
+            f"{ref}: probability and in_degree are mutually exclusive; declare one or neither"
+        )
+    if checked_sampling == "fixed_indegree" and checked_degree is None:
+        raise ValueError(
+            f"{ref}: sampling='fixed_indegree' requires in_degree"
+        )
+    if checked_degree is not None and checked_sampling not in (
+        None, "fixed_indegree", "multinomial",
+    ):
+        raise ValueError(
+            f"{ref}: in_degree requires sampling in (None, 'fixed_indegree', 'multinomial'); "
+            f"got {checked_sampling!r}"
+        )
 
 
 def expand_area_connection_rules(genome: "PseudoGenome") -> list[dict[str, Any]]:
@@ -258,23 +303,51 @@ def expand_area_connection_rules(genome: "PseudoGenome") -> list[dict[str, Any]]
         missing = [key for key in _EXPONENTIAL_DISTANCE_KEYS if key not in rule]
         if missing:
             raise ValueError(f"{ref}: missing {missing}")
-        positions = {str(a): _unit_float(ref, f"positions[{a!r}]", h, 0.0, 1.0)
-                     for a, h in dict(rule["positions"]).items()}
+        raw_positions = rule["positions"]
+        if not isinstance(raw_positions, Mapping):
+            raise ValueError(f"{ref}: positions must be a mapping; got {type(raw_positions).__name__}")
+        positions: dict[str, float] = {}
+        for a, h in raw_positions.items():
+            sa = str(a)
+            if sa in positions:
+                raise ValueError(f"{ref}: positions has colliding key {sa!r}")
+            positions[sa] = _unit_float(ref, f"positions[{a!r}]", h, 0.0, 1.0)
         if len(positions) < 2:
             raise ValueError(f"{ref}: positions must name at least two areas")
         p_max = _unit_float(ref, "p_max", rule["p_max"], 0.0, 1.0, lo_open=True)
-        decay = float(rule["decay"])
-        if not (math.isfinite(decay) and decay > 0.0):
+        try:
+            decay = _finite(f"{ref}: decay", rule["decay"])
+        except ValueError:
             raise ValueError(f"{ref}: decay must be finite and > 0; got {rule['decay']!r}")
-        traversal = float(rule["traversal_ms"])
-        if not (math.isfinite(traversal) and traversal >= 0.0):
+        if decay <= 0.0:
+            raise ValueError(f"{ref}: decay must be finite and > 0; got {rule['decay']!r}")
+        try:
+            traversal = _finite(f"{ref}: traversal_ms", rule["traversal_ms"])
+        except ValueError:
+            raise ValueError(
+                f"{ref}: traversal_ms must be finite and >= 0; got {rule['traversal_ms']!r}")
+        if traversal < 0.0:
             raise ValueError(
                 f"{ref}: traversal_ms must be finite and >= 0; got {rule['traversal_ms']!r}")
         p_min = _unit_float(ref, "p_min", rule.get("p_min", 0.0), 0.0, 1.0)
         w_mech = _positive_gain(ref, rule.get("w_mech", 1.0))
-        src = dict(rule["source"])
-        for role, end in [("source", src), *(("targets", t) for t in rule["targets"])]:
+        src_raw = rule["source"]
+        if not isinstance(src_raw, Mapping):
+            raise ValueError(f"{ref}.source must be a mapping; got {type(src_raw).__name__}")
+        src = dict(src_raw)
+        targets_raw = rule["targets"]
+        if isinstance(targets_raw, (str, bytes)) or not isinstance(targets_raw, Sequence) or not targets_raw:
+            raise ValueError(f"{ref}.targets must be a non-empty sequence of mappings")
+        targets: list[dict[str, Any]] = []
+        for t in targets_raw:
+            if not isinstance(t, Mapping):
+                raise ValueError(f"{ref}.targets entries must be mappings; got {type(t).__name__}")
+            targets.append(dict(t))
+        for role, end in [("source", src), *(("targets", t) for t in targets)]:
             _refuse_unknown_keys(f"{ref}.{role}", end, _AREA_RULE_END_KEYS)
+            missing_end = sorted(k for k in _AREA_RULE_END_KEYS if k not in end)
+            if missing_end:
+                raise ValueError(f"{ref}.{role}: missing required key(s) {missing_end}")
         for a in positions:
             for b in positions:
                 if a == b:
@@ -283,7 +356,7 @@ def expand_area_connection_rules(genome: "PseudoGenome") -> list[dict[str, Any]]
                 p = p_max * math.exp(-d / decay)
                 if p < p_min:
                     continue
-                for tgt in rule["targets"]:
+                for tgt in targets:
                     out.append({
                         "source_area": a,
                         "source_layer": str(src["layer"]),
@@ -308,10 +381,22 @@ def expand_area_connection_rules(genome: "PseudoGenome") -> list[dict[str, Any]]
 def _canonical(obj: Any) -> Any:
     """Canonicalize a JSON-safe object (sorted keys, tuples -> lists) for hashing."""
     if isinstance(obj, Mapping):
-        return {k: _canonical(obj[k]) for k in sorted(obj.keys())}
+        out: dict[str, Any] = {}
+        for k in obj:
+            sk = str(k)
+            if sk in out:
+                raise ValueError(f"colliding mapping key after stringification: {sk!r}")
+            out[sk] = _canonical(obj[k])
+        return {k: out[k] for k in sorted(out.keys())}
     if isinstance(obj, (list, tuple)):
         return [_canonical(x) for x in obj]
-    if isinstance(obj, (int, float, str, bool)) or obj is None:
+    if isinstance(obj, (bool, np.bool_)):
+        return bool(obj)
+    if isinstance(obj, numbers.Integral):
+        return int(obj)
+    if isinstance(obj, numbers.Real):
+        return float(obj)
+    if isinstance(obj, str) or obj is None:
         return obj
     raise TypeError(f"cannot canonicalize {type(obj).__name__}")
 
@@ -330,7 +415,9 @@ def genome_rules_hash(genome: PseudoGenome) -> str:
     if genome.mechanism_tau_ms:  # absent key keeps tau-free genomes' hashes stable
         payload["mechanism_tau_ms"] = {str(k): float(v) for k, v in genome.mechanism_tau_ms.items()}
     payload.update(_declared_optional_fields(genome))
-    blob = json.dumps(_canonical(payload), sort_keys=True, separators=(",", ":")).encode("utf-8")
+    blob = json.dumps(
+        _canonical(payload), sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
     return hashlib.sha256(blob).hexdigest()
 
 
@@ -338,7 +425,9 @@ def phenotype_sha256(tensor: NeuronalTensor) -> str:
     """Deterministic sha256 of the developed phenotype (provenance excluded)."""
     payload = dict(tensor.to_dict())
     payload.pop("provenance", None)
-    blob = json.dumps(_canonical(payload), sort_keys=True, separators=(",", ":")).encode("utf-8")
+    blob = json.dumps(
+        _canonical(payload), sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
     return hashlib.sha256(blob).hexdigest()
 
 
@@ -399,15 +488,32 @@ def _area_to_dict(area: AreaGenome) -> dict[str, Any]:
 
 
 def _parse_layer(raw: Mapping[str, Any]) -> LayerGenome:
+    lname = str(raw["name"])
     _refuse_unknown_keys(f"layer {raw.get('name')!r}", raw, _field_names(LayerGenome))
+    n_neurons = _strict_int(f"layer {lname!r}: n_neurons", raw["n_neurons"])
+    raw_band = raw["depth_band"]
+    if isinstance(raw_band, (str, bytes)) or not isinstance(raw_band, Sequence) or len(raw_band) != 2:
+        raise ValueError(f"layer {lname!r}: depth_band must be a 2-element sequence; got {raw_band!r}")
+    depth_band = (
+        _finite(f"layer {lname!r}: depth_band[0]", raw_band[0]),
+        _finite(f"layer {lname!r}: depth_band[1]", raw_band[1]),
+    )
+    fraction_tolerance: dict[str, tuple[float, float]] = {}
+    for k, v in raw.get("fraction_tolerance", {}).items():
+        if isinstance(v, (str, bytes)) or not isinstance(v, Sequence) or len(v) != 2:
+            raise ValueError(
+                f"layer {lname!r}: tolerance band {k!r} must be a 2-element sequence; got {v!r}"
+            )
+        fraction_tolerance[k] = (
+            _finite(f"layer {lname!r}: tolerance band {k!r}[0]", v[0]),
+            _finite(f"layer {lname!r}: tolerance band {k!r}[1]", v[1]),
+        )
     return LayerGenome(
-        name=str(raw["name"]),
-        n_neurons=int(raw["n_neurons"]),
-        depth_band=tuple(float(x) for x in raw["depth_band"]),
+        name=lname,
+        n_neurons=n_neurons,
+        depth_band=depth_band,
         cell_type_fractions=dict(raw["cell_type_fractions"]),
-        fraction_tolerance={
-            k: tuple(float(x) for x in v) for k, v in raw.get("fraction_tolerance", {}).items()
-        },
+        fraction_tolerance=fraction_tolerance,
         geometry=_canonical_geometry(dict(raw.get("geometry", {}))),
         relative_sizes=dict(raw.get("relative_sizes", {})),
         drive=dict(raw.get("drive", {})),
@@ -419,16 +525,22 @@ def _canonical_geometry(geometry: Mapping[str, Any]) -> dict[str, Any]:
     to tuples so a load(save(G)) roundtrip is semantically equal to G."""
     out = dict(geometry)
     for key in ("x_range", "y_range"):
-        if key in out and not isinstance(out[key], tuple):
-            out[key] = tuple(float(x) for x in out[key])
+        if key in out:
+            val = out[key]
+            if not isinstance(val, (list, tuple)):
+                raise ValueError(f"geometry {key} must be a list or tuple; got {val!r}")
+            out[key] = tuple(_finite(f"geometry {key}[{i}]", x) for i, x in enumerate(val))
     return out
 
 
 def _canonical_pose(pose: Mapping[str, Any]) -> dict[str, Any]:
     """Normalize pose ``translation`` to a tuple (semantic roundtrip)."""
     out = dict(pose)
-    if "translation" in out and not isinstance(out["translation"], tuple):
-        out["translation"] = tuple(float(x) for x in out["translation"])
+    if "translation" in out:
+        val = out["translation"]
+        if not isinstance(val, (list, tuple)):
+            raise ValueError(f"pose translation must be a list or tuple; got {val!r}")
+        out["translation"] = tuple(_finite(f"pose translation[{i}]", x) for i, x in enumerate(val))
     return out
 
 
@@ -487,13 +599,13 @@ def pseudogenome_from_dict(raw: Mapping[str, Any]) -> PseudoGenome:
     mechanism_tau_ms: dict[str, float] = {}
     for kind, tau in tau_raw.items():
         try:
-            tau_ms = float(tau)
-        except (TypeError, ValueError):
+            tau_ms = _finite(f"PseudoGenome mechanism_tau_ms[{kind!r}]", tau)
+        except ValueError:
             raise ValueError(
                 f"PseudoGenome mechanism_tau_ms[{kind!r}] must be a number in ms; "
                 f"got {tau!r}"
             )
-        if not (math.isfinite(tau_ms) and tau_ms > 0.0):
+        if tau_ms <= 0.0:
             raise ValueError(
                 f"PseudoGenome mechanism_tau_ms[{kind!r}] must be finite and > 0; "
                 f"got {tau!r}"
@@ -599,6 +711,16 @@ def validate_genome(genome: PseudoGenome) -> None:
             raise ValueError(f"duplicate area name {area.name!r}")
         area_names.add(area.name)
         _check_placement(f"area {area.name!r} pose", area.pose, _POSE_KEYS)
+        if "rotation_deg" in area.pose:
+            _finite(f"area {area.name!r} pose rotation_deg", area.pose["rotation_deg"])
+        if "translation" in area.pose:
+            tr = area.pose["translation"]
+            if not isinstance(tr, (list, tuple)) or len(tr) != 3:
+                raise ValueError(
+                    f"area {area.name!r} pose translation must be a 3-element list or tuple; got {tr!r}"
+                )
+            for idx, v in enumerate(tr):
+                _finite(f"area {area.name!r} pose translation[{idx}]", v)
         if not area.layers:
             raise ValueError(f"area {area.name!r} must declare at least one layer")
         layer_names: set[str] = set()
@@ -606,58 +728,81 @@ def validate_genome(genome: PseudoGenome) -> None:
             if layer.name in layer_names:
                 raise ValueError(f"duplicate layer name {layer.name!r} in area {area.name!r}")
             layer_names.add(layer.name)
-            if layer.n_neurons <= 0:
+            n_neurons = _strict_int(f"layer {layer.name!r}: n_neurons", layer.n_neurons)
+            if n_neurons <= 0:
                 raise ValueError(
                     f"layer {layer.name!r}: n_neurons must be positive, got {layer.n_neurons}"
                 )
-            lo, hi = layer.depth_band
+            if isinstance(layer.depth_band, (str, bytes)) or not isinstance(layer.depth_band, Sequence) or len(layer.depth_band) != 2:
+                raise ValueError(
+                    f"layer {layer.name!r}: depth_band must be a 2-element sequence, got {layer.depth_band!r}"
+                )
+            lo = _finite(f"layer {layer.name!r}: depth_band[0]", layer.depth_band[0])
+            hi = _finite(f"layer {layer.name!r}: depth_band[1]", layer.depth_band[1])
             if not (0.0 <= lo < hi <= 1.0):
                 raise ValueError(
                     f"layer {layer.name!r}: depth_band must satisfy 0 <= lo < hi <= 1, "
                     f"got {layer.depth_band}"
                 )
-            total = sum(float(f) for f in layer.cell_type_fractions.values())
-            if abs(total - 1.0) > 1e-6:
-                raise ValueError(
-                    f"layer {layer.name!r}: cell_type_fractions must sum to 1, got {total}"
-                )
+            parsed_fracs: dict[str, float] = {}
             for ct, frac in layer.cell_type_fractions.items():
-                if not (0.0 <= float(frac) <= 1.0):
+                f = _finite(f"layer {layer.name!r}: cell type {ct!r} fraction", frac)
+                if not (0.0 <= f <= 1.0):
                     raise ValueError(
                         f"layer {layer.name!r}: cell type {ct!r} fraction must be in "
                         f"[0, 1], got {frac}"
                     )
-            for ct, (tlo, thi) in layer.fraction_tolerance.items():
-                if ct not in layer.cell_type_fractions:
+                parsed_fracs[ct] = f
+            total = sum(parsed_fracs.values())
+            if abs(total - 1.0) > 1e-6:
+                raise ValueError(
+                    f"layer {layer.name!r}: cell_type_fractions must sum to 1, got {total}"
+                )
+            parsed_tols: dict[str, tuple[float, float]] = {}
+            for ct, band in layer.fraction_tolerance.items():
+                if ct not in parsed_fracs:
                     raise ValueError(
                         f"layer {layer.name!r}: tolerance for undeclared cell type {ct!r}"
                     )
+                if isinstance(band, (str, bytes)) or not isinstance(band, Sequence) or len(band) != 2:
+                    raise ValueError(
+                        f"layer {layer.name!r}: tolerance band {ct!r} must be a 2-element sequence, got {band!r}"
+                    )
+                tlo = _finite(f"layer {layer.name!r}: tolerance band {ct!r}[0]", band[0])
+                thi = _finite(f"layer {layer.name!r}: tolerance band {ct!r}[1]", band[1])
                 if not (0.0 <= tlo <= thi <= 1.0):
                     raise ValueError(
                         f"layer {layer.name!r}: tolerance band {ct!r} must satisfy "
                         f"0 <= lo <= hi <= 1, got {(tlo, thi)}"
                     )
-                base = float(layer.cell_type_fractions[ct])
+                base = parsed_fracs[ct]
                 if not (tlo <= base <= thi):
                     raise ValueError(
                         f"layer {layer.name!r}: base fraction {ct!r}={base} lies outside "
                         f"its declared tolerance band {(tlo, thi)}"
                     )
+                parsed_tols[ct] = (tlo, thi)
             _check_placement(f"layer {layer.name!r} geometry", layer.geometry, _GEOMETRY_KEYS)
             for what, table in (("relative_sizes", layer.relative_sizes), ("drive", layer.drive)):
                 for ct in table:
-                    if ct not in layer.cell_type_fractions:
+                    if ct not in parsed_fracs:
                         raise ValueError(
                             f"layer {layer.name!r}: {what} for undeclared cell type {ct!r}")
+            for ct, value in layer.relative_sizes.items():
+                rs = _finite(f"layer {layer.name!r}: relative_sizes[{ct!r}]", value)
+                if rs <= 0.0:
+                    raise ValueError(
+                        f"layer {layer.name!r}: relative_sizes[{ct!r}] must be finite and > 0; got {value!r}"
+                    )
             for ct, value in layer.drive.items():
                 _finite(f"layer {layer.name!r}: drive[{ct!r}]", value)
             frac_lower_sum = sum(
-                float(layer.fraction_tolerance.get(ct, (f, f))[0])
-                for ct, f in layer.cell_type_fractions.items()
+                parsed_tols.get(ct, (f, f))[0]
+                for ct, f in parsed_fracs.items()
             )
             frac_upper_sum = sum(
-                float(layer.fraction_tolerance.get(ct, (f, f))[1])
-                for ct, f in layer.cell_type_fractions.items()
+                parsed_tols.get(ct, (f, f))[1]
+                for ct, f in parsed_fracs.items()
             )
             if not (frac_lower_sum <= 1.0 + 1e-9 and frac_upper_sum >= 1.0 - 1e-9):
                 raise ValueError(
@@ -684,17 +829,25 @@ def validate_genome(genome: PseudoGenome) -> None:
                         f"area {area.name!r}: connection rule references unknown "
                         f"{role} {getattr(rule, role)!r} in layer {lname!r}"
                     )
+            rule_ref = f"area {area.name!r} connection rule"
             if rule.w_mech is not None:
-                _positive_gain(f"area {area.name!r} connection rule", rule.w_mech)
+                _positive_gain(rule_ref, rule.w_mech)
+            _validate_connection_rule_fields(
+                rule_ref,
+                probability=rule.probability,
+                delay_ms=rule.delay_ms,
+                sampling=rule.sampling,
+                in_degree=rule.in_degree,
+            )
 
     for kind, tau in dict(genome.mechanism_tau_ms).items():
         try:
-            tau_ms = float(tau)
-        except (TypeError, ValueError):
+            tau_ms = _finite(f"genome mechanism_tau_ms[{kind!r}]", tau)
+        except ValueError:
             raise ValueError(
                 f"genome mechanism_tau_ms[{kind!r}] must be a number in ms; got {tau!r}"
             )
-        if not (math.isfinite(tau_ms) and tau_ms > 0.0):
+        if tau_ms <= 0.0:
             raise ValueError(
                 f"genome mechanism_tau_ms[{kind!r}] must be finite and > 0; got {tau!r}"
             )
@@ -760,6 +913,13 @@ def validate_genome(genome: PseudoGenome) -> None:
                     f"in layer {lname!r}"
                 )
         _positive_gain("area_connections entry", raw.get("w_mech", 1.0))
+        _validate_connection_rule_fields(
+            "area_connections entry",
+            probability=raw.get("probability"),
+            delay_ms=raw.get("delay_ms"),
+            sampling=raw.get("sampling"),
+            in_degree=raw.get("in_degree"),
+        )
     for i, raw in enumerate(genome.area_connections):
         _refuse_unknown_keys(f"area_connections[{i}]", raw, _AREA_CONNECTION_KEYS)
 
@@ -856,7 +1016,14 @@ def _allocate_counts(
     """
     n = layer.n_neurons
     types = list(layer.cell_type_fractions.keys())
-    base = {ct: float(layer.cell_type_fractions[ct]) for ct in types}
+    base = {ct: _finite(f"layer {layer.name!r}: cell type {ct!r} fraction", layer.cell_type_fractions[ct]) for ct in types}
+    base_sum = sum(base.values())
+    if abs(base_sum - 1.0) > 1e-6 or base_sum <= 0.0:
+        raise ValueError(
+            f"layer {layer.name!r}: cell_type_fractions must sum to 1, got {base_sum}"
+        )
+    if base_sum != 1.0:
+        base = {ct: v / base_sum for ct, v in base.items()}
     bands = layer.fraction_tolerance
 
     if sigma > 0.0 and bands:
@@ -885,6 +1052,9 @@ def _allocate_counts(
             if i >= remainder:
                 break
             floors[ct] += 1
+    assert sum(floors.values()) == n, (
+        f"layer {layer.name!r}: allocated {sum(floors.values())} != n_neurons={n}"
+    )
     return floors
 
 
@@ -1013,7 +1183,7 @@ def develop(
             f"unknown development parameter(s) {unknown}; develop consumes only "
             f"{sorted(_DEVELOPMENT_PARAMETER_KEYS)}, and would record the others as applied"
         )
-    sigma = float(params.get("fraction_jitter_sigma", 0.0))
+    sigma = _finite("fraction_jitter_sigma", params.get("fraction_jitter_sigma", 0.0))
     if sigma < 0.0:
         raise ValueError(f"fraction_jitter_sigma must be >= 0; got {sigma!r}")
 
@@ -1031,13 +1201,13 @@ def develop(
         occurrences[rule] += 1
         return json.dumps([*rule, occurrences[rule] - 1])
 
-    key = jax.random.PRNGKey(int(seed))
+    seed_int = _strict_int("develop seed", seed)
+    key = jax.random.PRNGKey(seed_int)
     areas: list[Area] = []
     value_origins: dict[str, Any] = {}
     for area in genome.areas:
         key, area_key = jax.random.split(key)
         layers: list[Layer] = []
-        pose_raw = dict(area.pose)
         value_origins[f"areas.{area.name}.pose"] = {
             field: (ORIGIN_DECLARED if field in area.pose else ORIGIN_DEFAULT)
             for field in ("plane", "rotation_deg", "translation")}
@@ -1114,10 +1284,18 @@ def develop(
             for c in area.inter_connections
         ]
         pose_raw = dict(area.pose)
+        tr_raw = pose_raw.get("translation", (0.0, 0.0, 0.0))
+        if not isinstance(tr_raw, (list, tuple)) or len(tr_raw) != 3:
+            raise ValueError(
+                f"area {area.name!r} pose translation must be a 3-element list or tuple; got {tr_raw!r}"
+            )
         pose = Pose3D(
             plane=str(pose_raw.get("plane", "xy")),
-            rotation_deg=float(pose_raw.get("rotation_deg", 0.0)),
-            translation=tuple(float(v) for v in pose_raw.get("translation", (0.0, 0.0, 0.0))),
+            rotation_deg=_finite(f"area {area.name!r} pose rotation_deg", pose_raw.get("rotation_deg", 0.0)),
+            translation=tuple(
+                _finite(f"area {area.name!r} pose translation[{idx}]", v)
+                for idx, v in enumerate(tr_raw)
+            ),
             value_tag="relative",
         )
         areas.append(
@@ -1165,7 +1343,7 @@ def develop(
             "genome": genome.name,
             "genome_sha256": genome_rules_hash(genome),
             "schema_version": genome.schema_version,
-            "development_seed": int(seed),
+            "development_seed": seed_int,
             "development_parameters": dict(params),
             "phenotype_sha256": None,  # set below
             # Per-value origins for the boundary doctrine: which stage
@@ -1214,29 +1392,84 @@ def compress_to_jdna(
     tensor = _unwrap_neuronal_tensor(source)
     mech_tau: dict[str, float] = {}
     mech_rev: dict[str, float] = {}
+    emitter_seen = False
     emitter_name: Optional[str] = None
-    emitter_params: dict[str, dict[str, Any]] = {}
+    emitter_params_seen: dict[str, dict[str, Any]] = {}
 
     def _collect_static(mechanism: str, static: StaticParams) -> None:
+        dt_ms = _finite(f"mechanism {mechanism!r} dT_ms", static.dT_ms)
         if mechanism not in mech_tau:
-            mech_tau[mechanism] = float(static.dT_ms)
+            mech_tau[mechanism] = dt_ms
+        elif not math.isclose(mech_tau[mechanism], dt_ms, rel_tol=0.0, abs_tol=1e-12):
+            raise ValueError(
+                f"conflicting dT_ms for mechanism {mechanism!r}: "
+                f"{mech_tau[mechanism]!r} vs {dt_ms!r}"
+            )
         if static.reversal_potentials_mV and mechanism in static.reversal_potentials_mV:
+            rev = _finite(
+                f"mechanism {mechanism!r} reversal_potentials_mV",
+                static.reversal_potentials_mV[mechanism],
+            )
             if mechanism not in mech_rev:
-                mech_rev[mechanism] = float(static.reversal_potentials_mV[mechanism])
+                mech_rev[mechanism] = rev
+            elif not math.isclose(mech_rev[mechanism], rev, rel_tol=0.0, abs_tol=1e-12):
+                raise ValueError(
+                    f"conflicting reversal_potentials_mV for mechanism {mechanism!r}: "
+                    f"{mech_rev[mechanism]!r} vs {rev!r}"
+                )
 
     areas: list[AreaGenome] = []
     for area in tensor.areas:
         layers: list[LayerGenome] = []
         for layer in area.layers:
+            if layer.geometry.value_tag != "relative":
+                raise ValueError(
+                    f"compress_to_jdna: area {area.name!r} layer {layer.name!r} geometry has "
+                    f"value_tag={layer.geometry.value_tag!r}; JDNA only accepts value_tag='relative' "
+                    "(convert coordinates to relative units before compressing)"
+                )
             fracs: dict[str, float] = {}
             rel_sizes: dict[str, float] = {}
             drives: dict[str, float] = {}
             tols: dict[str, tuple[float, float]] = {}
-            raw_fracs = [
-                float(nt.fraction) if nt.fraction is not None else 1.0 / max(1, len(layer.neuron_types))
-                for nt in layer.neuron_types
-            ]
-            f_sum = sum(raw_fracs) or 1.0
+            seen_ct: set[str] = set()
+            n_none = 0
+            raw_fracs: list[float] = []
+            for nt in layer.neuron_types:
+                if nt.name in seen_ct:
+                    raise ValueError(
+                        f"compress_to_jdna: duplicate neuron type {nt.name!r} "
+                        f"in area {area.name!r} layer {layer.name!r}"
+                    )
+                seen_ct.add(nt.name)
+                if nt.fraction is None:
+                    n_none += 1
+                else:
+                    rf = _finite(
+                        f"compress_to_jdna: area {area.name!r} layer {layer.name!r} "
+                        f"cell type {nt.name!r} fraction",
+                        nt.fraction,
+                    )
+                    if rf < 0.0:
+                        raise ValueError(
+                            f"compress_to_jdna: area {area.name!r} layer {layer.name!r} "
+                            f"cell type {nt.name!r} fraction must be >= 0; got {nt.fraction!r}"
+                        )
+                    raw_fracs.append(rf)
+            if 0 < n_none < len(layer.neuron_types):
+                raise ValueError(
+                    f"compress_to_jdna: area {area.name!r} layer {layer.name!r} "
+                    "mixes None and declared cell-type fractions"
+                )
+            if n_none == len(layer.neuron_types) and layer.neuron_types:
+                raw_fracs = [1.0 / len(layer.neuron_types)] * len(layer.neuron_types)
+            f_sum = sum(raw_fracs)
+            if layer.neuron_types and f_sum <= 0.0:
+                raise ValueError(
+                    f"compress_to_jdna: area {area.name!r} layer {layer.name!r} "
+                    f"cell-type fractions must sum to > 0; got {f_sum!r}"
+                )
+            f_sum = f_sum or 1.0
             for nt, rf in zip(layer.neuron_types, raw_fracs):
                 f = rf / f_sum
                 fracs[nt.name] = f
@@ -1246,10 +1479,24 @@ def compress_to_jdna(
                     drives[nt.name] = float(nt.drive)
                 if margin > 0.0:
                     tols[nt.name] = (max(0.0, f - margin), min(1.0, f + margin))
-                if nt.emitter is not None and emitter_name is None:
-                    emitter_name = str(nt.emitter)
-                if nt.emitter_params:
-                    emitter_params.setdefault(nt.name, dict(nt.emitter_params))
+                nt_emitter = None if nt.emitter is None else str(nt.emitter)
+                if not emitter_seen:
+                    emitter_seen = True
+                    emitter_name = nt_emitter
+                elif nt_emitter != emitter_name:
+                    raise ValueError(
+                        f"compress_to_jdna: conflicting emitter across neuron types: "
+                        f"{emitter_name!r} vs {nt_emitter!r} "
+                        f"(area {area.name!r}, layer {layer.name!r}, cell type {nt.name!r})"
+                    )
+                norm_params = dict(nt.emitter_params) if nt.emitter_params else {}
+                if nt.name not in emitter_params_seen:
+                    emitter_params_seen[nt.name] = norm_params
+                elif emitter_params_seen[nt.name] != norm_params:
+                    raise ValueError(
+                        f"compress_to_jdna: conflicting emitter_params for cell type {nt.name!r}: "
+                        f"{emitter_params_seen[nt.name]!r} vs {norm_params!r}"
+                    )
             geom = {
                 "distribution": str(layer.geometry.distribution),
                 "x_range": tuple(float(v) for v in layer.geometry.x_range),
@@ -1285,6 +1532,12 @@ def compress_to_jdna(
                     in_degree=None if c.in_degree is None else float(c.in_degree),
                 )
             )
+        if area.pose.value_tag != "relative":
+            raise ValueError(
+                f"compress_to_jdna: area {area.name!r} pose has "
+                f"value_tag={area.pose.value_tag!r}; JDNA only accepts value_tag='relative' "
+                "(convert pose translation to relative units before compressing)"
+            )
         pose = {
             "plane": str(area.pose.plane),
             "rotation_deg": float(area.pose.rotation_deg),
@@ -1292,6 +1545,8 @@ def compress_to_jdna(
             "value_tag": str(area.pose.value_tag),
         }
         areas.append(AreaGenome(name=area.name, layers=tuple(layers), inter_connections=tuple(rules), pose=pose))
+
+    emitter_params = {ct: params for ct, params in emitter_params_seen.items() if params}
 
     between_rules: list[dict[str, Any]] = []
     for ac in tensor.area_connections:
@@ -1344,53 +1599,88 @@ def jdna_compression_report(
 ) -> dict[str, Any]:
     """Evaluate canonical size and round-trip structural fidelity of ``develop(genome)`` vs source."""
     reconstructed = develop(genome, seed=dev_seed)
-    canonical_payload = json.dumps(_area_to_dict_outer(genome), sort_keys=True, separators=(",", ":"))
+    canonical_payload = json.dumps(
+        _area_to_dict_outer(genome), sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     genome_bytes = len(canonical_payload.encode("utf-8"))
 
     src_layers = {(a.name, ly.name): ly for a in source_tensor.areas for ly in a.layers}
     rec_layers = {(a.name, ly.name): ly for a in reconstructed.areas for ly in a.layers}
+    layers_match = set(src_layers) == set(rec_layers)
     src_total = sum(ly.n_neurons for ly in src_layers.values())
     rec_total = sum(ly.n_neurons for ly in rec_layers.values())
+    all_layer_keys = set(src_layers) | set(rec_layers)
     max_layer_count_err = max(
-        abs(src_layers[k].n_neurons - rec_layers[k].n_neurons) for k in src_layers
+        (
+            abs(
+                (src_layers[k].n_neurons if k in src_layers else 0)
+                - (rec_layers[k].n_neurons if k in rec_layers else 0)
+            )
+            for k in all_layer_keys
+        ),
+        default=0,
     )
     max_frac_err = 0.0
-    for k, ly_s in src_layers.items():
-        ly_r = rec_layers[k]
-        fs = {nt.name: float(nt.fraction or 0.0) for nt in ly_s.neuron_types}
-        fr = {nt.name: float(nt.fraction or 0.0) for nt in ly_r.neuron_types}
+    for k in all_layer_keys:
+        fs = (
+            {nt.name: float(nt.fraction or 0.0) for nt in src_layers[k].neuron_types}
+            if k in src_layers
+            else {}
+        )
+        fr = (
+            {nt.name: float(nt.fraction or 0.0) for nt in rec_layers[k].neuron_types}
+            if k in rec_layers
+            else {}
+        )
         for ct in set(fs) | set(fr):
             max_frac_err = max(max_frac_err, abs(fs.get(ct, 0.0) - fr.get(ct, 0.0)))
 
-    def _rule_map(t: NeuronalTensor) -> dict[tuple[str, ...], tuple[float | None, float, float | None]]:
-        rm: dict[tuple[str, ...], tuple[float | None, float, float | None]] = {}
+    def _rule_map(
+        t: NeuronalTensor,
+    ) -> dict[tuple[str, ...], list[tuple[float | None, float, float | None]]]:
+        rm: dict[tuple[str, ...], list[tuple[float | None, float, float | None]]] = {}
         for a in t.areas:
             for c in a.inter_connections:
-                rm[(a.name, c.source_layer, c.source_neuron_type, a.name, c.target_layer, c.target_neuron_type, c.mechanism)] = (
+                key = ("inter", a.name, c.source_layer, c.source_neuron_type, a.name, c.target_layer, c.target_neuron_type, c.mechanism)
+                rm.setdefault(key, []).append((
                     None if c.probability is None else float(c.probability),
                     float(c.plastic.w_mech),
                     None if c.delay_ms is None else float(c.delay_ms),
-                )
+                ))
         for ac in t.area_connections:
-            rm[(ac.source_area, ac.source_layer, ac.source_neuron_type, ac.target_area, ac.target_layer, ac.target_neuron_type, ac.mechanism)] = (
+            key = ("area", ac.source_area, ac.source_layer, ac.source_neuron_type, ac.target_area, ac.target_layer, ac.target_neuron_type, ac.mechanism)
+            rm.setdefault(key, []).append((
                 None if ac.probability is None else float(ac.probability),
                 float(ac.plastic.w_mech),
                 None if ac.delay_ms is None else float(ac.delay_ms),
-            )
+            ))
         return rm
+
+    def _rule_sort_key(entry: tuple[float | None, float, float | None]) -> tuple[bool, float, float, bool, float]:
+        p, w, d = entry
+        return (p is None, 0.0 if p is None else p, w, d is None, 0.0 if d is None else d)
 
     src_rm = _rule_map(source_tensor)
     rec_rm = _rule_map(reconstructed)
     max_prob_err = 0.0
     max_w_err = 0.0
     max_delay_err = 0.0
-    for k, (sp, sw, sd) in src_rm.items():
-        rp, rw, rd = rec_rm[k]
-        if sp is not None and rp is not None:
-            max_prob_err = max(max_prob_err, abs(sp - rp))
-        max_w_err = max(max_w_err, abs(sw - rw))
-        if sd is not None and rd is not None:
-            max_delay_err = max(max_delay_err, abs(sd - rd))
+    rule_count_mismatches = 0
+    for k in set(src_rm) | set(rec_rm):
+        s_list = sorted(src_rm.get(k, ()), key=_rule_sort_key)
+        r_list = sorted(rec_rm.get(k, ()), key=_rule_sort_key)
+        if len(s_list) != len(r_list):
+            rule_count_mismatches += abs(len(s_list) - len(r_list))
+        for (sp, sw, sd), (rp, rw, rd) in zip(s_list, r_list):
+            if (sp is None) != (rp is None):
+                max_prob_err = math.inf
+            elif sp is not None and rp is not None:
+                max_prob_err = max(max_prob_err, abs(sp - rp))
+            max_w_err = max(max_w_err, abs(sw - rw))
+            if (sd is None) != (rd is None):
+                max_delay_err = math.inf
+            elif sd is not None and rd is not None:
+                max_delay_err = max(max_delay_err, abs(sd - rd))
 
     return {
         "compression_kind": "structural_statistical_lossy",
@@ -1403,6 +1693,9 @@ def jdna_compression_report(
         "n_within_rules": sum(len(a.inter_connections) for a in source_tensor.areas),
         "n_between_rules": len(source_tensor.area_connections),
         "total_neurons_match": src_total == rec_total,
+        "layers_match": layers_match,
+        "rules_match": rule_count_mismatches == 0,
+        "rule_count_mismatches": int(rule_count_mismatches),
         "max_layer_count_err": int(max_layer_count_err),
         "max_cell_type_fraction_err": float(max_frac_err),
         "max_prob_err": float(max_prob_err),
