@@ -148,19 +148,27 @@ def collect_column_viewer_data(model, *, max_edges_for_stats: int = 200_000) -> 
     delay_steps = np.asarray(resolve_edge_delay_steps(edge_list), dtype=int)
     n_edges = int(pre.shape[0])
 
-    # degree (realized)
-    out_deg = np.bincount(pre, minlength=n) if n_edges else np.zeros(n, dtype=int)
-    in_deg = np.bincount(post, minlength=n) if n_edges else np.zeros(n, dtype=int)
-
-    # edge categories (E/I → E/I) using realized endpoints
+    # edge categories (E/I → E/I) and degrees using valid realized endpoints
     # guard index range (defensive; construct should guarantee 0<=id<n)
-    valid_edge = (pre >= 0) & (pre < n) & (post >= 0) & (post < n)
+    valid_edge = (pre >= 0) & (pre < n) & (post >= 0) & (post < n) if n_edges else np.zeros(0, dtype=bool)
+    out_deg = np.bincount(pre[valid_edge], minlength=n) if n_edges and n and valid_edge.any() else np.zeros(n, dtype=int)
+    in_deg = np.bincount(post[valid_edge], minlength=n) if n_edges and n and valid_edge.any() else np.zeros(n, dtype=int)
     pre_is_E = np.zeros(n_edges, dtype=bool)
     post_is_E = np.zeros(n_edges, dtype=bool)
     if n_edges and valid_edge.any():
         pre_is_E[valid_edge] = is_E[pre[valid_edge]]
         post_is_E[valid_edge] = is_E[post[valid_edge]]
-    edge_cat = np.asarray([_classify_edge(bool(a), bool(b)) for a, b in zip(pre_is_E, post_is_E)])
+    edge_cat = (
+        np.asarray(
+            [
+                _classify_edge(bool(a), bool(b)) if bool(v) else "invalid"
+                for a, b, v in zip(pre_is_E, post_is_E, valid_edge)
+            ],
+            dtype=object,
+        )
+        if n_edges
+        else np.zeros(0, dtype=object)
+    )
     cat_counts = {k: int((edge_cat == k).sum()) for k in ("E→E", "E→I", "I→E", "I→I")}
 
     # FF / FB via area hierarchy
@@ -412,22 +420,27 @@ def render_column_viewer(
     edge_colors = {"E→E": "#66c2a5", "E→I": "#fc8d62", "I→E": "#8da0cb", "I→I": "#e78ac3", "FF": "#ffd92f", "FB": "#a6d854"}
     # cap per category deterministically (first N in file order, but sampled if > cap)
     rng = np.random.default_rng(1)
+    remaining_total = max(0, int(max_edges_total))
     categories = ["E→E", "E→I", "I→E", "I→I"]
     for cat in categories:
+        if remaining_total <= 0:
+            break
         idx = np.where(edge_cat == cat)[0]
         if idx.size == 0:
             continue
-        if idx.size > max_edges_per_category:
-            idx = rng.choice(idx, size=max_edges_per_category, replace=False)
+        cap = min(max_edges_per_category, remaining_total)
+        if idx.size > cap:
+            idx = rng.choice(idx, size=cap, replace=False)
             idx = np.sort(idx)
         xs_e, ys_e, zs_e = [], [], []
         for k in idx:
             p, q = int(pre[k]), int(post[k])
-            if p >= n or q >= n:
+            if not (0 <= p < n and 0 <= q < n):
                 continue
             xs_e += [float(x[p]), float(x[q]), None]
             ys_e += [float(y[p]), float(y[q]), None]
             zs_e += [float(z[p]), float(z[q]), None]
+        remaining_total -= int(idx.size)
         edge_traces.append({
             "type": "scatter3d", "mode": "lines",
             "name": f"edges {cat} (show {idx.size} / {realized['edge_category_counts'][cat]})",
@@ -439,19 +452,25 @@ def render_column_viewer(
         })
     # FF / FB traces (cross-area only; for single column these are empty and omitted)
     for cat, mask, label in [("FF", ff_full, "FF (cross-area low→high)"), ("FB", fb_full, "FB (cross-area high→low)")]:
+        if remaining_total <= 0:
+            break
         idx = np.where(mask)[0]
         cnt_real = int(mask.sum())
         if cnt_real == 0:
             continue
-        if idx.size > max_edges_per_category:
-            idx = rng.choice(idx, size=max_edges_per_category, replace=False)
+        cap = min(max_edges_per_category, remaining_total)
+        if idx.size > cap:
+            idx = rng.choice(idx, size=cap, replace=False)
             idx = np.sort(idx)
         xs_e, ys_e, zs_e = [], [], []
         for k in idx:
             p, q = int(pre[k]), int(post[k])
+            if not (0 <= p < n and 0 <= q < n):
+                continue
             xs_e += [float(x[p]), float(x[q]), None]
             ys_e += [float(y[p]), float(y[q]), None]
             zs_e += [float(z[p]), float(z[q]), None]
+        remaining_total -= int(idx.size)
         edge_traces.append({
             "type": "scatter3d", "mode": "lines",
             "name": f"edges {cat} ({label}, show {idx.size} / {cnt_real})",
@@ -576,7 +595,7 @@ def render_column_viewer(
       <tbody>{realized_html_rows}</tbody>
     </table>
     <details style=\"margin-top:8px\"><summary>Configured JSON (cfg.metadata slice)</summary><pre>{configured_pre_esc}</pre></details>
-    <p class=\"note\">Edge sampling cap for display: {max_edges_per_category} per category, {max_edges_total} total. Histograms sampled from up to {data['w_sample'].size* (realized['n_edges']/max(data['w_sample'].size,1)):.0f} edges with deterministic seed.</p>
+    <p class=\"note\">Edge sampling cap for display: {max_edges_per_category} per category, {max_edges_total} total. Histograms sampled from up to {data['w_sample'].size:,} edges with deterministic seed.</p>
   </div>
 
   <div class=\"card\">
@@ -711,17 +730,27 @@ function init() {{
   Plotly.newPlot("phenoHeat", [{{z:payload.phenoMatrix, x:payload.phenoCols, y:payload.phenoRows, type:"heatmap", colorscale:"Blues", hovertemplate:"%{{y}} / %{{x}} = %{{z}}<extra></extra>", colorbar:{{title:"count"}}}}],
     {{paper_bgcolor:"#121821", plot_bgcolor:"#0e141e", margin:{{t:10,l:60,r:10,b:40}}, xaxis:{{color:"#9aa4b2"}}, yaxis:{{color:"#9aa4b2", autorange:"reversed"}}}}, {{displayModeBar:false, responsive:true}});
 
-  if (hVals) {{
+  if (hVals && hVals.length) {{
     const bins = 20;
-    const lo = Math.min(...hVals), hi = Math.max(...hVals);
-    const w = (hi-lo)/bins || 1;
-    const counts = new Array(bins).fill(0);
-    const centers = [];
-    for(let i=0;i<bins;i++) centers.push(lo + (i+0.5)*w);
-    for(const v of hVals) {{
-      let b = Math.floor((v-lo)/w); if(b<0) b=0; if(b>=bins) b=bins-1; counts[b]++;
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < hVals.length; i++) {{
+      const v = hVals[i];
+      if (!Number.isFinite(v)) continue;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
     }}
-    histPlot("hHist", {{centers:centers, counts:counts}}, "H ownership per neuron (realized H0 / equilibrium)", "H", "#e78ac3");
+    if (Number.isFinite(lo) && Number.isFinite(hi)) {{
+      const w = (hi-lo)/bins || 1;
+      const counts = new Array(bins).fill(0);
+      const centers = [];
+      for(let i=0;i<bins;i++) centers.push(lo + (i+0.5)*w);
+      for(let i=0;i<hVals.length;i++) {{
+        const v = hVals[i];
+        if (!Number.isFinite(v)) continue;
+        let b = Math.floor((v-lo)/w); if(b<0) b=0; if(b>=bins) b=bins-1; counts[b]++;
+      }}
+      histPlot("hHist", {{centers:centers, counts:counts}}, "H ownership per neuron (realized H0 / equilibrium)", "H", "#e78ac3");
+    }}
   }}
 }}
 init();

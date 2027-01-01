@@ -127,11 +127,14 @@ def classify_dt_ms(time_ms: np.ndarray | None, fallback: float) -> DtInference:
     A present but invalid grid raises ``ValueError`` with reason
     ``INVALID_TIME_GRID (...)``. Unexpected errors propagate unchanged.
     """
-    fb = float(fallback)
+    from .core import _validate_positive_real
+
     if time_ms is None:
+        fb = _validate_positive_real(fallback, "fallback")
         return DtInference(fb, DT_SOURCE_FALLBACK, "missing_time")
     t = np.asarray(time_ms, dtype=float).ravel()
     if t.size < 2:
+        fb = _validate_positive_real(fallback, "fallback")
         return DtInference(fb, DT_SOURCE_FALLBACK, "insufficient_samples")
     if not np.all(np.isfinite(t)):
         _raise_invalid_time_grid("non_finite")
@@ -656,7 +659,7 @@ def render_atlas(
             json.dumps(manifest_panels, sort_keys=True, default=str).encode()).hexdigest()[:16],
     }
     with open(os.path.join(out_dir, "manifest.json"), "w", encoding="utf-8") as f:
-        json.dump(manifest, f, indent=2)
+        json.dump(manifest, f, indent=2, allow_nan=False)
     if return_figures:
         return manifest, figures
     return manifest

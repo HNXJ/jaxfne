@@ -103,9 +103,8 @@ def visualize_laminar_column_3d(
     }
 
     for cell_type in neurons_df['cell_type'].unique():
-        mask = neurons_df['cell_type'] == cell_type
-        indices = mask[mask].index
-        positions_subset = positions_m[indices]
+        mask = (neurons_df['cell_type'] == cell_type).to_numpy()
+        positions_subset = positions_m[mask]
         color = cell_colors.get(cell_type, '#808080')
         ax.scatter(positions_subset[:, 0], positions_subset[:, 1], positions_subset[:, 2],
                   s=20, c=color, label=cell_type, alpha=0.7)
@@ -294,14 +293,19 @@ def activity_trace_suite(
 
     # Panel 4: Compute real PSD instead of mock random noise
     try:
-        dt_ms = 0.1
         if hasattr(cfg, "dt_ms"):
             dt_ms = float(cfg.dt_ms)
         elif isinstance(cfg, dict) and "dt_ms" in cfg:
             dt_ms = float(cfg["dt_ms"])
-        
+        elif len(time_ms) > 1:
+            dt_ms = float(np.median(np.diff(time_ms)))
+        else:
+            dt_ms = 0.1
+        if not np.isfinite(dt_ms) or dt_ms <= 0.0:
+            raise ValueError(f"dt_ms must be positive and finite; got {dt_ms!r}")
+
         fs = 1000.0 / dt_ms
-        freq_hz, psd = welch_psd(lfp_mean, fs, nperseg=256)
+        freq_hz, psd = welch_psd(lfp_mean[mask], fs, nperseg=256)
         # mask within frequency range
         mask_psd = (freq_hz >= psd_freq_range_hz[0]) & (freq_hz <= psd_freq_range_hz[1])
         freq_hz = freq_hz[mask_psd]
@@ -523,9 +527,9 @@ def spectrolaminar_suite_3panel(
     line_color = '#f5f5f5' if theme == "dark" else '#202020'
     figs = {}
 
-    # Canonical spectrolaminar bands (Hz).
-    ab_lo, ab_hi = 8.0, 25.0
-    gm_lo, gm_hi = 40.0, 150.0
+    # Spectrolaminar bands (Hz) from caller args.
+    ab_lo, ab_hi = float(alpha_beta_range_hz[0]), float(alpha_beta_range_hz[1])
+    gm_lo, gm_hi = float(gamma_range_hz[0]), float(gamma_range_hz[1])
 
     for area in areas:
         # Genuine per-area spec (specs is keyed by area name).
@@ -585,7 +589,9 @@ def spectrolaminar_suite_3panel(
             if not np.any(mask):
                 return np.zeros_like(freq_hz)
             s = relative_power[:, mask].mean(axis=1)
-            s = gauss1d(s, max(float(profile_smooth_sigma), 0.8))
+            sigma = float(profile_smooth_sigma)
+            if sigma > 0:
+                s = gauss1d(s, sigma)
             peak = float(s.max())
             return s / peak if peak > 0 else s
 
@@ -645,16 +651,20 @@ def spectrolaminar_suite_3panel(
         # ── Panel D: Firing rate by depth (E / I / total) ─────────────────────
         if have_firing and axD is not None:
             neurons_df = model['neurons']
-            area_df = neurons_df[neurons_df['area'] == area]
-            gidx = area_df.index.to_numpy()
+            area_mask = (neurons_df['area'] == area).to_numpy()
+            gidx = np.flatnonzero(area_mask)
+            area_df = neurons_df.iloc[gidx]
             spk = np.asarray(trials['spikes'])           # (n_trials, n_steps, N)
             n_tr = spk.shape[0]
-            dur_s = float(getattr(cfg, 'duration_ms', spk.shape[1] * getattr(cfg, 'dt_ms', 1.0))) / 1000.0
             n_total = len(neurons_df)
             if spk.shape[-1] == n_total:               # (trials, steps, N)
-                rate_pn = spk.sum(axis=(0, 1)) / (n_tr * dur_s)
+                n_steps = spk.shape[1]
+                sum_axes = (0, 1)
             else:                                       # (trials, N, steps)
-                rate_pn = spk.sum(axis=(0, 2)) / (n_tr * dur_s)
+                n_steps = spk.shape[2]
+                sum_axes = (0, 2)
+            dur_s = float(getattr(cfg, 'duration_ms', n_steps * getattr(cfg, 'dt_ms', 1.0))) / 1000.0
+            rate_pn = spk.sum(axis=sum_axes) / (n_tr * dur_s)
             depth_mm = area_df['pos_from_l4'].to_numpy() * 1.0e3
             ct = area_df['cell_type'].to_numpy()
             r_area = rate_pn[gidx]
@@ -666,7 +676,10 @@ def spectrolaminar_suite_3panel(
             def _binned(sel_mask):
                 out = np.full(n_bins, np.nan)
                 for b in range(n_bins):
-                    sel = sel_mask & (depth_mm >= edges[b]) & (depth_mm < edges[b + 1])
+                    if b == n_bins - 1:
+                        sel = sel_mask & (depth_mm >= edges[b]) & (depth_mm <= edges[b + 1])
+                    else:
+                        sel = sel_mask & (depth_mm >= edges[b]) & (depth_mm < edges[b + 1])
                     if np.any(sel):
                         out[b] = float(r_area[sel].mean())
                 return out

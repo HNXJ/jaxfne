@@ -81,7 +81,7 @@ def spike_grid_heatmap(
 
     s = prepare_static_plot_matrix(spikes)
     fig, ax = plt.subplots(figsize=figsize)
-    ax.imshow(s.T, aspect="auto", cmap="binary", extent=[0, duration_s, 0, s.shape[1]])
+    ax.imshow(s.T, aspect="auto", cmap="binary", origin="lower", extent=[0, duration_s, 0, s.shape[1]])
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Neuron ID")
     ax.set_title(title)
@@ -310,8 +310,13 @@ def celltype_sweep_heatmap_grid(
     if colormaps is None:
         colormaps = {"E": "Blues", "PV": "Oranges", "SST": "Greens", "VIP": "Purples"}
 
-    fig, axes = plt.subplots(2, 2, figsize=figsize, dpi=150)
-    axes = axes.flatten()
+    n_types = len(cell_types)
+    if n_types == 0:
+        raise ValueError("cell_types must not be empty")
+    n_cols_grid = min(2, n_types)
+    n_rows_grid = int(np.ceil(n_types / n_cols_grid))
+    fig, axes = plt.subplots(n_rows_grid, n_cols_grid, figsize=figsize, dpi=150)
+    axes = np.atleast_1d(axes).flatten()
 
     for idx, cell_type in enumerate(cell_types):
         ax = axes[idx]
@@ -338,6 +343,9 @@ def celltype_sweep_heatmap_grid(
 
         fig.colorbar(im, ax=ax, shrink=0.8, label=value_label)
 
+    for extra_ax in axes[n_types:]:
+        extra_ax.set_visible(False)
+
     fig.suptitle(title, fontsize=16, fontweight="bold", y=0.98)
     fig.tight_layout(rect=[0, 0, 1, 0.95])
     return fig
@@ -356,26 +364,37 @@ def gain_matrix_heatmap(
     annotate_threshold: float = 1.5,
     skip_diagonal: bool = True,
     figsize: tuple = (11, 8.5),
+    col_labels: Optional[Sequence[str]] = None,
 ) -> Any:
-    """Annotated NxN inter-area gain matrix heatmap (off-diagonal values
+    """Annotated inter-area gain matrix heatmap (off-diagonal values
     text-labeled, white-on-dark / black-on-light by value vs ``annotate_threshold``)."""
     require_matplotlib()
     import matplotlib.pyplot as plt
 
     g = prepare_static_plot_matrix(gain_matrix)
-    n = g.shape[0]
+    n_rows, n_cols = g.shape
+    row_labels = list(area_labels)
+    x_labels = (
+        list(col_labels)
+        if col_labels is not None
+        else (row_labels if len(row_labels) == n_cols else [str(j) for j in range(n_cols)])
+    )
+    if len(row_labels) != n_rows:
+        raise ValueError(f"row labels length ({len(row_labels)}) must match gain_matrix rows ({n_rows})")
+    if len(x_labels) != n_cols:
+        raise ValueError(f"col labels length ({len(x_labels)}) must match gain_matrix cols ({n_cols})")
     fig, ax = plt.subplots(figsize=figsize)
     im = ax.imshow(g, cmap="viridis", vmin=vmin, vmax=vmax)
     fig.colorbar(im, ax=ax, label=cbar_label)
-    ax.set_xticks(range(n))
-    ax.set_yticks(range(n))
-    ax.set_xticklabels(list(area_labels))
-    ax.set_yticklabels(list(area_labels))
+    ax.set_xticks(range(n_cols))
+    ax.set_yticks(range(n_rows))
+    ax.set_xticklabels(x_labels)
+    ax.set_yticklabels(row_labels)
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
     ax.set_title(title)
-    for i in range(n):
-        for j in range(n):
+    for i in range(n_rows):
+        for j in range(n_cols):
             if skip_diagonal and i == j:
                 continue
             val = float(g[i, j])
