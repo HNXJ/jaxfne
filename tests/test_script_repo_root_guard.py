@@ -227,9 +227,79 @@ def test_every_covered_file_guards_repo_root():
     assert not bad, f"P-025: {len(bad)} files pull jaxfne without a prior repo-root guard: {bad}"
 
 
-def _has_p025_assert(tree: ast.Module) -> bool:
-    """True when the file asserts ``"site-packages" not in <jaxfne module>.__file__``.
+def _is_jaxfne_mod(node: ast.AST, aliases: set[str], sysnames: set[str]) -> bool:
+    if isinstance(node, ast.Name) and node.id in aliases:
+        return True
+    return (
+        isinstance(node, ast.Subscript)
+        and isinstance(node.slice, ast.Constant)
+        and node.slice.value == "jaxfne"
+        and isinstance(node.value, ast.Attribute)
+        and node.value.attr == "modules"
+        and isinstance(node.value.value, ast.Name)
+        and node.value.value.id in sysnames
+    )
 
+
+def _is_jaxfne_file_expr(
+    node: ast.AST, aliases: set[str], sysnames: set[str], bound_files: set[str]
+) -> bool:
+    if isinstance(node, ast.Name) and node.id in bound_files:
+        return True
+    if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or) and node.values:
+        return _is_jaxfne_file_expr(node.values[0], aliases, sysnames, bound_files)
+    if (
+        isinstance(node, ast.Attribute)
+        and node.attr == "__file__"
+        and _is_jaxfne_mod(node.value, aliases, sysnames)
+    ):
+        return True
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "getattr"
+        and len(node.args) >= 2
+        and isinstance(node.args[1], ast.Constant)
+        and node.args[1].value == "__file__"
+        and _is_jaxfne_mod(node.args[0], aliases, sysnames)
+    ):
+        return True
+    return False
+
+
+def _raises_runtime_error(body: list[ast.stmt]) -> bool:
+    for stmt in body:
+        if not isinstance(stmt, ast.Raise) or stmt.exc is None:
+            continue
+        exc = stmt.exc
+        if isinstance(exc, ast.Name) and exc.id == "RuntimeError":
+            return True
+        if isinstance(exc, ast.Call) and isinstance(exc.func, ast.Name) and exc.func.id == "RuntimeError":
+            return True
+    return False
+
+
+def _has_site_packages_in_check(
+    node: ast.AST, aliases: set[str], sysnames: set[str], bound_files: set[str]
+) -> bool:
+    if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or):
+        return any(_has_site_packages_in_check(v, aliases, sysnames, bound_files) for v in node.values)
+    return (
+        isinstance(node, ast.Compare)
+        and len(node.ops) == 1
+        and isinstance(node.ops[0], ast.In)
+        and isinstance(node.left, ast.Constant)
+        and node.left.value == "site-packages"
+        and _is_jaxfne_file_expr(node.comparators[0], aliases, sysnames, bound_files)
+    )
+
+
+def _has_p025_assert(tree: ast.Module) -> bool:
+    """True when the file asserts or raises RuntimeError if jaxfne resolved to site-packages.
+
+    Accepts either:
+    - ``assert "site-packages" not in <jaxfne module>.__file__``, or
+    - ``if ... "site-packages" in <jaxfne file expr> ...: raise RuntimeError(...)``.
     The module is ``sys.modules["jaxfne"]`` or a name bound by ``import jaxfne [as X]``.
     Matched on the AST, so line breaks and quote style do not matter, while a comment or
     string that merely contains "site-packages" does not match.
@@ -237,25 +307,34 @@ def _has_p025_assert(tree: ast.Module) -> bool:
     sysnames = _sys_names(tree) or {"sys"}
     aliases = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.Import)
                for a in n.names if a.name == "jaxfne"}
+    bound_files: set[str] = set()
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Assert):
-            continue
-        test = node.test
-        if not (isinstance(test, ast.Compare) and len(test.ops) == 1
-                and isinstance(test.ops[0], ast.NotIn)):
-            continue
-        left, right = test.left, test.comparators[0]
-        if not (isinstance(left, ast.Constant) and left.value == "site-packages"):
-            continue
-        if not (isinstance(right, ast.Attribute) and right.attr == "__file__"):
-            continue
-        mod = right.value
-        if isinstance(mod, ast.Name) and mod.id in aliases:
-            return True
-        if (isinstance(mod, ast.Subscript) and isinstance(mod.slice, ast.Constant)
-                and mod.slice.value == "jaxfne" and isinstance(mod.value, ast.Attribute)
-                and mod.value.attr == "modules" and isinstance(mod.value.value, ast.Name)
-                and mod.value.value.id in sysnames):
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and _is_jaxfne_file_expr(node.value, aliases, sysnames, set())
+        ):
+            bound_files.add(node.targets[0].id)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assert):
+            test = node.test
+            if (
+                isinstance(test, ast.Compare)
+                and len(test.ops) == 1
+                and isinstance(test.ops[0], ast.NotIn)
+                and isinstance(test.left, ast.Constant)
+                and test.left.value == "site-packages"
+                and isinstance(test.comparators[0], ast.Attribute)
+                and test.comparators[0].attr == "__file__"
+                and _is_jaxfne_mod(test.comparators[0].value, aliases, sysnames)
+            ):
+                return True
+        elif (
+            isinstance(node, ast.If)
+            and _has_site_packages_in_check(node.test, aliases, sysnames, bound_files)
+            and _raises_runtime_error(node.body)
+        ):
             return True
     return False
 
@@ -283,5 +362,9 @@ def test_p025_assert_matcher_rejects_text_without_the_assert():
     assert not _has_p025_assert(ast.parse("import jaxfne\n# site-packages\n"))
     assert not _has_p025_assert(ast.parse('import jaxfne\nx = "site-packages"\n'))
     assert not _has_p025_assert(ast.parse("import numpy as np\n" + guard.format("np")))
+    assert not _has_p025_assert(ast.parse('import numpy as np\nif "site-packages" in np.__file__:\n    raise RuntimeError("x")\n'))
+    assert not _has_p025_assert(ast.parse('import jaxfne\nif "site-packages" in jaxfne.__file__:\n    print("warn")\n'))
     assert _has_p025_assert(ast.parse("import jaxfne as J\n" + guard.format("J")))
     assert _has_p025_assert(ast.parse("import sys\nimport jaxfne\n" + guard.format('sys.modules["jaxfne"]')))
+    assert _has_p025_assert(ast.parse('import jaxfne\n_f = getattr(jaxfne, "__file__", None)\nif _f is None or "site-packages" in _f:\n    raise RuntimeError("P-025")\n'))
+    assert _has_p025_assert(ast.parse('import sys\nimport jaxfne\nif "site-packages" in (getattr(sys.modules["jaxfne"], "__file__", None) or ""):\n    raise RuntimeError("P-025")\n'))

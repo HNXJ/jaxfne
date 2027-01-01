@@ -70,9 +70,13 @@ ZBANDS = {
     "L4": (0.55, 0.65), "L5": (0.65, 0.85), "L6": (0.85, 1.00),
 }
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+from scripts._eol import write_bytes  # noqa: E402
+
+_jaxfne_file = getattr(sys.modules["jaxfne"], "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, not site-packages ({_jaxfne_file!r})"
+    )
 
 # Relative sizes aligned with HDP kernel table (same as NeuronType.make defaults).
 RELATIVE_SIZE = {ct: float(DEFAULT_HDP_SIZE_SCALE_BY_CELL_TYPE.get(ct, 1.0))
@@ -339,8 +343,10 @@ def main() -> None:
         "drive_correction": DRIVE_CORRECTION_BY_CELL_TYPE_DEFAULT,
         "summary": report,
     }
-    with open(OUTPUT_DIR / "build_manifest.json", "w") as f:
-        json.dump(payload, f, indent=2, allow_nan=False)
+    write_bytes(
+        OUTPUT_DIR / "build_manifest.json",
+        json.dumps(payload, indent=2, allow_nan=False).encode("utf-8"),
+    )
 
     print(f"\nDone. Results dir: {OUTPUT_DIR.resolve()}")
     return model, sig, diag, tensor, summary

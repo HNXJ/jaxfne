@@ -13,7 +13,11 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import jaxfne as jtfne
-assert "site-packages" not in jtfne.__file__, jtfne.__file__
+_jaxfne_file = getattr(jtfne, "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, not site-packages ({_jaxfne_file!r})"
+    )
 
 
 def measure_canonical_observables(duration_ms: float = 1000.0, dt_ms: float = 0.5, seed: int = 0) -> dict[str, float]:

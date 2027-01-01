@@ -20,6 +20,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from scripts._eol import write_bytes  # noqa: E402
 DATA = ROOT / "dashboard" / "data" / "replications.json"
 FIGURES = ROOT / "dashboard" / "figures"
 MANIFEST = FIGURES / "manifest.json"
@@ -243,8 +246,10 @@ def main(argv=None):
     for old in FIGURES.glob("*.png"):
         if old.name not in manifest and (old.is_file() or old.is_symlink()):
             old.unlink()
-    with open(MANIFEST, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(json.dumps(manifest, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n")
+    write_bytes(
+        MANIFEST,
+        (json.dumps(manifest, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8"),
+    )
     print(f"wrote {len(manifest)} figures to {FIGURES}")
     return 0
 

@@ -8,11 +8,17 @@ Output: neuron_io_reference.json with DC drive values for target firing rates.
 """
 
 import json
+import sys
 from pathlib import Path
 
 import jax
 import jax.numpy as jnp
 import numpy as np
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+from scripts._eol import write_bytes  # noqa: E402
 
 # Enable 64-bit for numerical stability
 jax.config.update('jax_enable_x64', True)
@@ -216,10 +222,7 @@ def main():
 
     # Save to JSON
     output_path = Path("outputs/neuron_io_reference.json")
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-
-    with open(output_path, "w") as f:
-        json.dump(results, f, indent=2)
+    write_bytes(output_path, json.dumps(results, indent=2, allow_nan=False).encode("utf-8"))
 
     print(f"\n✓ Reference table saved: {output_path}")
 

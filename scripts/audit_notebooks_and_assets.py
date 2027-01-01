@@ -7,6 +7,8 @@ from argparse import ArgumentParser
 # Ensure repository root is on sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from scripts._eol import write_bytes  # noqa: E402
+
 def _reject_non_finite_constant(token: str):
     raise ValueError(f"non-finite JSON constant: {token!r}")
 
@@ -160,16 +162,12 @@ def main():
     # If not in --check mode and requested via --write-report, save report
     if args.write_report:
         report_path = Path(args.write_report)
-        report_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(report_path, "w", encoding="utf-8") as f:
-            json.dump(summary, f, indent=2, allow_nan=False)
+        write_bytes(report_path, json.dumps(summary, indent=2, allow_nan=False).encode("utf-8"))
         print(f"\nAudit Summary saved to: {report_path}")
     elif not args.check:
         # Default fallback to save the report when no flag is specified
         report_path = Path("outputs/v0_3_21_audit_summary_report.json")
-        report_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(report_path, "w", encoding="utf-8") as f:
-            json.dump(summary, f, indent=2, allow_nan=False)
+        write_bytes(report_path, json.dumps(summary, indent=2, allow_nan=False).encode("utf-8"))
         print(f"\nAudit Summary saved to: {report_path}")
 
     print(f"Notebook structure valid: {all_nb_valid}" + ("" if all_nb_valid else " (warnings do not gate)"))

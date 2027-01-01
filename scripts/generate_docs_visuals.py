@@ -46,9 +46,11 @@ from jaxfne.vis.exporters import _write_image  # noqa: E402  (retries Kaleido te
 from jaxfne.vis.figure_theme import apply_scheme  # noqa: E402
 from jaxfne.vis.plotly.network import plot_area_graph, plot_network_3d  # noqa: E402
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+_jaxfne_file = getattr(sys.modules["jaxfne"], "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, not site-packages ({_jaxfne_file!r})"
+    )
 
 HTML_DIR = ROOT / "docs" / "_static" / "visuals"
 PNG_DIR = ROOT / "docs" / "assets" / "visuals"

@@ -30,7 +30,11 @@ import tempfile  # noqa: E402
 
 import jaxfne as _J  # noqa: E402
 
-assert "site-packages" not in _J.__file__, ("P-025: jaxfne resolved outside repo", _J.__file__)
+_jaxfne_file = getattr(_J, "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: jaxfne resolved outside repo / site-packages ({_jaxfne_file!r})"
+    )
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "examples"))

@@ -52,6 +52,9 @@ FLOOR_REASON = "E-rate floor not met"
 NO_VALUE = "—"
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from scripts._eol import write_bytes  # noqa: E402
 SOURCES = ROOT / "dashboard" / "sources.json"
 DEFAULT_OUT = ROOT / "dashboard" / "data" / "replications.json"
 REFERENCES = ROOT / "docs" / "reference" / "references.md"
@@ -1514,9 +1517,10 @@ def check(doc, out):
 
 
 def write(doc, out):
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with open(out, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
+    write_bytes(
+        Path(out),
+        (json.dumps(doc, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8"),
+    )
 
 
 def main(argv=None):

@@ -36,9 +36,11 @@ from jaxfne.hdp_network import (  # noqa: E402
 )
 from scripts._eol import write_text_keep_eol  # noqa: E402
 
-assert "site-packages" not in jaxfne.__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+_jaxfne_file = getattr(jaxfne, "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, not site-packages ({_jaxfne_file!r})"
+    )
 
 N_NEURONS = 500
 DURATION_MS = 2000.0

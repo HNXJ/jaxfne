@@ -33,9 +33,13 @@ import numpy as np
 
 import jaxfne as jtfne
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+from scripts._eol import write_bytes  # noqa: E402
+
+_jaxfne_file = getattr(sys.modules["jaxfne"], "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, not site-packages ({_jaxfne_file!r})"
+    )
 
 OUTPUT_DIR = Path("outputs/hdp_small_scale_balance_sweep")
 
@@ -157,8 +161,10 @@ def main() -> None:
         "summary": summary,
         "K_star_vs_N_loglog_slope": float(slope),
     }
-    with open(OUTPUT_DIR / "hdp_small_scale_balance_sweep.json", "w") as f:
-        json.dump(payload, f, indent=2, allow_nan=False)
+    write_bytes(
+        OUTPUT_DIR / "hdp_small_scale_balance_sweep.json",
+        json.dumps(payload, indent=2, allow_nan=False).encode("utf-8"),
+    )
 
     _plot(results, summary, OUTPUT_DIR / "hdp_small_scale_balance_sweep.png")
     print(f"\nDone. Results written to {OUTPUT_DIR.resolve()}")

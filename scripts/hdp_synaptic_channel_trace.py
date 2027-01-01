@@ -27,9 +27,13 @@ import jaxfne as jtfne
 from jaxfne.emitters import simulate_edge_recurrent_izhikevich_hdp
 from spectrolaminar_tfne_izhikevich_pipeline import build_config, build_model
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+from scripts._eol import write_bytes  # noqa: E402
+
+_jaxfne_file = getattr(sys.modules["jaxfne"], "__file__", None)
+if _jaxfne_file is None or "site-packages" in _jaxfne_file or "dist-packages" in _jaxfne_file:
+    raise RuntimeError(
+        f"P-025: expected the repo jaxfne on sys.path, not site-packages ({_jaxfne_file!r})"
+    )
 
 OUTPUT_DIR = Path("outputs/hdp_spectrolaminar_pipeline")
 BIN_MS = 5.0
@@ -111,8 +115,10 @@ def main() -> None:
         if idx is None:
             print(f"  {cls}: no departure detected")
 
-    with open(OUTPUT_DIR / "hdp_synaptic_channel_trace.json", "w") as f:
-        json.dump({"points": points, "first_departure": departures, "classes": sorted(class_masks.keys())}, f, indent=2, allow_nan=False)
+    write_bytes(
+        OUTPUT_DIR / "hdp_synaptic_channel_trace.json",
+        json.dumps({"points": points, "first_departure": departures, "classes": sorted(class_masks.keys())}, indent=2, allow_nan=False).encode("utf-8"),
+    )
 
     _plot(points, departures, sorted(class_masks.keys()), OUTPUT_DIR / "hdp_synaptic_channel_trace.png")
     print(f"\nDone. Results written to {OUTPUT_DIR.resolve()}")
