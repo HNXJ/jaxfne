@@ -347,9 +347,20 @@ def test_fit_aperiodic_and_peak_validate_inputs_and_overflow(monkeypatch):
             fit_aperiodic(freqs, pxx, keep, k_min=bad_kmin)
     with pytest.raises(ValueError, match="init_k"):
         fit_aperiodic(freqs, pxx, keep, k_min=2.0, init_k=1.0)
-    for bad_chi_bounds in ((1.0,), (0.0, 1.0, 2.0), (2.0, 2.0), (3.0, 1.0), (True, 5.0)):
+    for bad_chi_bounds in ((2.0, 2.0), (3.0, 1.0), (True, 5.0)):
         with pytest.raises(ValueError, match="chi_bounds"):
             fit_aperiodic(freqs, pxx, keep, chi_bounds=bad_chi_bounds)
+    for bad_chi_bounds in (
+        (1.0,),
+        (0.0, 1.0, 2.0),
+        (1.0, 2.0, 3.0),
+        b"12",
+        bytearray(b"12"),
+        1,
+        (x for x in (0.0, 5.0)),
+    ):
+        with pytest.raises(ValueError, match="chi_bounds must be a 2-tuple"):
+            fit_aperiodic(freqs, pxx, keep, chi_bounds=bad_chi_bounds, init_chi=49.5)
     with pytest.raises(ValueError, match="init_chi"):
         fit_aperiodic(freqs, pxx, keep, chi_bounds=(0.0, 2.0), init_chi=3.0)
     with pytest.raises(ValueError, match="real"):

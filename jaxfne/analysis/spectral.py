@@ -357,10 +357,16 @@ def fit_aperiodic(freqs, pxx, keep, *, k_min=0.0, chi_bounds=(0.0, 5.0),
     at the median fitted frequency. Returns ``(a, k, chi)``.
     """
     k_min_f = _check_finite_real_scalar(k_min, "k_min", nonnegative=True)
-    if len(chi_bounds) != 2:
-        raise ValueError(f"chi_bounds must be a length-2 sequence (lo, hi), got {chi_bounds!r}")
-    chi_lo = _check_finite_real_scalar(chi_bounds[0], "chi_bounds[0]")
-    chi_hi = _check_finite_real_scalar(chi_bounds[1], "chi_bounds[1]")
+    if isinstance(chi_bounds, (str, bytes, bytearray)):
+        raise ValueError("chi_bounds must be a 2-tuple of finite real scalars")
+    try:
+        if len(chi_bounds) != 2:
+            raise ValueError("chi_bounds must be a 2-tuple of finite real scalars")
+        chi_lo_raw, chi_hi_raw = chi_bounds
+    except (TypeError, ValueError) as exc:
+        raise ValueError("chi_bounds must be a 2-tuple of finite real scalars") from exc
+    chi_lo = _check_finite_real_scalar(chi_lo_raw, "chi_bounds[0]")
+    chi_hi = _check_finite_real_scalar(chi_hi_raw, "chi_bounds[1]")
     if not (chi_lo < chi_hi):
         raise ValueError(f"chi_bounds must satisfy lo < hi, got {chi_bounds!r}")
     init_k_f = _check_finite_real_scalar(init_k, "init_k")
