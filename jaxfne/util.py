@@ -180,6 +180,20 @@ def validate_neuronal_tensor(nt: NeuronalTensor, *, strict: bool = False) -> lis
     return warnings
 
 
+def _emitter_n_units(emitter: Any) -> int | None:
+    """Return population size for a built emitter parameter container."""
+    if emitter is None:
+        return None
+    n_neurons = getattr(emitter, "n_neurons", None)
+    if n_neurons is not None:
+        return int(n_neurons)
+    for attr in ("v0", "drive", "C_pF", "Cs_pF", "gNa_mS_cm2"):
+        arr = getattr(emitter, attr, None)
+        if arr is not None and hasattr(arr, "shape") and len(arr.shape) >= 1:
+            return int(arr.shape[0])
+    return None
+
+
 def validate_model(model: Model, *, strict: bool = False) -> list[str]:
     """Return structural/numerical consistency warnings for a built ``Model``.
 
@@ -206,12 +220,14 @@ def validate_model(model: Model, *, strict: bool = False) -> list[str]:
     warnings: list[str] = []
 
     emitter = model.params.get("emitter")
-    if emitter is not None and hasattr(emitter, "v0"):
-        n_units = int(emitter.v0.shape[0])
-        if not bool(jnp.all(jnp.isfinite(emitter.v0))):
-            warnings.append("params['emitter'].v0 contains non-finite values")
-    else:
-        n_units = None
+    n_units = _emitter_n_units(emitter)
+    if emitter is not None:
+        for attr in ("v0", "drive", "C_pF", "Cs_pF", "gNa_mS_cm2"):
+            if hasattr(emitter, attr):
+                val = getattr(emitter, attr)
+                if hasattr(val, "shape") and not bool(jnp.all(jnp.isfinite(jnp.asarray(val)))):
+                    warnings.append(f"params['emitter'].{attr} contains non-finite values")
+                break
 
     edge_list = model.params.get("edge_list")
     if isinstance(edge_list, EdgeList):
@@ -308,10 +324,9 @@ def model_diff(a: Model, b: Model, *, atol: float = 1e-6) -> dict[str, Any]:
     diff: dict[str, Any] = {}
 
     ea, eb = a.params.get("emitter"), b.params.get("emitter")
-    if ea is not None and eb is not None and hasattr(ea, "v0") and hasattr(eb, "v0"):
-        na, nb = int(ea.v0.shape[0]), int(eb.v0.shape[0])
-        if na != nb:
-            diff["n_units"] = (na, nb)
+    na, nb = _emitter_n_units(ea), _emitter_n_units(eb)
+    if na is not None and nb is not None and na != nb:
+        diff["n_units"] = (na, nb)
 
     la, lb = a.params.get("edge_list"), b.params.get("edge_list")
     has_a, has_b = isinstance(la, EdgeList), isinstance(lb, EdgeList)

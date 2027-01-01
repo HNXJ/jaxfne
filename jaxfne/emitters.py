@@ -1127,6 +1127,25 @@ class EdgeList:
         """
         from .io import json_safe
 
+        array_dtypes = {
+            "pre": str(self.pre.dtype),
+            "post": str(self.post.dtype),
+            "weight": str(self.weight.dtype),
+            "receptor_index_arr": str(self.receptor_index.dtype),
+            "tau_ms": str(self.tau_ms.dtype),
+            "delay_steps": str(self.delay_steps.dtype),
+        }
+        for key in (
+            "mechanism_tau_table",
+            "weight_magnitude",
+            "mechanism_weight_magnitude_table",
+        ):
+            val = getattr(self, key)
+            if val is not None:
+                array_dtypes[key] = str(
+                    val.dtype if hasattr(val, "dtype") else np.asarray(val).dtype
+                )
+
         return json_safe(
             {
                 "backend": "edge_list_recurrent_v0.0.9",
@@ -1148,14 +1167,7 @@ class EdgeList:
                 "weight_storage": self.weight_storage,
                 "weight_magnitude": self.weight_magnitude,
                 "mechanism_weight_magnitude_table": self.mechanism_weight_magnitude_table,
-                "array_dtypes": {
-                    "pre": str(self.pre.dtype),
-                    "post": str(self.post.dtype),
-                    "weight": str(self.weight.dtype),
-                    "receptor_index_arr": str(self.receptor_index.dtype),
-                    "tau_ms": str(self.tau_ms.dtype),
-                    "delay_steps": str(self.delay_steps.dtype),
-                },
+                "array_dtypes": array_dtypes,
             }
         )
 
@@ -1180,10 +1192,14 @@ class EdgeList:
             )
         dtypes = d.get("array_dtypes", {})
 
-        def _arr(key: str):
+        def _as_typed_arr(key: str, value: Any):
             dtype = dtypes.get(key, None)
-            arr = jnp.asarray(d[key])
-            return arr if dtype is None else arr.astype(dtype)
+            if dtype is None:
+                return jnp.asarray(value)
+            return jnp.asarray(value, dtype=_safe_jax_dtype(dtype))
+
+        def _arr(key: str):
+            return _as_typed_arr(key, d[key])
 
         pre = _arr("pre").astype(jnp.int32)
         post = _arr("post").astype(jnp.int32)
@@ -1237,7 +1253,7 @@ class EdgeList:
                 )
         mechanism_tau_table = d.get("mechanism_tau_table")
         if mechanism_tau_table is not None:
-            mechanism_tau_table = jnp.asarray(mechanism_tau_table)
+            mechanism_tau_table = _as_typed_arr("mechanism_tau_table", mechanism_tau_table)
         if (
             tau_storage == "from_mechanism_table"
             and n > 0
@@ -1249,10 +1265,12 @@ class EdgeList:
             )
         weight_magnitude = d.get("weight_magnitude")
         if weight_magnitude is not None:
-            weight_magnitude = jnp.asarray(weight_magnitude)
+            weight_magnitude = _as_typed_arr("weight_magnitude", weight_magnitude)
         mechanism_weight_magnitude_table = d.get("mechanism_weight_magnitude_table")
         if mechanism_weight_magnitude_table is not None:
-            mechanism_weight_magnitude_table = jnp.asarray(mechanism_weight_magnitude_table)
+            mechanism_weight_magnitude_table = _as_typed_arr(
+                "mechanism_weight_magnitude_table", mechanism_weight_magnitude_table
+            )
         return cls(
             pre,
             post,

@@ -1670,7 +1670,12 @@ def _model_with_scalar_parameter(model: Model, parameter: str, value: float) -> 
             emitter, drive=emitter.drive * jnp.asarray(value, dtype=emitter.drive.dtype)
         )
     elif parameter == "synaptic_gain":
-        scale = jnp.asarray(value, dtype=emitter.v0.dtype)
+        dtype_ref = getattr(emitter, "v0", getattr(emitter, "drive", None))
+        if dtype_ref is None or not hasattr(dtype_ref, "dtype"):
+            raise ValueError(
+                f"synaptic_gain is unsupported for emitter {type(emitter).__name__!r}"
+            )
+        scale = jnp.asarray(value, dtype=dtype_ref.dtype)
         if is_placeholder_dense_W(emitter.W, emitter.n_neurons) and "edge_list" in model.params:
             return _scale_edge_list_weights(model, lambda w: w * np.asarray(scale, dtype=float))
         new_emitter = replace(emitter, W=emitter.W * scale)
