@@ -219,6 +219,31 @@ def preset_background_noise(cfg: Any) -> Optional[BackgroundNoise]:
     return BackgroundNoise(**raw)
 
 
+def _is_bool_or_str(value: Any) -> bool:
+    if isinstance(value, (bool, str)):
+        return True
+    return type(value).__module__ == "numpy" and type(value).__name__ in ("bool", "bool_")
+
+
+def _check_finite_real(value: Any, *, label: str, name: str) -> float:
+    if _is_bool_or_str(value) or not isinstance(value, numbers.Real):
+        raise ValueError(f"{label} {name} must be a finite real number; got {value!r}")
+    out = float(value)
+    if not math.isfinite(out):
+        raise ValueError(f"{label} {name} must be finite; got {value!r}")
+    return out
+
+
+def _check_range_2tuple(value: Any, *, label: str, name: str) -> tuple[float, float]:
+    if not isinstance(value, tuple) or len(value) != 2:
+        raise ValueError(f"{label} {name} must be a 2-tuple of finite numbers; got {value!r}")
+    lo = _check_finite_real(value[0], label=label, name=f"{name}[0]")
+    hi = _check_finite_real(value[1], label=label, name=f"{name}[1]")
+    if lo > hi:
+        raise ValueError(f"{label} {name} must satisfy lo <= hi; got {value!r}")
+    return (lo, hi)
+
+
 @dataclass
 class Geometry3D:
     """Always 3D. Collapse an axis to a 2D/1D layer by fixing it at 0.0."""
@@ -228,6 +253,14 @@ class Geometry3D:
     y_range: tuple[float, float] = (0.0, 1.0)
     z_range: tuple[float, float] = (0.0, 1.0)
     value_tag: ValueTag = "relative"
+
+    def __post_init__(self) -> None:
+        for attr in ("x_range", "y_range", "z_range"):
+            object.__setattr__(
+                self,
+                attr,
+                _check_range_2tuple(getattr(self, attr), label="Geometry3D", name=attr),
+            )
 
 
 @dataclass
@@ -338,6 +371,14 @@ class PlasticParams:
 
     def __post_init__(self) -> None:
         object.__setattr__(
+            self, "w_mech",
+            _check_finite_real(self.w_mech, label="PlasticParams", name="w_mech"),
+        )
+        object.__setattr__(
+            self, "H",
+            _check_finite_real(self.H, label="PlasticParams", name="H"),
+        )
+        object.__setattr__(
             self, "w_std",
             _check_spread_std(self.w_std, label="PlasticParams", key="w_std"),
         )
@@ -367,6 +408,8 @@ def _check_conduction_velocity(
         )
     if velocity is None:
         return None
+    if _is_bool_or_str(velocity):
+        raise ValueError(f"{label} conduction_velocity_m_per_s must be a number; got {velocity!r}")
     try:
         v = float(velocity)
     except (TypeError, ValueError):
@@ -570,6 +613,8 @@ def _check_connection_probability(probability: "float | None", *, label: str) ->
     """Validate a per-pair connection probability (None = undeclared = 1.0)."""
     if probability is None:
         return None
+    if _is_bool_or_str(probability):
+        raise ValueError(f"{label} probability must be a number; got {probability!r}")
     try:
         p = float(probability)
     except (TypeError, ValueError):
@@ -719,6 +764,10 @@ class InterConnection:
     def __post_init__(self) -> None:
         validate_stream(self.stream, label="InterConnection")
         if self.delay_ms is not None:
+            if _is_bool_or_str(self.delay_ms):
+                raise ValueError(
+                    f"InterConnection delay_ms must be a number in ms; got {self.delay_ms!r}"
+                )
             try:
                 ms = float(self.delay_ms)
             except (TypeError, ValueError):
@@ -864,6 +913,38 @@ class Pose3D:
     translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
     value_tag: ValueTag = "relative"
 
+    def __post_init__(self) -> None:
+        if self.plane not in _PLANE_AXIS_MAP:
+            raise ValueError(
+                f"Pose3D plane must be one of {sorted(_PLANE_AXIS_MAP)}; got {self.plane!r}"
+            )
+        object.__setattr__(
+            self,
+            "rotation_deg",
+            _check_finite_real(self.rotation_deg, label="Pose3D", name="rotation_deg"),
+        )
+        if not isinstance(self.translation, tuple) or len(self.translation) != 3:
+            raise ValueError(
+                f"Pose3D translation must be a 3-tuple of finite numbers; got {self.translation!r}"
+            )
+        object.__setattr__(
+            self,
+            "translation",
+            tuple(
+                _check_finite_real(v, label="Pose3D", name=f"translation[{i}]")
+                for i, v in enumerate(self.translation)
+            ),
+        )
+
+
+def _is_identity_pose(pose: Pose3D) -> bool:
+    """True when pose has identity geometry (plane, rotation, translation), ignoring value_tag."""
+    return (
+        pose.plane == "xy"
+        and pose.rotation_deg == 0.0
+        and tuple(pose.translation) == (0.0, 0.0, 0.0)
+    )
+
 
 @dataclass
 class Area:
@@ -921,8 +1002,8 @@ class Area:
             object.__setattr__(self, "pose", Pose3D())
         if "_pose_specified" not in self.__dict__:
             # Pose assigned without the __setattr__ hook (e.g. unpickled or
-            # otherwise restored state): fall back to value comparison.
-            object.__setattr__(self, "_pose_specified", self.pose != Pose3D())
+            # otherwise restored state): fall back to geometry comparison.
+            object.__setattr__(self, "_pose_specified", not _is_identity_pose(self.pose))
         if not isinstance(self.name, str):
             raise TypeError(f"Area.name must be a str, got {type(self.name).__name__}")
         if not all(isinstance(layer, Layer) for layer in self.layers):
@@ -1025,6 +1106,10 @@ class AreaConnection:
             )
 
         if self.delay_ms is not None:
+            if _is_bool_or_str(self.delay_ms):
+                raise ValueError(
+                    f"AreaConnection delay_ms must be a number in ms; got {self.delay_ms!r}"
+                )
             try:
                 ms = float(self.delay_ms)
             except (TypeError, ValueError):
@@ -1620,9 +1705,17 @@ def save_neuronal_tensor(tensor: NeuronalTensor, path: str | Path) -> str:
 
 def _load_pose(area_raw: dict) -> "Pose3D":
     pose_raw = dict(area_raw.get("pose", {}))
-    if "translation" in pose_raw:
+    if "translation" in pose_raw and isinstance(pose_raw["translation"], (list, tuple)):
         pose_raw["translation"] = tuple(pose_raw["translation"])
     return Pose3D(**pose_raw)
+
+
+def _load_geometry(layer_raw: dict) -> "Geometry3D":
+    geo_raw = dict(layer_raw.get("geometry", {}))
+    for key in ("x_range", "y_range", "z_range"):
+        if key in geo_raw and isinstance(geo_raw[key], (list, tuple)):
+            geo_raw[key] = tuple(geo_raw[key])
+    return Geometry3D(**geo_raw)
 
 
 def load(path: str | Path, *, strict: bool = False) -> NeuronalTensor:
@@ -1728,7 +1821,7 @@ def _load_neuronal_tensor_impl(
                 Layer(
                     name=layer["name"],
                     neuron_types=[NeuronType(**nt) for nt in layer.get("neuron_types", [])],
-                    geometry=Geometry3D(**layer.get("geometry", {})),
+                    geometry=_load_geometry(layer),
                     n_neurons=layer.get("n_neurons", 0),
                 )
                 for layer in a.get("layers", [])
@@ -1786,11 +1879,11 @@ def _load_neuronal_tensor_impl(
         # defaults); field validation refuses half-bound files.
         w0_provenance=(
             W0Provenance(**raw["w0_provenance"])
-            if raw.get("w0_provenance")
+            if raw.get("w0_provenance") is not None
             else W0Provenance()
         ),
         trained_w0=(
-            TrainedW0(**raw["trained_w0"]) if raw.get("trained_w0") else None
+            TrainedW0(**raw["trained_w0"]) if raw.get("trained_w0") is not None else None
         ),
         baseline_drive=raw_bd,
         background_noise=bn_obj,
@@ -1849,6 +1942,18 @@ def merge_neuronal_tensors(
                 "so bound per-edge weights cannot transfer — bind trained "
                 "weights on the merged tensor instead"
             )
+        if tensor.baseline_drive is not None:
+            raise ValueError(
+                f"merge_neuronal_tensors refuses tensor {tensor.name!r} carrying "
+                "baseline_drive: merging cannot reconcile per-tensor baseline drives "
+                "silently — set baseline_drive on the merged tensor instead"
+            )
+        if tensor.background_noise is not None:
+            raise ValueError(
+                f"merge_neuronal_tensors refuses tensor {tensor.name!r} carrying "
+                "background_noise: merging cannot reconcile per-tensor background "
+                "noise silently — set background_noise on the merged tensor instead"
+            )
 
     merged_areas: list[Area] = []
     merged_connections: list[AreaConnection] = []
@@ -1882,7 +1987,7 @@ def merge_neuronal_tensors(
             # every merged area pose-specified; inherit the declaration flag
             # instead (an explicit poses= entry is a declaration).
             pose_specified = True if poses is not None else bool(
-                getattr(area, "_pose_specified", area.pose != Pose3D())
+                getattr(area, "_pose_specified", not _is_identity_pose(area.pose))
             )
             if area.connectivity_mode == "unspecified":
                 merged = replace(
@@ -2268,9 +2373,12 @@ def _construct_neuronal_tensor_impl(
 
     if h_count:
         h_mean = {key: h_sum[key] / h_count[key] for key in h_count}
+        model_dtype = getattr(
+            getattr(model.params.get("emitter"), "v0", None), "dtype", jnp.float32
+        )
         H0 = jnp.asarray(
             [h_mean.get((row["area"], row["layer"], row["cell_type"]), 1.0) for row in rows],
-            dtype=jnp.float32,
+            dtype=model_dtype,
         )
         model = model.with_hdp_initial_state(H0=H0)
 
@@ -2315,8 +2423,9 @@ def _native_edge_signs(edge_list: Any, emitter: Any) -> "object":
     """
     import numpy as _np
 
+    model_dtype = getattr(getattr(emitter, "v0", None), "dtype", jnp.float32)
     return _np.asarray(
-        _resolved_edge_weight(edge_list, jnp.float32, emitter), dtype=_np.float64
+        _resolved_edge_weight(edge_list, model_dtype, emitter), dtype=_np.float64
     ).reshape(-1)
 
 
@@ -2891,7 +3000,7 @@ def _pose_positions_and_rows(
             j += 1
         pose = pose_by_area.get(area_name, Pose3D())
         chunk = positions[i:j]
-        if pose != Pose3D():
+        if not _is_identity_pose(pose):
             origin = jnp.asarray([area_index[area_name] * AREA_X_SPACING_MM, 0.0, 0.0], dtype=chunk.dtype)
             chunk = _apply_pose(chunk - origin, pose)
         position_chunks.append(chunk)
@@ -2920,6 +3029,36 @@ def _replace_model_positions(model: Model, positions: "jax.Array", updated_rows:
     return replace(model, params=new_params, static=new_static)
 
 
+def _izhi_edge_rule_ownership(
+    model: Model, n_edges: int
+) -> "tuple[Any, list[str] | None]":
+    """Build per-edge rule ownership arrays from compiled circuit metadata."""
+    import numpy as np
+
+    metadata = getattr(model.cfg, "metadata", None) or {}
+    conn_rows = (metadata.get("circuit") or {}).get("connections") or []
+    if not isinstance(conn_rows, Sequence) or not conn_rows:
+        return None, None
+    if not all(isinstance(r, Mapping) and "compiled_n_edges" in r for r in conn_rows):
+        return None, None
+    counts = [int(r["compiled_n_edges"]) for r in conn_rows]
+    declared_total = sum(counts)
+    comp = metadata.get("connectivity_compilation") or {}
+    default_count = int(comp.get("default_edge_count", n_edges - declared_total))
+    if default_count < 0 or default_count + declared_total != n_edges:
+        return None, None
+    edge_rule_ids = np.full(n_edges, -1, dtype=np.int64)
+    lo = default_count
+    for ri, cnt in enumerate(counts):
+        if cnt < 0:
+            return None, None
+        hi = lo + cnt
+        edge_rule_ids[lo:hi] = ri
+        lo = hi
+    rule_names = [str(r.get("name", "")) for r in conn_rows]
+    return edge_rule_ids, rule_names
+
+
 def _apply_velocity_delays_izhi(model: Model, tensor: NeuronalTensor, rows: Sequence[dict]) -> Model:
     """Overwrite per-edge ``delay_steps`` for velocity connections (current route).
 
@@ -2939,9 +3078,21 @@ def _apply_velocity_delays_izhi(model: Model, tensor: NeuronalTensor, rows: Sequ
     from .connectivity import delay_steps_from_ms
 
     positions = np.asarray(model.params["positions"], dtype=np.float64)
-    velocity = _velocity_edge_delays(
-        tensor, rows, positions, np.asarray(edges.pre), np.asarray(edges.post)
-    )
+    pre_arr = np.asarray(edges.pre)
+    post_arr = np.asarray(edges.post)
+    edge_rule_ids, rule_names = _izhi_edge_rule_ownership(model, int(pre_arr.shape[0]))
+    if edge_rule_ids is not None and rule_names is not None:
+        velocity = _velocity_edge_delays(
+            tensor,
+            rows,
+            positions,
+            pre_arr,
+            post_arr,
+            edge_rule_ids=edge_rule_ids,
+            rule_names=rule_names,
+        )
+    else:
+        velocity = _velocity_edge_delays(tensor, rows, positions, pre_arr, post_arr)
     if not velocity:
         return model
     from .emitters import resolve_edge_delay_steps
@@ -2979,9 +3130,22 @@ def _apply_velocity_delays_adex(model: Model, tensor: NeuronalTensor, rows: Sequ
     if st is None:
         return model
     positions = np.asarray(model.params["positions"], dtype=np.float64)
-    velocity = _velocity_edge_delays(
-        tensor, rows, positions, np.asarray(st["pre"]), np.asarray(st["post"])
-    )
+    st_rules = st.get("rules")
+    st_rule_id = st.get("rule_id")
+    if st_rules is not None and st_rule_id is not None:
+        velocity = _velocity_edge_delays(
+            tensor,
+            rows,
+            positions,
+            np.asarray(st["pre"]),
+            np.asarray(st["post"]),
+            edge_rule_ids=np.asarray(st_rule_id, dtype=np.int64).reshape(-1),
+            rule_names=[str(entry[0]) for entry in st_rules],
+        )
+    else:
+        velocity = _velocity_edge_delays(
+            tensor, rows, positions, np.asarray(st["pre"]), np.asarray(st["post"])
+        )
     if not velocity:
         return model
     delay_ms = np.asarray(st["delay_ms"], dtype=np.float64).reshape(-1).copy()
@@ -3003,8 +3167,12 @@ def _connection_edge_weight(conn: "InterConnection | AreaConnection", total_n: i
     sqrt(n)``) so bridged edges sit on the same magnitude scale as the rest
     of the network instead of dominating or vanishing relative to it.
     """
-    g_scale = conn.static.g_mech.get(conn.mechanism, 1.0)
-    return abs(float(conn.plastic.w_mech) * float(g_scale)) / math.sqrt(max(total_n, 1))
+    w_mech = _check_finite_real(conn.plastic.w_mech, label="PlasticParams", name="w_mech")
+    g_raw = conn.static.g_mech.get(conn.mechanism, 1.0)
+    g_scale = _check_finite_real(
+        g_raw, label="StaticParams", name=f"g_mech[{conn.mechanism!r}]"
+    )
+    return abs(w_mech * g_scale) / math.sqrt(max(total_n, 1))
 
 
 def _check_connection_mechanism_sign(
@@ -3264,6 +3432,11 @@ def _wire_connection(
             # reversal-potential term anywhere in the dynamics; this value
             # is surfaced into cfg.metadata["circuit"]["mechanisms"] for
             # inspection/provenance, never consumed by simulate().
+            if _is_bool_or_str(reversal_mV):
+                raise ValueError(
+                    f"P-023: {label} declares non-numeric reversal potential "
+                    f"{reversal_mV!r} for mechanism {conn.mechanism!r}"
+                )
             mech_params["reversal_mV"] = float(reversal_mV)
         cfg = cfg.mechanisms(name=mech_name, kind=conn.mechanism, params=mech_params)
         declared_mechanisms[mech_key] = mech_name
@@ -3530,6 +3703,11 @@ def _wire_adex_connection(
             f"{conn.mechanism!r}; the adex route needs "
             "static.reversal_potentials_mV[mechanism] on every connection"
         )
+    if _is_bool_or_str(reversal):
+        raise ValueError(
+            f"P-023: {label} declares non-numeric reversal potential "
+            f"{reversal!r} for mechanism {conn.mechanism!r}"
+        )
     try:
         reversal_mV = float(reversal)
     except (TypeError, ValueError):
@@ -3625,6 +3803,9 @@ def _velocity_edge_delays(
     positions: Any,
     edge_pre: Any,
     edge_post: Any,
+    *,
+    edge_rule_ids: Any = None,
+    rule_names: "Sequence[str] | None" = None,
 ) -> "list[tuple[str, Any, dict[int, float], float]]":
     """Per-edge geometry delays for every velocity connection in ``tensor``.
 
@@ -3662,19 +3843,36 @@ def _velocity_edge_delays(
     # per-edge maps are needed below; the callers return the model unchanged.
     def _iter_conns():
         for area in tensor.areas:
-            for ic in area.inter_connections:
-                yield _connection_label(ic, area.name, area.name), ic, area.name, area.name
-        for ac in tensor.area_connections:
+            for idx, ic in enumerate(area.inter_connections):
+                yield (
+                    _connection_label(ic, area.name, area.name),
+                    f"interconn_{area.name}_{idx}",
+                    ic,
+                    area.name,
+                    area.name,
+                )
+        for idx, ac in enumerate(tensor.area_connections):
             yield (
                 _connection_label(ac, ac.source_area, ac.target_area),
+                f"areaconn_{idx}",
                 ac,
                 ac.source_area,
                 ac.target_area,
             )
 
     conns = list(_iter_conns())
-    if not any(conn.conduction_velocity_m_per_s is not None for _, conn, _, _ in conns):
+    if not any(conn.conduction_velocity_m_per_s is not None for _, _, conn, _, _ in conns):
         return []
+    rule_ids_arr: np.ndarray | None = None
+    rule_name_to_id: dict[str, int] | None = None
+    if edge_rule_ids is not None and rule_names is not None:
+        rule_ids_arr = np.asarray(edge_rule_ids, dtype=np.int64).reshape(-1)
+        if rule_ids_arr.shape[0] != pre_ids.shape[0]:
+            raise ValueError(
+                "edge_rule_ids length must match edge count; "
+                f"got {rule_ids_arr.shape[0]} vs {pre_ids.shape[0]}"
+            )
+        rule_name_to_id = {str(name): ri for ri, name in enumerate(rule_names)}
     areas = np.array([str(r["area"]) for r in rows], dtype=object)
     layers = np.array([str(r["layer"]) for r in rows], dtype=object)
     ctypes = np.array([str(r["cell_type"]) for r in rows], dtype=object)
@@ -3701,7 +3899,7 @@ def _velocity_edge_delays(
     out: "list[tuple[str, Any, dict[int, float], float]]" = []
     claimed = np.zeros(pre_ids.shape[0], dtype=bool)
     claimed_label = np.array([""] * pre_ids.shape[0], dtype=object)
-    for label, conn, source_area, target_area in conns:
+    for label, rule_name, conn, source_area, target_area in conns:
         velocity = conn.conduction_velocity_m_per_s
         if velocity is None:
             continue
@@ -3713,6 +3911,12 @@ def _velocity_edge_delays(
             & (layers[post_idx] == conn.target_layer)
             & (ctypes[post_idx] == conn.target_neuron_type)
         )
+        if rule_ids_arr is not None and rule_name_to_id is not None:
+            rid = rule_name_to_id.get(rule_name)
+            if rid is None:
+                match = np.zeros(pre_ids.shape[0], dtype=bool)
+            else:
+                match = match & (rule_ids_arr == rid)
         idx = np.nonzero(match)[0]
         if idx.size == 0:
             raise ValueError(
@@ -3813,7 +4017,7 @@ def _tensor_pose_spec(tensor: NeuronalTensor) -> "dict[str, object] | None":
     """
     from ._construct_population import AREA_X_SPACING_MM
 
-    if all(a.pose == Pose3D() for a in tensor.areas):
+    if all(_is_identity_pose(a.pose) for a in tensor.areas):
         return None
     return {
         "order": [a.name for a in tensor.areas],
@@ -3857,7 +4061,7 @@ def _posed_wiring_positions(
             rotation_deg=float(spec["rotation_deg"]),
             translation=tuple(float(v) for v in spec["translation"]),
         )
-        if pose == Pose3D():
+        if _is_identity_pose(pose):
             continue
         idx = [i for i, name in enumerate(area_labels) if name == area_name]
         if not idx:
@@ -3867,6 +4071,19 @@ def _posed_wiring_positions(
         )
         out[idx] = _np.asarray(_apply_pose(chunk, pose))
     return jnp.asarray(out, dtype=positions.dtype)
+
+
+def _refuse_duplicate_area_names(tensor: NeuronalTensor) -> None:
+    seen: set[str] = set()
+    dups: set[str] = set()
+    for area in tensor.areas:
+        if area.name in seen:
+            dups.add(area.name)
+        seen.add(area.name)
+    if dups:
+        raise ValueError(
+            f"NeuronalTensor contains duplicate Area name(s): {sorted(dups)}"
+        )
 
 
 def neuronal_tensor_to_configuration(
@@ -3964,6 +4181,7 @@ def neuronal_tensor_to_configuration(
     """
     if not tensor.areas:
         raise ValueError("NeuronalTensor must declare at least one area to bridge")
+    _refuse_duplicate_area_names(tensor)
     # T-25: a bound trained W0 is per-edge data this bridge cannot carry;
     # bridging it would silently run declared W0. Refuse with the route that
     # verifies and realizes the trained vector exactly.
@@ -4086,10 +4304,14 @@ def neuronal_tensor_to_configuration(
     area_n_by_name: dict[str, int] = {}
     for area in tensor.areas:
         for layer in area.layers:
-            if layer.n_neurons <= 0:
+            if (
+                _is_bool_or_str(layer.n_neurons)
+                or not isinstance(layer.n_neurons, numbers.Integral)
+                or int(layer.n_neurons) <= 0
+            ):
                 raise ValueError(
                     f"Area {area.name!r} Layer {layer.name!r}: n_neurons must be "
-                    f"positive, got {layer.n_neurons!r}; a zero-neuron layer is "
+                    f"a positive integer, got {layer.n_neurons!r}; a zero-neuron layer is "
                     "refused, never promoted to one"
                 )
         layer_names = [layer.name for layer in area.layers] or ["single"]
@@ -4121,14 +4343,44 @@ def neuronal_tensor_to_configuration(
         for layer in area.layers:
             neuron_types = list(layer.neuron_types) or [NeuronType.make("E")]
             type_names = [nt.name for nt in neuron_types]
-            if all(nt.fraction is not None for nt in neuron_types):
+            if len(set(type_names)) != len(type_names):
+                seen_nt: set[str] = set()
+                dup_nt = sorted({n for n in type_names if n in seen_nt or seen_nt.add(n)})
+                raise ValueError(
+                    f"Area {area.name!r} Layer {layer.name!r}: duplicate NeuronType name(s) {dup_nt}"
+                )
+            has_frac = [nt.fraction is not None for nt in neuron_types]
+            if any(has_frac) and not all(has_frac):
+                raise ValueError(
+                    f"Area {area.name!r} Layer {layer.name!r}: partial NeuronType.fraction "
+                    "declaration (some set, some None); declare fractions on every NeuronType "
+                    "in the layer or on none"
+                )
+            if all(has_frac):
                 # Every NeuronType in this layer declares its own population
                 # fraction -- use those (normalized) instead of the even
                 # split, so a layer's declared E:I composition (e.g. the
                 # canonical column's deep-E/superficial-I gradient) survives
                 # the bridge instead of being flattened to 1/len(types).
-                raw = {nt.name: float(nt.fraction) for nt in neuron_types}
-                total = sum(raw.values()) or 1.0
+                raw: dict[str, float] = {}
+                for nt in neuron_types:
+                    fv = _check_finite_real(
+                        nt.fraction,
+                        label=f"Area {area.name!r} Layer {layer.name!r} NeuronType {nt.name!r}",
+                        name="fraction",
+                    )
+                    if fv < 0.0:
+                        raise ValueError(
+                            f"Area {area.name!r} Layer {layer.name!r} NeuronType {nt.name!r}: "
+                            f"fraction must be >= 0; got {nt.fraction!r}"
+                        )
+                    raw[nt.name] = fv
+                total = sum(raw.values())
+                if not math.isfinite(total) or total <= 0.0:
+                    raise ValueError(
+                        f"Area {area.name!r} Layer {layer.name!r}: NeuronType.fraction values "
+                        f"must sum to a positive finite number; got {total!r}"
+                    )
                 fracs = {name: v / total for name, v in raw.items()}
             else:
                 even = 1.0 / len(type_names)
@@ -4345,6 +4597,7 @@ def neuronal_tensor_to_adex_configuration(
 
     if not tensor.areas:
         raise ValueError("NeuronalTensor must declare at least one area to bridge")
+    _refuse_duplicate_area_names(tensor)
     # T-25: same as neuronal_tensor_to_configuration; this bridge cannot carry
     # a bound trained W0 and would silently run declared W0.
     if tensor.trained_w0 is not None:
@@ -4495,6 +4748,7 @@ def neuronal_tensor_to_adex2comp_configuration(
 
     if not tensor.areas:
         raise ValueError("NeuronalTensor must declare at least one area to bridge")
+    _refuse_duplicate_area_names(tensor)
     if tensor.trained_w0 is not None:
         raise ValueError(
             f"tensor {tensor.name!r} carries trained W0 (origin='trained'): "
