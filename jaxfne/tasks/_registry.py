@@ -51,9 +51,27 @@ def register_task(descriptor: TaskDescriptor, factory: TaskFactory) -> None:
                 f"task {descriptor.name!r} declares {field} {value!r}; expected an int >= 1"
             )
     gamma = descriptor.gamma
-    if not _is_real(gamma) or not (0.0 <= float(gamma) < 1.0):
+    if not _is_real(gamma):
         raise ValueError(
             f"task {descriptor.name!r} declares gamma {gamma!r}; expected a real 0 <= gamma < 1"
+        )
+    try:
+        gamma_f = float(gamma)
+    except OverflowError as exc:
+        raise ValueError(
+            f"task {descriptor.name!r} declares gamma {gamma!r}; expected a real 0 <= gamma < 1"
+        ) from exc
+    if not (0.0 <= gamma_f < 1.0):
+        raise ValueError(
+            f"task {descriptor.name!r} declares gamma {gamma!r}; expected a real 0 <= gamma < 1"
+        )
+    if not isinstance(descriptor.has_q_star, bool):
+        raise ValueError(
+            f"task {descriptor.name!r} declares has_q_star {descriptor.has_q_star!r}; expected a bool"
+        )
+    if not callable(factory):
+        raise ValueError(
+            f"task {descriptor.name!r} factory must be callable, got {factory!r}"
         )
     _REGISTRY[descriptor.name] = (descriptor, factory)
 

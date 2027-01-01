@@ -14,7 +14,9 @@ NOT constrain synaptic weights, compartment targeting, or dipole geometry.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from fractions import Fraction
 import math
+import numbers
 from typing import Any, Literal, Sequence
 
 PROVENANCE: dict[str, object] = {
@@ -438,6 +440,8 @@ def build_macaque_multi_area_columns(
     """
     from .builders import CANONICAL_Z_BANDS, Configuration
 
+    if isinstance(areas, (str, bytes, bytearray)):
+        raise TypeError("areas must be a sequence of area str, not str or bytes")
     area_list = list(areas)
     if not area_list:
         raise ValueError("areas must not be empty")
@@ -519,18 +523,51 @@ def _largest_remainder_counts(fractions: Mapping[str, float], total: int) -> dic
     if not fractions:
         raise ValueError("fractions must not be empty")
     keys = list(fractions.keys())
-    vals = [float(fractions[k]) for k in keys]
-    if not all(math.isfinite(v) for v in vals):
-        raise ValueError("fractions must be finite")
-    if any(v < 0.0 for v in vals):
-        raise ValueError("fractions must be non-negative")
+    vals: list[float] = []
+    for k in keys:
+        raw_v = fractions[k]
+        if (
+            isinstance(raw_v, (bool, str, bytes, bytearray, complex))
+            or getattr(raw_v, "ndim", 0) != 0
+            or not isinstance(raw_v, numbers.Real)
+        ):
+            raise ValueError(
+                f"fractions[{k!r}] must be a finite real scalar, got {raw_v!r}"
+            )
+        try:
+            v = float(raw_v)
+        except OverflowError as exc:
+            raise ValueError(
+                f"fractions[{k!r}] overflows float64, got {raw_v!r}"
+            ) from exc
+        if not math.isfinite(v):
+            raise ValueError("fractions must be finite")
+        if v < 0.0:
+            raise ValueError("fractions must be non-negative")
+        vals.append(v)
     if not math.isclose(sum(vals), 1.0, abs_tol=1e-9):
         raise ValueError(f"fractions must sum to 1.0, got {sum(vals)!r}")
-    raw = {k: v * total for k, v in zip(keys, vals)}
+    if total > (1 << 53):
+        fracs = [Fraction(v) for v in vals]
+        frac_sum = sum(fracs)
+        raw_frac = {k: (f * total) / frac_sum for k, f in zip(keys, fracs)}
+        counts = {k: raw_frac[k].numerator // raw_frac[k].denominator for k in keys}
+        rem = total - sum(counts.values())
+        if rem > 0:
+            order = sorted(
+                keys,
+                key=lambda k: (raw_frac[k] - counts[k], raw_frac[k]),
+                reverse=True,
+            )
+            for k in order[:rem]:
+                counts[k] += 1
+        return counts
+    val_map = dict(zip(keys, vals))
+    raw = {k: v * total for k, v in val_map.items()}
     counts = {k: int(raw[k] // 1) for k in keys}
     rem = total - sum(counts.values())
     if rem > 0:
-        order = sorted(keys, key=lambda k: (raw[k] - counts[k], fractions[k]), reverse=True)
+        order = sorted(keys, key=lambda k: (raw[k] - counts[k], val_map[k]), reverse=True)
         for k in order[:rem]:
             counts[k] += 1
     return counts

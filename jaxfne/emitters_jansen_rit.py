@@ -73,59 +73,148 @@ class JansenRitParams:
         )
 
 
+def _checked_float(name: str, value: float, requirement: str) -> float:
+    """Validate a non-bool scalar real number and convert it to finite float."""
+    if (
+        isinstance(value, (bool, np.bool_))
+        or getattr(value, "ndim", 0) != 0
+        or not isinstance(value, (int, float))
+    ):
+        raise ValueError(
+            f"jansen_rit param {name}={value!r} is not realized: it takes "
+            f"a finite real number{requirement} (bools refused, never coerced)"
+        )
+    try:
+        fval = float(value)
+    except OverflowError as exc:
+        raise ValueError(
+            f"jansen_rit param {name}={value!r} is not realized: it overflows float64"
+        ) from exc
+    if not math.isfinite(fval):
+        raise ValueError(
+            f"jansen_rit param {name}={value!r} is not realized: it takes "
+            f"a finite value{requirement}"
+        )
+    return fval
+
+
 def _checked_positive(name: str, value: float) -> float:
     """Finite value strictly above zero, refusing the rest by name."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(
-            f"jansen_rit param {name}={value!r} is not realized: it takes "
-            "a finite real number > 0 (bools refused, never coerced)"
-        )
-    if not math.isfinite(float(value)):
-        raise ValueError(
-            f"jansen_rit param {name}={value!r} is not realized: it takes "
-            "a finite value > 0"
-        )
-    if float(value) <= 0.0:
+    fval = _checked_float(name, value, " > 0")
+    if fval <= 0.0:
         raise ValueError(
             f"jansen_rit param {name}={value!r} is not realized: it takes "
             "a value > 0"
         )
-    return float(value)
+    return fval
 
 
 def _checked_nonnegative(name: str, value: float) -> float:
     """Finite value at or above zero, refusing the rest by name."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(
-            f"jansen_rit param {name}={value!r} is not realized: it takes "
-            "a finite real number >= 0 (bools refused, never coerced)"
-        )
-    if not math.isfinite(float(value)):
-        raise ValueError(
-            f"jansen_rit param {name}={value!r} is not realized: it takes "
-            "a finite value >= 0"
-        )
-    if float(value) < 0.0:
+    fval = _checked_float(name, value, " >= 0")
+    if fval < 0.0:
         raise ValueError(
             f"jansen_rit param {name}={value!r} is not realized: it takes "
             "a value >= 0"
         )
-    return float(value)
+    return fval
 
 
 def _checked_threshold(name: str, value: float) -> float:
     """Finite real number of any sign, refusing the rest by name."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    return _checked_float(name, value, "")
+
+
+def _checked_n_steps(n_steps: int) -> tuple[int, float]:
+    """Validate ``n_steps`` as a strict non-bool integer >= 1 representable in float64."""
+    if (
+        isinstance(n_steps, (bool, np.bool_))
+        or getattr(n_steps, "ndim", 0) != 0
+        or not isinstance(n_steps, (int, np.integer))
+    ):
         raise ValueError(
-            f"jansen_rit param {name}={value!r} is not realized: it takes "
-            "a finite real number (bools refused, never coerced)"
+            f"jansen_rit param n_steps={n_steps!r} is not realized: it takes "
+            "an integer >= 1 (bools refused, never coerced)"
         )
-    if not math.isfinite(float(value)):
+    steps_int = int(n_steps)
+    if steps_int < 1:
         raise ValueError(
-            f"jansen_rit param {name}={value!r} is not realized: it takes "
-            "a finite value"
+            f"jansen_rit param n_steps={n_steps!r} is not realized: it takes "
+            "an integer >= 1"
         )
-    return float(value)
+    try:
+        steps_float = float(steps_int)
+    except OverflowError as exc:
+        raise ValueError(
+            f"jansen_rit param n_steps={n_steps!r} is not realized: it overflows float64"
+        ) from exc
+    if not math.isfinite(steps_float):
+        raise ValueError(
+            f"jansen_rit param n_steps={n_steps!r} is not realized: it takes "
+            "a finite float-representable integer >= 1"
+        )
+    return steps_int, steps_float
+
+
+def _check_drive(drive: np.ndarray, steps: int) -> np.ndarray:
+    """Validate ``drive`` as a 1-D finite real numeric array of length ``steps``."""
+    if isinstance(drive, (str, bytes, bytearray)):
+        raise ValueError(
+            "jansen_rit param drive is not realized: it takes finite real numeric samples"
+        )
+    raw = np.asarray(drive)
+    if raw.dtype.kind not in ("i", "u", "f"):
+        raise ValueError(
+            f"jansen_rit param drive has dtype {raw.dtype}; it takes "
+            "finite real numeric samples (bools, strings, bytes, complex, and objects refused)"
+        )
+    try:
+        arr = np.asarray(raw, dtype=np.float64)
+    except OverflowError as exc:
+        raise ValueError(
+            "jansen_rit param drive is not realized: samples overflow float64"
+        ) from exc
+    if arr.shape != (steps,):
+        raise ValueError(
+            f"jansen_rit param drive has shape {arr.shape}; it takes "
+            f"shape ({steps},) matching n_steps"
+        )
+    if not bool(np.isfinite(arr).all()):
+        raise ValueError(
+            "jansen_rit param drive is not realized: it takes finite samples"
+        )
+    return arr
+
+
+def _check_active_dtype_finite(
+    np_dtype: type[np.floating],
+    scalars: dict[str, float],
+    products: dict[str, tuple[float, float]],
+    arr: np.ndarray,
+) -> np.ndarray:
+    """Check scalars, key RHS products, and drive stay finite in the active JAX dtype."""
+    dtype_name = np_dtype.__name__
+    for name, val in scalars.items():
+        with np.errstate(over="ignore"):
+            cast_val = np_dtype(val)
+        if not bool(np.isfinite(cast_val)):
+            raise ValueError(
+                f"jansen_rit param {name}={val!r} is not finite in active dtype {dtype_name}"
+            )
+    for label, (lhs, rhs) in products.items():
+        with np.errstate(over="ignore"):
+            prod = np_dtype(lhs) * np_dtype(rhs)
+        if not bool(np.isfinite(prod)):
+            raise ValueError(
+                f"jansen_rit product {label} is not finite in active dtype {dtype_name}"
+            )
+    with np.errstate(over="ignore"):
+        arr_cast = np.asarray(arr, dtype=np_dtype)
+    if not bool(np.isfinite(arr_cast).all()):
+        raise ValueError(
+            f"jansen_rit param drive is not finite in active dtype {dtype_name}"
+        )
+    return arr_cast
 
 
 def _check_jansen_rit_scalars(
@@ -158,17 +247,8 @@ def _check_jansen_rit_scalars(
         "r": _checked_positive("r", r),
         "dt": _checked_positive("dt", dt),
     }
-    if isinstance(n_steps, bool) or not isinstance(n_steps, (int, np.integer)):
-        raise ValueError(
-            f"jansen_rit param n_steps={n_steps!r} is not realized: it takes "
-            "an integer >= 1 (bools refused, never coerced)"
-        )
-    if int(n_steps) < 1:
-        raise ValueError(
-            f"jansen_rit param n_steps={n_steps!r} is not realized: it takes "
-            "an integer >= 1"
-        )
-    out["n_steps"] = float(int(n_steps))
+    _, steps_float = _checked_n_steps(n_steps)
+    out["n_steps"] = steps_float
     return out
 
 
@@ -199,17 +279,8 @@ def check_jansen_rit_params(
     out = _check_jansen_rit_scalars(
         A, B, a, b, C1, C2, C3, C4, e0, v0, r, dt, n_steps
     )
-    steps = int(n_steps) if not isinstance(n_steps, bool) else -1
-    arr = np.asarray(drive, dtype=np.float64)
-    if arr.shape != (steps,):
-        raise ValueError(
-            f"jansen_rit param drive has shape {arr.shape}; it takes "
-            f"shape ({steps},) matching n_steps"
-        )
-    if not bool(np.isfinite(arr).all()):
-        raise ValueError(
-            "jansen_rit param drive is not realized: it takes finite samples"
-        )
+    steps = int(n_steps)
+    _check_drive(drive, steps)
     return out
 
 
@@ -362,9 +433,19 @@ def simulate_jansen_rit(
         spec["e0"], spec["v0"], spec["r"],
     )
 
+    np_dtype = np.float64 if jax.config.jax_enable_x64 else np.float32
     jdtype = jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    arr = _check_drive(drive, int(n_steps))
+    scalars = {k: v for k, v in spec.items() if k != "n_steps"}
+    products = {
+        "A*a": (spec["A"], spec["a"]),
+        "a*a": (spec["a"], spec["a"]),
+        "B*b": (spec["B"], spec["b"]),
+        "b*b": (spec["b"], spec["b"]),
+    }
+    arr_cast = _check_active_dtype_finite(np_dtype, scalars, products, arr)
     y_init = jnp.zeros((6,), dtype=jdtype)
-    p_arr = jnp.asarray(np.asarray(drive, dtype=np.float64), dtype=jdtype)
+    p_arr = jnp.asarray(arr_cast, dtype=jdtype)
     y = np.asarray(_jansen_rit_scan(y_init, p_arr, step_dt, *spec_tuple), dtype=np.float64)
     return {"y": y, "eeg": y[:, 1] - y[:, 2]}
 
@@ -401,29 +482,17 @@ def simulate_linear_kernel(
     gain = _checked_positive("A", A)
     rate = _checked_positive("a", a)
     step = _checked_positive("dt", dt)
-    if isinstance(n_steps, bool) or not isinstance(n_steps, (int, np.integer)):
-        raise ValueError(
-            f"jansen_rit param n_steps={n_steps!r} is not realized: it takes "
-            "an integer >= 1 (bools refused, never coerced)"
-        )
-    steps = int(n_steps)
-    if steps < 1:
-        raise ValueError(
-            f"jansen_rit param n_steps={n_steps!r} is not realized: it takes "
-            "an integer >= 1"
-        )
-    arr = np.asarray(drive, dtype=np.float64)
-    if arr.shape != (steps,):
-        raise ValueError(
-            f"jansen_rit param drive has shape {arr.shape}; it takes "
-            f"shape ({steps},) matching n_steps"
-        )
-    if not bool(np.isfinite(arr).all()):
-        raise ValueError(
-            "jansen_rit param drive is not realized: it takes finite samples"
-        )
+    steps, _ = _checked_n_steps(n_steps)
+    arr = _check_drive(drive, steps)
 
+    np_dtype = np.float64 if jax.config.jax_enable_x64 else np.float32
     jdtype = jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    arr_cast = _check_active_dtype_finite(
+        np_dtype,
+        {"A": gain, "a": rate, "dt": step},
+        {"A*a": (gain, rate), "a*a": (rate, rate)},
+        arr,
+    )
     s_init = jnp.zeros((2,), dtype=jdtype)
-    u_arr = jnp.asarray(arr, dtype=jdtype)
+    u_arr = jnp.asarray(arr_cast, dtype=jdtype)
     return {"y": np.asarray(_linear_kernel_scan(s_init, u_arr, step, gain, rate), dtype=np.float64)}

@@ -411,6 +411,48 @@ def test_unknown_pair_and_bad_distance_are_refused():
         b.connection_probability("e2", "e2", np.nan)
 
 
+def test_billeh_pair_requires_str_keys():
+    class _FakeStr:
+        def __str__(self):
+            return "e2"
+
+    for bad in (_FakeStr(), b"e2", bytearray(b"e2"), 123, None, True):
+        with pytest.raises(ValueError, match="str"):
+            b.peak_probability(bad, "e2")
+        with pytest.raises(ValueError, match="str"):
+            b.connection_probability("e2", bad, 0.0)
+
+
+def test_billeh_distance_rejects_non_numeric_and_handles_huge_finite_without_warning():
+    import warnings
+    import jax.numpy as jnp
+
+    bad_r = [
+        True,
+        False,
+        np.bool_(True),
+        jnp.bool_(True),
+        np.array(True),
+        10**400,
+        1 + 2j,
+        "12.0",
+        b"12",
+        bytearray(b"12"),
+        np.array("12.0"),
+        np.array(b"12"),
+        np.array(12.0, dtype=object),
+    ]
+    for r in bad_r:
+        with pytest.raises(ValueError, match="r_um"):
+            b.connection_probability("e2", "e2", r)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        out = b.connection_probability("e2", "e2", np.array([1e200, 1e308]))
+    assert not caught, f"unexpected RuntimeWarning: {[str(w.message) for w in caught]}"
+    np.testing.assert_array_equal(out, np.array([0.0, 0.0]))
+
+
 # --- Consolidated from tests/test_w7_dense_nxn_inventory.py ---
 
 

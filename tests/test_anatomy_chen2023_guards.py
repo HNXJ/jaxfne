@@ -102,3 +102,44 @@ def test_low_largest_remainder_validates_inputs() -> None:
         _largest_remainder_counts({"A": 0.5, "B": 0.5}, -1)
     with pytest.raises(ValueError, match="total"):
         _largest_remainder_counts({"A": 0.5, "B": 0.5}, True)
+
+
+def test_largest_remainder_rejects_bad_fraction_scalars_and_handles_huge_total() -> None:
+    import jax.numpy as jnp
+    import numpy as np
+
+    bad_vals = [
+        True,
+        False,
+        np.bool_(True),
+        jnp.bool_(True),
+        np.array(True),
+        np.array([1.0]),
+        10**400,
+        1 + 2j,
+        "0.5",
+        b"12",
+        bytearray(b"12"),
+        np.array("0.5"),
+        np.array(b"0.5"),
+        np.array(0.5, dtype=object),
+    ]
+    for bad in bad_vals:
+        with pytest.raises(ValueError):
+            _largest_remainder_counts({"A": bad, "B": 0.5}, 10)
+
+    huge_total = 10**400
+    counts = _largest_remainder_counts({"A": 1.0 / 3.0, "B": 2.0 / 3.0}, huge_total)
+    assert sum(counts.values()) == huge_total
+    assert all(isinstance(v, int) and v >= 0 for v in counts.values())
+
+    # Sum slightly off 1.0 within abs_tol=1e-9 still sums to total exactly.
+    near_total = 10**20
+    counts2 = _largest_remainder_counts({"A": 0.5, "B": 0.5 + 1e-10}, near_total)
+    assert sum(counts2.values()) == near_total
+
+
+def test_build_macaque_multi_area_columns_rejects_str_bytes_bytearray() -> None:
+    for bad in ("V1", b"V1", bytearray(b"V1")):
+        with pytest.raises(TypeError):
+            build_macaque_multi_area_columns(bad)  # type: ignore[arg-type]
