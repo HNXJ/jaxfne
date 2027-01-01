@@ -1,7 +1,7 @@
 # Figure lock (9F): pip freeze --exclude-editable of the Release CI publication job, run 40444082095
 # (430d2ce3, Python 3.11, ubuntu-latest). The publication job installs with it as constraints and
 # checks that its own freeze equals it. Regenerate from a passing run's figure-env-freeze artifact.
-# ruff bumped to 0.17.6 on 2026-12-03 to match pyproject.toml (bumped in 2bf53075, PR #137; following Hamm's 2026-11-06 standing ruling; ruff has no dependencies).
+# ruff bumped to 0.17.8 on 2027-01-01 to match pyproject.toml (PR #159; following Hamm's 2026-11-06 standing ruling; ruff has no dependencies).
 # PyYAML==6.0.3 added by hand on 2026-11-04: the dev extra installs it (PR #121 freeze; no dependencies).
 # Markdown==3.11.2 added by hand on 2026-11-04: the viz extra installs it for the manuscript builder (no dependencies).
 # filelock==4.7.0 added by hand on 2026-12-28: the dev extra installs it (freeze of run 52389580138; no dependencies).
@@ -87,7 +87,7 @@ referencing==0.37.0
 reportlab==5.1.0
 rpds-py==2026.9.1
 ruamel.yaml==0.19.1
-ruff==0.17.6
+ruff==0.17.8
 scipy==1.17.1
 simplejson==4.2.0
 six==1.17.0
