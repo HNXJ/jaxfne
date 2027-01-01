@@ -12,6 +12,8 @@ reverse), which is what keeps this split acyclic.
 from __future__ import annotations
 
 import hashlib
+import math
+import numbers
 import warnings
 from dataclasses import replace
 from typing import Any, Mapping, Sequence
@@ -41,6 +43,57 @@ def _interarea_layer_set(name: str) -> set[str]:
     return set(superficial) if name in superficial else {name}
 
 
+def _require_nonneg_int_seed(value: Any, label: str) -> int:
+    """Validate a seed is a non-bool integer >= 0."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Integral):
+        raise ValueError(f"{label} must be a non-negative integer; got {value!r}")
+    seed = int(value)
+    if seed < 0:
+        raise ValueError(f"{label} must be a non-negative integer; got {value!r}")
+    return seed
+
+
+def _require_finite_prob(value: Any, label: str) -> float:
+    """Validate a probability is a finite non-bool real number in [0, 1]."""
+    if isinstance(value, bool) or isinstance(value, numbers.Complex) and not isinstance(value, numbers.Real):
+        raise ValueError(f"{label} must be a real number in [0, 1]; got {value!r}")
+    try:
+        p = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{label} must be a real number in [0, 1]; got {value!r}") from exc
+    if not math.isfinite(p) or p < 0.0 or p > 1.0:
+        raise ValueError(f"{label} must be finite and in [0, 1]; got {value!r}")
+    return p
+
+
+def _require_finite_real(value: Any, label: str) -> float:
+    """Validate a scalar is a finite non-bool real number."""
+    if isinstance(value, bool) or isinstance(value, numbers.Complex) and not isinstance(value, numbers.Real):
+        raise ValueError(f"{label} must be a finite real number; got {value!r}")
+    try:
+        val = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{label} must be a finite real number; got {value!r}") from exc
+    if not math.isfinite(val):
+        raise ValueError(f"{label} must be finite; got {value!r}")
+    return val
+
+
+def _require_weight_range(value: Any, label: str) -> tuple[float, float]:
+    """Validate a (lo, hi) weight range has two finite non-bool endpoints with lo <= hi."""
+    try:
+        items = tuple(value)
+    except TypeError as exc:
+        raise ValueError(f"{label} must be a (lo, hi) pair; got {value!r}") from exc
+    if len(items) != 2:
+        raise ValueError(f"{label} must be a (lo, hi) pair; got {value!r}")
+    lo = _require_finite_real(items[0], f"{label}[0]")
+    hi = _require_finite_real(items[1], f"{label}[1]")
+    if lo > hi:
+        raise ValueError(f"{label} must satisfy lo <= hi; got ({lo}, {hi})")
+    return lo, hi
+
+
 def _interarea_W(
     spec: Mapping[str, Any],
     area_labels: Sequence[str],
@@ -64,19 +117,39 @@ def _interarea_W(
     dst_area = str(spec.get("target_area", "V4"))
     l2l = spec.get("layer_to_layer_map")
     if l2l:
-        pairs = [(str(s), str(t)) for s, t in dict(l2l).items()]
+        if isinstance(l2l, Mapping):
+            raw_pairs = list(l2l.items())
+        else:
+            raw_pairs = list(l2l)
+        pairs: list[tuple[str, str]] = []
+        seen_src: set[str] = set()
+        for entry in raw_pairs:
+            s, t = entry
+            s_name, t_name = str(s), str(t)
+            if s_name in seen_src:
+                raise ValueError(
+                    f"interarea layer_to_layer_map has duplicate source key {s_name!r}"
+                )
+            seen_src.add(s_name)
+            pairs.append((s_name, t_name))
     else:
         # Anatomical routing. "L2/3" resolves area-locally to "L2/3" on merged
         # columns and "L2"+"L3" on split columns, so one feedforward pair suffices.
         pairs = [("L2/3", "L4"), ("L6", "L1"), ("L6", "L5")]
     p_ff = spec.get("p_feedforward")
-    p_ff = 0.3 if p_ff is None else float(p_ff)
+    p_ff = 0.3 if p_ff is None else _require_finite_prob(p_ff, "interarea p_feedforward")
     p_fb = spec.get("p_feedback")
-    p_fb = 0.2 if p_fb is None else float(p_fb)
-    ff_range = tuple(spec.get("feedforward_weight_range") or (0.5, 2.0))
-    fb_range = tuple(spec.get("feedback_weight_range") or (0.3, 1.5))
-    seed = spec.get("seed")
-    seed = int(seed) if seed is not None else int(default_seed)
+    p_fb = 0.2 if p_fb is None else _require_finite_prob(p_fb, "interarea p_feedback")
+    ff_raw = spec.get("feedforward_weight_range")
+    ff_range = (0.5, 2.0) if not ff_raw else _require_weight_range(ff_raw, "interarea feedforward_weight_range")
+    fb_raw = spec.get("feedback_weight_range")
+    fb_range = (0.3, 1.5) if not fb_raw else _require_weight_range(fb_raw, "interarea feedback_weight_range")
+    seed_raw = spec.get("seed")
+    seed = (
+        _require_nonneg_int_seed(seed_raw, "interarea seed")
+        if seed_raw is not None
+        else _require_nonneg_int_seed(default_seed, "interarea default_seed")
+    )
     key = jax.random.PRNGKey(seed + 7777)
     inv_sqrt = 1.0 / jnp.sqrt(jnp.asarray(max(n, 1), dtype=jdtype))
     Wadd = jnp.zeros((n, n), dtype=jdtype)
@@ -206,8 +279,12 @@ def _apply_edge_sign_policy(sign_str, magnitude, pre_idx, sign_intrinsic):
         return magnitude
     elif sign_str == "inhibitory":
         return -magnitude
-    else:  # "signed" or unset -> presynaptic intrinsic sign
+    elif sign_str is None or sign_str == "signed":
         return magnitude * _np.asarray(sign_intrinsic)[pre_idx]
+    raise ValueError(
+        f"connection rule sign must be 'excitatory', 'inhibitory', 'signed', or None; "
+        f"got {sign_str!r}"
+    )
 
 
 def _compile_connection_rules(
@@ -229,6 +306,7 @@ def _compile_connection_rules(
     is the target edge fraction (1.0 = full, 0.0 = none; default 1.0), realized
     per pair by Bernoulli inclusion, and ``sampling`` selects the large-rule
     regime: ``"density"`` (default) falls back to approximate binomial sampling
+    with replacement (may produce duplicate/multiedge pairs)
     past :data:`_CONNECTIONS_EXACT_PRODUCT_CAP` candidates, while
     ``"bernoulli"`` stays exact at any scale via chunked per-pair draws (no
     approximate fallback, no warning). ``weight`` is the native edge magnitude
@@ -258,6 +336,7 @@ def _compile_connection_rules(
     """
     import numpy as _np
 
+    base_seed = _require_nonneg_int_seed(default_seed, "connection default_seed")
     sign_np = _np.asarray(sign, dtype=_np.float64)
     sqrt_n = float(max(n, 1)) ** 0.5
     pre_all, post_all, w_all = [], [], []
@@ -266,24 +345,35 @@ def _compile_connection_rules(
     for ri, rule in enumerate(rules):
         src = rule.get("source", {}) or {}
         tgt = rule.get("target", {}) or {}
+        rule_name = rule.get("name")
         rule_delay_ms = rule.get("delay_ms")
-        if rule_delay_ms is not None and dt_ms is None:
-            raise ValueError(
-                f"connection rule {rule.get('name')!r} declares delay_ms but no dt_ms "
-                "is known at construction; a delay cannot be realized to steps "
-                "without its timestep"
-            )
         # Validated before any skip, so an empty or p <= 0 rule cannot carry a bad value.
+        rule_delay_steps = 0
+        if rule_delay_ms is not None:
+            if dt_ms is None:
+                raise ValueError(
+                    f"connection rule {rule_name!r} declares delay_ms but no dt_ms "
+                    "is known at construction; a delay cannot be realized to steps "
+                    "without its timestep"
+                )
+            if isinstance(rule_delay_ms, bool):
+                raise ValueError(
+                    f"connection rule {rule_name!r} delay_ms must be a number in ms; "
+                    f"got {rule_delay_ms!r}"
+                )
+            from .connectivity import delay_steps_from_ms as _delay_steps_from_ms
+
+            rule_delay_steps = int(_delay_steps_from_ms(rule_delay_ms, dt_ms))
         sampling = rule.get("sampling")
         sampling = "density" if sampling is None else sampling
         if not isinstance(sampling, str) or sampling not in ("density", "bernoulli"):
             raise ValueError(
-                f"connection rule {rule.get('name')!r} sampling must be 'density' "
+                f"connection rule {rule_name!r} sampling must be 'density' "
                 f"or 'bernoulli'; got {sampling!r}"
             )
         if rule.get("stream") is not None:
             raise ValueError(
-                f"connection rule {rule.get('name')!r} declares stream={rule['stream']!r}; drop "
+                f"connection rule {rule_name!r} declares stream={rule['stream']!r}; drop "
                 "stream. This sign-only compiler, which also serves connect(), draws from the "
                 "rule's seed and would ignore it; a Configuration rule is keyed by stream only "
                 "with a resolvable mechanism="
@@ -294,7 +384,7 @@ def _compile_connection_rules(
             or rule.get("weight_range") is not None
         ):
             raise ValueError(
-                f"connection rule {rule.get('name')!r} declares a per-edge spread "
+                f"connection rule {rule_name!r} declares a per-edge spread "
                 f"(weight_std={rule.get('weight_std')!r}, "
                 f"delay_std_ms={rule.get('delay_std_ms')!r}, "
                 f"weight_range={rule.get('weight_range')!r}) but no resolvable "
@@ -302,25 +392,37 @@ def _compile_connection_rules(
                 "declare a resolvable mechanism= so the mechanism-aware "
                 "compiler draws the spread"
             )
+        p_raw = rule.get("probability")
+        p = (
+            1.0
+            if p_raw is None
+            else _require_finite_prob(p_raw, f"connection rule {rule_name!r} probability")
+        )
+        w_spec = rule.get("weight")
+        w_mag = (
+            (1.0 / sqrt_n)
+            if w_spec is None
+            else _require_finite_real(w_spec, f"connection rule {rule_name!r} weight")
+        )
+        rseed_raw = rule.get("seed")
+        rseed = (
+            _require_nonneg_int_seed(rseed_raw, f"connection rule {rule_name!r} seed")
+            if rseed_raw is not None
+            else (base_seed + 7919 * (ri + 1))
+        )
         pre_idx = _np.where(
             _connection_selector_mask(
                 src, area_labels, layer_labels, cell_labels, model_labels,
-                label=f"{rule.get('name')}.source")
+                label=f"{rule_name}.source")
         )[0]
         post_idx = _np.where(
             _connection_selector_mask(
                 tgt, area_labels, layer_labels, cell_labels, model_labels,
-                label=f"{rule.get('name')}.target")
+                label=f"{rule_name}.target")
         )[0]
-        p = rule.get("probability")
-        p = 1.0 if p is None else float(p)
         if pre_idx.size == 0 or post_idx.size == 0 or p <= 0.0:
             counts.append(0)
             continue
-        w_spec = rule.get("weight")
-        w_mag = (1.0 / sqrt_n) if w_spec is None else float(w_spec)
-        rseed = rule.get("seed")
-        rseed = int(rseed) if rseed is not None else (int(default_seed) + 7919 * (ri + 1))
         rng = _np.random.default_rng(rseed)
 
         n_cand = int(pre_idx.size) * int(post_idx.size)
@@ -364,9 +466,11 @@ def _compile_connection_rules(
             import warnings as _warnings
 
             _warnings.warn(
-                f"connection rule {rule.get('name')!r} has {n_cand} candidate pairs "
-                f"(> {_CONNECTIONS_EXACT_PRODUCT_CAP}); using binomial sampling instead of "
-                "the exact product (add area/layer/cell_type selectors to narrow it).",
+                f"connection rule {rule_name!r} has {n_cand} candidate pairs "
+                f"(> {_CONNECTIONS_EXACT_PRODUCT_CAP}); using binomial sampling with "
+                "replacement instead of the exact product (may produce duplicate/multiedge "
+                "pairs; use sampling='bernoulli' or add area/layer/cell_type selectors "
+                "for exact simple graphs).",
                 RuntimeWarning,
                 stacklevel=2,
             )
@@ -384,13 +488,7 @@ def _compile_connection_rules(
         pre_all.append(pre_g)
         post_all.append(post_g)
         w_all.append(wv)
-        if rule_delay_ms is None:
-            dsteps_all.extend([0] * int(pre_g.size))
-        else:
-            from .connectivity import delay_steps_from_ms as _delay_steps_from_ms
-
-            _steps = _delay_steps_from_ms(float(rule_delay_ms), float(dt_ms))
-            dsteps_all.extend([int(_steps)] * int(pre_g.size))
+        dsteps_all.extend([rule_delay_steps] * int(pre_g.size))
         counts.append(int(pre_g.size))
 
     if not pre_all:
@@ -556,7 +654,7 @@ def _concat_edge_lists(
     *,
     presynaptic_sign=None,
 ) -> "EdgeList":
-    """Concatenate two EdgeLists (preserving the first's calibration status)."""
+    """Concatenate two EdgeLists (reconciling calibration status across non-empty inputs)."""
     from ._edge_class_storage import (
         materialize_edge_list_arrays,
         try_compact_edge_list_class_storage,
@@ -564,13 +662,20 @@ def _concat_edge_lists(
 
     a_full = materialize_edge_list_arrays(a, presynaptic_sign=presynaptic_sign)
     b_full = materialize_edge_list_arrays(b, presynaptic_sign=presynaptic_sign)
+    non_empty_statuses = [el.source_calibration_status for el in (a, b) if el.n_edges > 0]
+    if not non_empty_statuses:
+        source_cal = a.source_calibration_status
+    elif len(set(non_empty_statuses)) == 1:
+        source_cal = non_empty_statuses[0]
+    else:
+        source_cal = "mixed_uncalibrated_proxy"
     combined = EdgeList(
         pre=jnp.concatenate([a_full.pre, b_full.pre]),
         post=jnp.concatenate([a_full.post, b_full.post]),
-        weight=jnp.concatenate([a_full.weight, b_full.weight]),
+        weight=jnp.concatenate([a_full.weight, b_full.weight.astype(a_full.weight.dtype)]),
         receptor_index=jnp.concatenate([a_full.receptor_index, b_full.receptor_index]),
         tau_ms=jnp.concatenate([a_full.tau_ms, b_full.tau_ms.astype(a_full.tau_ms.dtype)]),
-        source_calibration_status=a.source_calibration_status,
+        source_calibration_status=source_cal,
         delay_steps=jnp.concatenate([a_full.delay_steps, b_full.delay_steps.astype(jnp.int32)]),
     )
     return try_compact_edge_list_class_storage(combined)
@@ -780,9 +885,16 @@ def _connect_merge_edges(models: "tuple[Model, ...]", offsets: Any, jdtype: Any)
     Members couple ONLY through explicit cross-model edges (no spurious
     cross-recurrence -- the sparse realization of a block-diagonal W).
     """
+    import numpy as _np
+    from ._edge_class_storage import materialize_edge_list_arrays
+
     merged_edges = _empty_edge_list(jdtype)
     for k, m in enumerate(models):
         el = _model_edge_list(m, jdtype)
+        # Materialize with each member's own presynaptic sign before offsetting pre/post.
+        el = materialize_edge_list_arrays(
+            el, presynaptic_sign=_np.asarray(m.params["emitter"].sign)
+        )
         off = int(offsets[k])
         el = replace(el, pre=el.pre + off, post=el.post + off)
         merged_edges = _concat_edge_lists(merged_edges, el)
@@ -791,6 +903,8 @@ def _connect_merge_edges(models: "tuple[Model, ...]", offsets: Any, jdtype: Any)
 
 def _connect_merge_positions(models: "tuple[Model, ...]", layout: str, jdtype: Any) -> "jax.Array":
     """``connect()`` stage: merged positions (offset_x keeps columns spatially distinct)."""
+    if layout not in ("offset_x", "keep"):
+        raise ValueError(f"connect() layout must be 'offset_x' or 'keep'; got {layout!r}")
     pos_parts: list[jax.Array] = []
     xcursor = 0.0
     for m in models:
@@ -949,19 +1063,37 @@ def _connect_merge_cfg(
             [int(c) for c in member_edge_counts] if member_edge_counts else None
         ),
     }
-    if edges:
-        circuit = {**md.get("circuit", {})}
-        conns = list(circuit.get("connections", []))
-        for i, rule in enumerate(edges):
-            c = int(cross_counts[i]) if i < len(cross_counts) else 0
-            conns.append(
-                {
-                    **dict(rule),
-                    "scope": "cross_model",
-                    "status": "compiled" if c > 0 else "compiled_no_matching_edges",
-                    "compiled_n_edges": c,
-                }
+    existing_circuit = md.get("circuit")
+    existing_conns = (
+        list(existing_circuit.get("connections", []))
+        if isinstance(existing_circuit, dict)
+        else []
+    )
+    has_inherited_cross = any(
+        isinstance(r, dict) and r.get("scope") == "cross_model" for r in existing_conns
+    )
+    if edges or has_inherited_cross:
+        circuit = {**existing_circuit} if isinstance(existing_circuit, dict) else {}
+        # Nested-ensemble cross rules already live inside the member's edge_list slice.
+        conns = [
+            (
+                {**r, "scope": "member_ensemble"}
+                if isinstance(r, dict) and r.get("scope") == "cross_model"
+                else r
             )
+            for r in existing_conns
+        ]
+        if edges:
+            for i, rule in enumerate(edges):
+                c = int(cross_counts[i]) if i < len(cross_counts) else 0
+                conns.append(
+                    {
+                        **dict(rule),
+                        "scope": "cross_model",
+                        "status": "compiled" if c > 0 else "compiled_no_matching_edges",
+                        "compiled_n_edges": c,
+                    }
+                )
         circuit["connections"] = conns
         md["circuit"] = circuit
     return replace(cfg2, metadata=md)
@@ -1185,7 +1317,7 @@ def connect(
     }
     # P-066: members carry mm z plus their height, or neither. Mixing them would put
     # relative and mm depth in one position array, so refuse it.
-    has_height = ["column_height_mm" in m.params for m in models]
+    has_height = [m.params.get("column_height_mm") is not None for m in models]
     if any(has_height):
         if not all(has_height):
             raise ValueError("connect: refusing to merge laminar (mm z) and non-laminar member models")
