@@ -139,8 +139,8 @@ def register_macro_bridge_rule(
         )
         w_fb = jnp.asarray(p["w_fb"], dtype=dtype)
         zero_w = w_fb == jnp.asarray(0.0, dtype=dtype)
-        safe_fb = jnp.where(zero_w, jnp.asarray(0.0, dtype=dtype), fb_raw)
-        target_bias = jnp.where(zero_w, jnp.asarray(0.0, dtype=dtype), w_fb * safe_fb)
+        safe_fb = jnp.where(zero_w & ~jnp.isfinite(fb_raw), jnp.asarray(0.0, dtype=dtype), fb_raw)
+        target_bias = w_fb * safe_fb
         jb = (target_bias - prev_bias) * t_mask_arr
         next_phase = (phase + 1) % macro_stride
 

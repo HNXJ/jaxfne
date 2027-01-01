@@ -201,11 +201,11 @@ def test_macro_bridge_wraps_without_freeze_or_step0_reset() -> None:
 
 
 def test_macro_bridge_zero_w_fb_double_where_ad_safe() -> None:
-    def _step_fn(st, inp, dt_ms, p):
+    def _step_inf(st, inp, dt_ms, p):
         return st, {"y": jnp.asarray(jnp.inf, dtype=st.dtype)}
 
     desc, rule_fn = _get_or_register_bridge(
-        "_guard_macro_ad_zero_w", _step_fn, n_macro_state=1, delay_steps=0, macro_stride=1
+        "_guard_macro_ad_zero_w", _step_inf, n_macro_state=1, delay_steps=0, macro_stride=1
     )
     aux0 = jnp.zeros((len(desc.aux_coords),), dtype=jnp.float32)
 
@@ -218,6 +218,31 @@ def test_macro_bridge_zero_w_fb_double_where_ad_safe() -> None:
     assert float(val) == 0.0
     assert bool(jnp.isfinite(grad))
     assert float(grad) == 0.0
+
+    # Finite macro output must preserve exact d(target_bias)/d(w_fb) = fb_raw * sum(t_mask) at w_fb == 0.0.
+    y_fin = jnp.float32(3.5)
+
+    def _step_fin(st, inp, dt_ms, p):
+        return st, {"y": y_fin}
+
+    desc_f, rule_fn_f = _get_or_register_bridge(
+        "_guard_macro_ad_zero_w_fin", _step_fin, n_macro_state=1, delay_steps=0, macro_stride=1
+    )
+    aux0_f = jnp.zeros((len(desc_f.aux_coords),), dtype=jnp.float32)
+    t_mask = jnp.array([1.0, 0.25], dtype=jnp.float32)
+
+    def _loss_fin(w_fb):
+        ctx = _make_ctx(
+            aux=aux0_f,
+            dt=0.5,
+            rule_params={**desc_f.default_params, "w_fb": w_fb, "target_mask": t_mask},
+        )
+        upd = rule_fn_f(ctx)
+        return jnp.sum(upd.j_theta["drive_bias"])
+
+    val_f, grad_f = jax.value_and_grad(_loss_fin)(jnp.float32(0.0))
+    assert float(val_f) == 0.0
+    assert float(grad_f) == pytest.approx(float(y_fin * jnp.sum(t_mask)), rel=1e-6)
 
 
 # --- PCL STDP ---
