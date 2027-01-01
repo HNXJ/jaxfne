@@ -46,6 +46,33 @@ def test_c04_batched_vs_serial_parity_across_scalar_parameters(parameter):
         assert np.isclose(hs["score"], hb["score"], rtol=1e-6, atol=1e-6)
 
 
+def test_c04_random_search_batched_vs_serial_parity():
+    model = _dense_model(16)
+    obj = jtfne.objective().loss("rate_loss", target=12.0, metric="spike_rate_hz_mean")
+    sim = jtfne.Simulation(duration_ms=20.0, dt_ms=0.2, seed=3)
+
+    res_serial = model.tune(
+        obj, optimizer="RANDOM_SEARCH", steps=6, seed=7, simulation=sim, parameter="drive_gain"
+    )
+    res_batch = model.tune(
+        obj,
+        optimizer="RANDOM_SEARCH",
+        steps=6,
+        seed=7,
+        simulation=sim,
+        parameter="drive_gain",
+        batch_candidates=True,
+    )
+    assert res_serial.summary["candidate_batch_mode"] == "serial"
+    assert res_batch.summary["candidate_batch_mode"] == "jax_vmap"
+    assert res_batch.summary["best_parameter_value"] == res_serial.summary["best_parameter_value"]
+    assert np.isclose(res_batch.best_score, res_serial.best_score, rtol=1e-6, atol=1e-6)
+    for hs, hb in zip(res_serial.summary["candidate_history"], res_batch.summary["candidate_history"], strict=True):
+        assert hs["candidate_value"] == hb["candidate_value"]
+        assert hs["all_gates_pass"] == hb["all_gates_pass"]
+        assert np.isclose(hs["score"], hb["score"], rtol=1e-6, atol=1e-6)
+
+
 def test_c04_seed_and_candidate_order_invariance():
     model = _dense_model(12)
     obj = jtfne.objective().loss("rate_loss", target=10.0, metric="spike_rate_hz_mean")
