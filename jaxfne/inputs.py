@@ -96,8 +96,8 @@ class XSource:
             raise ValueError(f"XSource unit must be a non-empty string; got {self.unit!r}")
         if self.n_neurons is not None and (
             isinstance(self.n_neurons, bool)
-            or not isinstance(self.n_neurons, int)
-            or self.n_neurons < 1
+            or not isinstance(self.n_neurons, numbers.Integral)
+            or int(self.n_neurons) < 1
         ):
             raise ValueError(
                 f"XSource({kind}) n_neurons={self.n_neurons!r} takes an int >= 1"
@@ -120,7 +120,7 @@ class XSource:
             raise ValueError(
                 f"poisson XSource unit {self.unit!r} is not realized: expected {_POISSON_UNIT!r}"
             )
-        if isinstance(self.seed, bool) or not isinstance(self.seed, int):
+        if isinstance(self.seed, bool) or not isinstance(self.seed, numbers.Integral):
             raise ValueError(f"poisson XSource seed must be an int; got {self.seed!r}")
         schedule = self.schedule
         if schedule is None:
@@ -150,6 +150,11 @@ class XSource:
             raise ValueError(
                 f"poisson XSource schedule {schedule!r} is not realized: 'amplitude' "
                 "carries the current-route mapping, alone or with 'counts'"
+            )
+        if "counts" in table and "amplitude" not in table:
+            raise ValueError(
+                f"poisson XSource schedule {schedule!r} is not realized: 'counts' "
+                "requires 'amplitude' (current-route mapping)"
             )
         if "counts" in table:
             counts = table["counts"]
@@ -223,6 +228,11 @@ class XSource:
         if "rate_schedule_hz" in table:
             _validate_rate_schedule_tuple(table["rate_schedule_hz"])
         window = [k for k in keys if k in _POISSON_WINDOW_KEYS]
+        if window and not adex_keys:
+            raise ValueError(
+                f"poisson XSource schedule {schedule!r} is not realized: window keys "
+                f"{window!r} require {list(_POISSON_ADEX_SCHEDULE_KEYS)}"
+            )
         if window and set(window) != set(_POISSON_WINDOW_KEYS):
             raise ValueError(
                 f"poisson XSource schedule {schedule!r} declares one window bound without "
@@ -274,11 +284,7 @@ class XSource:
                 if isinstance(v, bool):
                     safe[str(k)] = v
                 elif isinstance(v, numbers.Real):
-                    safe[str(k)] = float(v) if isinstance(v, float) or "." in repr(v) or "e" in repr(v).lower() else v
-                    if isinstance(safe[str(k)], float):
-                        pass
-                    else:
-                        safe[str(k)] = int(v)
+                    safe[str(k)] = int(v) if isinstance(v, numbers.Integral) else float(v)
                 elif k == "rate_schedule_hz" and isinstance(v, tuple):
                     safe[str(k)] = {sk: sv for sk, sv in v}
                 else:
@@ -317,18 +323,26 @@ def baseline_drive_entries(
     construction, which sees the built labels.
     """
     spec = (metadata or {}).get("drive") if isinstance(metadata, Mapping) else None
-    baseline = spec.get("baseline_drive_by_cell_type") if isinstance(spec, dict) else None
+    baseline = spec.get("baseline_drive_by_cell_type") if isinstance(spec, Mapping) else None
     if baseline is None:
         items = _default_drive_values()
         ordered = [(cell_type, items[cell_type]) for cell_type in DRIVE_VOCABULARY_ORDER]
     else:
         declared = dict(baseline)
+        seen_names: dict[str, Any] = {}
         for cell_type, value in declared.items():
             if not _is_finite_real(value):
                 raise ValueError(
                     f"drive(baseline_drive_by_cell_type={{{cell_type!r}: {value!r}}}) is not realized: "
                     "it takes a finite real number"
                 )
+            name = str(cell_type)
+            if name in seen_names:
+                raise ValueError(
+                    f"drive(baseline_drive_by_cell_type) has colliding keys "
+                    f"{seen_names[name]!r} and {cell_type!r} that both stringify to {name!r}"
+                )
+            seen_names[name] = cell_type
         ordered = [
             (cell_type, float(declared[cell_type]))
             for cell_type in DRIVE_VOCABULARY_ORDER
@@ -527,6 +541,15 @@ def _validate_rate_schedule_tuple(raw: Any) -> None:
         raise ValueError(
             f"poisson XSource rate_schedule_hz min={table['min']!r} must be <= max={table['max']!r}"
         )
+    mean_val = float(table["mean"])
+    if "min" in table and mean_val < float(table["min"]):
+        raise ValueError(
+            f"poisson XSource rate_schedule_hz mean={table['mean']!r} must be >= min={table['min']!r}"
+        )
+    if "max" in table and mean_val > float(table["max"]):
+        raise ValueError(
+            f"poisson XSource rate_schedule_hz mean={table['mean']!r} must be <= max={table['max']!r}"
+        )
 
 
 def _validated_rate_schedule_summary(
@@ -572,7 +595,18 @@ def _validated_rate_schedule_summary(
                 f"poisson_drive rate_schedule_hz min={summary_dict['min']!r} "
                 f"must be <= max={summary_dict['max']!r}"
             )
-        return tuple(pairs), float(summary_dict["mean"])
+        mean_val = float(summary_dict["mean"])
+        if "min" in summary_dict and mean_val < summary_dict["min"]:
+            raise ValueError(
+                f"poisson_drive rate_schedule_hz mean={summary_dict['mean']!r} "
+                f"must be >= min={summary_dict['min']!r}"
+            )
+        if "max" in summary_dict and mean_val > summary_dict["max"]:
+            raise ValueError(
+                f"poisson_drive rate_schedule_hz mean={summary_dict['mean']!r} "
+                f"must be <= max={summary_dict['max']!r}"
+            )
+        return tuple(pairs), mean_val
     if isinstance(raw_sched, (str, bytes)) or raw_sched is None:
         raise ValueError(
             f"poisson_drive rate_schedule_hz={raw_sched!r} must be a non-empty "
@@ -580,6 +614,20 @@ def _validated_rate_schedule_summary(
         )
     # Late import keeps jaxfne.inputs import-light when no raw array is passed.
     import numpy as np
+
+    def _has_bool_leaf(obj: Any) -> bool:
+        if isinstance(obj, (bool, np.bool_)):
+            return True
+        if isinstance(obj, np.ndarray):
+            return bool(np.issubdtype(obj.dtype, np.bool_))
+        if isinstance(obj, (list, tuple)):
+            return any(_has_bool_leaf(item) for item in obj)
+        return False
+
+    if not isinstance(raw_sched, np.ndarray) and _has_bool_leaf(raw_sched):
+        raise ValueError(
+            f"poisson_drive rate_schedule_hz={raw_sched!r} must hold finite real values >= 0"
+        )
 
     try:
         raw_arr = np.asarray(raw_sched)
@@ -893,7 +941,9 @@ def compile_poisson_sources_from_signals_metadata(
             entries.extend(compile_poisson_sources(declared, route="auto"))
         return tuple(entries)
     if not isinstance(recorded, Mapping):
-        return ()
+        raise ValueError(
+            f"recorded poisson_drive {recorded!r} is not realized: expected a mapping or list of mappings"
+        )
     if "entries" in recorded:
         extra = [k for k in recorded if k != "entries" and k not in _POISSON_RECEIPT_KEYS]
         if extra:

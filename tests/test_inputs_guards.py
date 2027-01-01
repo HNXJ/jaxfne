@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from fractions import Fraction
+from types import MappingProxyType
+
 import numpy as np
 import pytest
 
 from jaxfne.inputs import (
     XSource,
+    baseline_drive_entries,
     compile_poisson_sources,
     compile_poisson_sources_from_signals_metadata,
     xsource_to_dict,
@@ -180,12 +184,21 @@ def test_compile_raw_rate_schedule_1d_and_2d():
         np.array([1.0, float("nan")]),
         np.array([1.0, float("inf")]),
         np.array([True, False]),
+        [1.0, 2.0, True],
+        [1.0, 2.0, np.bool_(False)],
+        [[1.0, 2.0], [3.0, True]],
+        (1.0, True),
+        [np.array([1.0]), np.array([True])],
         np.zeros((2, 2, 1)),
         "not_a_schedule",
         {"min": 1.0, "max": 2.0},
         {"n_steps": 0, "min": 1.0, "max": 2.0, "mean": 1.5},
         {"n_steps": True, "min": 1.0, "max": 2.0, "mean": 1.5},
         {"n_steps": 2, "min": 3.0, "max": 1.0, "mean": 2.0},
+        {"n_steps": 2, "min": 2.0, "max": 4.0, "mean": 1.5},
+        {"n_steps": 2, "min": 2.0, "max": 4.0, "mean": 4.5},
+        {"min": 2.0, "mean": 1.0},
+        {"max": 4.0, "mean": 5.0},
         {"n_steps": 2, "min": 1.0, "max": 2.0, "mean": float("nan")},
         {"n_steps": 2, "min": -1.0, "max": 2.0, "mean": 1.0},
         {"n_steps": 2, "min": 1.0, "max": 2.0, "mean": 1.5, "extra": 0},
@@ -500,4 +513,108 @@ def test_xsource_opt_keys_require_adex_keys():
             unit="Hz",
             schedule=(("target_layers", ("L4",)),),
             seed=0,
+        )
+
+
+@pytest.mark.parametrize(
+    "bad_summary",
+    [
+        (("n_steps", 2), ("min", 2.0), ("max", 4.0), ("mean", 1.5)),
+        (("n_steps", 2), ("min", 2.0), ("max", 4.0), ("mean", 4.5)),
+        (("min", 2.0), ("mean", 1.0)),
+        (("max", 4.0), ("mean", 5.0)),
+    ],
+)
+def test_xsource_rate_schedule_mean_within_bounds(bad_summary):
+    with pytest.raises(ValueError, match="rate_schedule_hz"):
+        XSource(
+            kind="poisson",
+            targets=("E",),
+            value=2.0,
+            unit="Hz",
+            schedule=_adex_schedule(rate_schedule_hz=bad_summary),
+            seed=0,
+        )
+
+
+@pytest.mark.parametrize(
+    "bad_schedule",
+    [
+        (("counts", 2),),
+        (*_adex_schedule(), ("counts", 2)),
+        (("t_start_ms", 1.0), ("t_stop_ms", 5.0)),
+        (("t_start_ms", 1.0),),
+        (("counts", 2), ("t_start_ms", 1.0), ("t_stop_ms", 5.0)),
+    ],
+)
+def test_xsource_route_exclusivity_gaps_refused(bad_schedule):
+    with pytest.raises(ValueError, match="require"):
+        XSource(
+            kind="poisson",
+            targets=("E",),
+            value=4.0,
+            unit="Hz",
+            schedule=bad_schedule,
+            seed=0,
+        )
+
+
+def test_xsource_to_dict_preserves_fraction_and_integral_types():
+    src = XSource(
+        kind="poisson",
+        targets=("all",),
+        value=2.0,
+        unit="Hz",
+        schedule=(("amplitude", Fraction(1, 2)), ("counts", np.int64(3))),
+        seed=np.int64(7),
+        n_neurons=np.int64(4),
+    )
+    row = xsource_to_dict(src)
+    assert row["schedule"]["amplitude"] == 0.5
+    assert type(row["schedule"]["amplitude"]) is float
+    assert row["schedule"]["counts"] == 3
+    assert type(row["schedule"]["counts"]) is int
+    assert row["seed"] == 7
+    assert type(row["seed"]) is int
+    assert row["n_neurons"] == 4
+    assert type(row["n_neurons"]) is int
+
+
+def test_baseline_drive_entries_accepts_general_mapping():
+    meta = MappingProxyType(
+        {"drive": MappingProxyType({"baseline_drive_by_cell_type": {"E": 4.5}})}
+    )
+    entries = baseline_drive_entries(meta)
+    assert [(e.targets, e.value) for e in entries] == [(("E",), 4.5)]
+
+
+def test_baseline_drive_entries_refuses_colliding_stringified_keys():
+    with pytest.raises(ValueError, match="colliding"):
+        baseline_drive_entries({"drive": {"baseline_drive_by_cell_type": {1: 5.0, "1": 6.0}}})
+
+
+@pytest.mark.parametrize("bad_recorded", ["none", 123, True, False])
+def test_metadata_non_mapping_non_sequence_poisson_drive_refused(bad_recorded):
+    with pytest.raises(ValueError, match="poisson_drive"):
+        compile_poisson_sources_from_signals_metadata({"poisson_drive": bad_recorded})
+
+
+@pytest.mark.parametrize("bad_val", [np.bool_(True), np.bool_(False)])
+def test_xsource_rejects_numpy_bool_for_n_neurons_and_seed(bad_val):
+    with pytest.raises(ValueError, match="n_neurons"):
+        XSource(
+            kind="constant",
+            targets=("E",),
+            value=1.0,
+            unit="native_current",
+            n_neurons=bad_val,
+        )
+    with pytest.raises(ValueError, match="seed"):
+        XSource(
+            kind="poisson",
+            targets=("all",),
+            value=1.0,
+            unit="Hz",
+            schedule=(("amplitude", 1.0),),
+            seed=bad_val,
         )
