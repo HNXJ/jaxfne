@@ -1418,6 +1418,11 @@ def compress_to_jdna(
                     f"{mech_rev[mechanism]!r} vs {rev!r}"
                 )
 
+    def _preserve_in_degree(value: Any) -> int | float:
+        if isinstance(value, numbers.Integral) and not isinstance(value, bool):
+            return int(value)
+        return float(value)
+
     areas: list[AreaGenome] = []
     for area in tensor.areas:
         layers: list[LayerGenome] = []
@@ -1529,7 +1534,7 @@ def compress_to_jdna(
                     delay_ms=None if c.delay_ms is None else float(c.delay_ms),
                     w_mech=float(c.plastic.w_mech),
                     sampling=c.sampling,
-                    in_degree=None if c.in_degree is None else float(c.in_degree),
+                    in_degree=None if c.in_degree is None else _preserve_in_degree(c.in_degree),
                 )
             )
         if area.pose.value_tag != "relative":
@@ -1568,7 +1573,7 @@ def compress_to_jdna(
         if ac.sampling is not None:
             entry["sampling"] = str(ac.sampling)
         if ac.in_degree is not None:
-            entry["in_degree"] = float(ac.in_degree)
+            entry["in_degree"] = _preserve_in_degree(ac.in_degree)
         between_rules.append(entry)
 
     src_hash = phenotype_sha256(tensor)
@@ -1600,7 +1605,7 @@ def jdna_compression_report(
     """Evaluate canonical size and round-trip structural fidelity of ``develop(genome)`` vs source."""
     reconstructed = develop(genome, seed=dev_seed)
     canonical_payload = json.dumps(
-        _area_to_dict_outer(genome), sort_keys=True, separators=(",", ":"), allow_nan=False
+        _canonical(_area_to_dict_outer(genome)), sort_keys=True, separators=(",", ":"), allow_nan=False
     )
     genome_bytes = len(canonical_payload.encode("utf-8"))
 
@@ -1694,7 +1699,11 @@ def jdna_compression_report(
         "n_between_rules": len(source_tensor.area_connections),
         "total_neurons_match": src_total == rec_total,
         "layers_match": layers_match,
-        "rules_match": rule_count_mismatches == 0,
+        "rules_match": (
+            rule_count_mismatches == 0
+            and math.isfinite(max_prob_err)
+            and math.isfinite(max_delay_err)
+        ),
         "rule_count_mismatches": int(rule_count_mismatches),
         "max_layer_count_err": int(max_layer_count_err),
         "max_cell_type_fraction_err": float(max_frac_err),

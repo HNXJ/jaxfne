@@ -237,6 +237,7 @@ def test_h3_report_flags_none_vs_declared_probability_and_delay():
     rep = jdna_compression_report(src, g, dev_seed=0)
     assert math.isinf(rep["max_prob_err"])
     assert math.isinf(rep["max_delay_err"])
+    assert rep["rules_match"] is False
 
 
 # ---------------------------------------------------------------------------
@@ -557,6 +558,37 @@ def test_low_expand_rules_validates_container_shapes(overrides):
 def test_low_develop_rejects_non_strict_int_seed(bad_seed):
     with pytest.raises(ValueError, match="seed"):
         develop(_simple_genome(), seed=bad_seed)
+
+
+def test_compress_to_jdna_preserves_integer_in_degree_for_fixed_indegree():
+    c = InterConnection(
+        "L1", "E", "L1", "PV", "AMPA",
+        static=StaticParams(dT_ms=2.0),
+        sampling="fixed_indegree",
+        in_degree=4,
+    )
+    ac = AreaConnection(
+        "A", "L1", "E", "A", "L1", "PV",
+        mechanism="AMPA",
+        static=StaticParams(dT_ms=2.0),
+        sampling="fixed_indegree",
+        in_degree=5,
+    )
+    src = _simple_tensor(inter_connections=(c,), area_connections=(ac,))
+    g = compress_to_jdna(src)
+    assert type(g.areas[0].inter_connections[0].in_degree) is int
+    assert g.areas[0].inter_connections[0].in_degree == 4
+    assert type(g.area_connections[0]["in_degree"]) is int
+    assert g.area_connections[0]["in_degree"] == 5
+    rep = jdna_compression_report(src, g, dev_seed=0)
+    assert rep["rules_match"] is True
+
+
+def test_report_canonicalizes_numpy_scalars():
+    src = _simple_tensor()
+    g = _simple_genome(development_parameters={"fraction_jitter_sigma": np.float32(0.0)})
+    rep = jdna_compression_report(src, g, dev_seed=0)
+    assert rep["genome_bytes"] > 0
 
 
 # ---------------------------------------------------------------------------
