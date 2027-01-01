@@ -193,11 +193,8 @@ def _safe_scale_leaf(scale: float, x: Any) -> Any:
     if bool(jnp.isfinite(scale_calc)):
         prod = (scale_calc * x_calc).astype(x.dtype)
     else:
-        prod = jnp.where(
-            x_calc == 0,
-            jnp.zeros_like(x_calc),
-            scale_calc * x_calc,
-        ).astype(x.dtype)
+        scale_safe = jnp.where(x_calc == 0, jnp.zeros_like(scale_calc), scale_calc)
+        prod = jnp.where(x_calc == 0, jnp.zeros_like(x_calc), scale_safe * x_calc).astype(x.dtype)
     return jnp.where(x == 0, jnp.zeros_like(x), prod)
 
 
@@ -243,7 +240,7 @@ def _safe_mean_abs_tree(tree: Any) -> jax.Array:
     vals = [
         jnp.mean(jnp.abs(x))
         for x in jax.tree_util.tree_leaves(tree)
-        if hasattr(x, "dtype") and hasattr(x, "shape") and x.size > 0
+        if hasattr(x, "dtype") and hasattr(x, "shape") and jnp.issubdtype(x.dtype, jnp.floating) and x.size > 0
     ]
     if not vals:
         return jnp.asarray(0.0, dtype=jnp.float32)
@@ -352,7 +349,9 @@ def sdr_transform(
         # Add stochastic delta term using the explicit PRNG key
         key_delta = jax.random.fold_in(key, sdr_state.step)
         stochastic_delta = jax.tree_util.tree_map(
-            lambda r: _safe_scale_leaf(stochastic_scale, r) if hasattr(r, "shape") else r,
+            lambda r: _safe_scale_leaf(stochastic_scale, r)
+            if (hasattr(r, "shape") and hasattr(r, "dtype") and jnp.issubdtype(r.dtype, jnp.floating))
+            else r,
             _leafwise_normal(key_delta, inner_updates),
         )
         combined_updates = jax.tree_util.tree_map(
@@ -494,7 +493,9 @@ def gsdr_transform(
 
         key_delta = jax.random.fold_in(key, gsdr_state.step)
         stochastic_delta = jax.tree_util.tree_map(
-            lambda r: _safe_scale_leaf(stochastic_scale, r) if hasattr(r, "shape") else r,
+            lambda r: _safe_scale_leaf(stochastic_scale, r)
+            if (hasattr(r, "shape") and hasattr(r, "dtype") and jnp.issubdtype(r.dtype, jnp.floating))
+            else r,
             _leafwise_normal(key_delta, inner_updates),
         )
         combined_updates = jax.tree_util.tree_map(
@@ -705,8 +706,10 @@ def agsdr_transform(
             alpha_d = jnp.asarray(alpha, dtype=d.dtype)
             one_minus_alpha = jnp.asarray(1.0, dtype=d.dtype) - alpha_d
             r_scaled = _safe_scale_leaf(stochastic_scale, r)
-            r_term = jnp.where(alpha_r == 0.0, jnp.zeros_like(r), alpha_r * r_scaled)
-            d_term = jnp.where(one_minus_alpha == 0.0, jnp.zeros_like(d), one_minus_alpha * d)
+            r_safe = jnp.where(alpha_r == 0.0, jnp.zeros_like(r_scaled), r_scaled)
+            r_term = jnp.where(alpha_r == 0.0, jnp.zeros_like(r), alpha_r * r_safe)
+            d_safe = jnp.where(one_minus_alpha == 0.0, jnp.zeros_like(d), d)
+            d_term = jnp.where(one_minus_alpha == 0.0, jnp.zeros_like(d), one_minus_alpha * d_safe)
             total = r_term + d_term
             return _safe_scale_leaf(global_scale, total)
 

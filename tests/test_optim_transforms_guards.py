@@ -937,6 +937,80 @@ def test_transforms_safe_scale_leaf_preserves_float16_representable_product():
     np.testing.assert_allclose(np.asarray(out[1], dtype=np.float32), 10.0, rtol=1e-2)
 
 
+@pytest.mark.parametrize("factory", [sdr_transform, gsdr_transform])
+def test_sdr_gsdr_nonfloat_leaves_ignored_by_scale_and_ema(factory):
+    class _FloatOnlyInner:
+        @staticmethod
+        def init(params):
+            return None
+
+        @staticmethod
+        def update(grads, state, params=None):
+            upd = jax.tree_util.tree_map(
+                lambda g: -0.1 * g
+                if (hasattr(g, "dtype") and jnp.issubdtype(g.dtype, jnp.floating))
+                else g,
+                grads,
+            )
+            return upd, state
+
+    tx = factory(
+        inner_optimizer=_FloatOnlyInner(),
+        stochastic_scale=1e50,
+    )
+    ptree = {
+        "w": jnp.array([1.0, 2.0], dtype=jnp.float32),
+        "idx": jnp.array([1, 2], dtype=jnp.int32),
+        "mask": jnp.array([True, False]),
+        "tag": "meta",
+    }
+    gtree = {
+        "w": jnp.array([0.0, 0.0], dtype=jnp.float32),
+        "idx": jnp.array([3, 4], dtype=jnp.int32),
+        "mask": jnp.array([True, True]),
+        "tag": "meta",
+    }
+    st = tx.init(ptree)
+    upd, st1 = tx.update(gtree, st, params=ptree, key=jax.random.PRNGKey(0), loss=1.0)
+    assert upd["tag"] == "meta"
+    assert upd["idx"].dtype == jnp.int32
+    assert upd["mask"].dtype == jnp.bool_
+    np.testing.assert_array_equal(np.asarray(upd["idx"]), np.asarray(gtree["idx"]))
+    np.testing.assert_array_equal(np.asarray(upd["mask"]), np.asarray(gtree["mask"]))
+    assert math.isfinite(st1[0].var_sup_ema)
+    assert math.isfinite(st1[0].var_unsup_ema)
+
+    # With only non-floating leaves, var_unsup_ema must stay 0.0 (not polluted by int/bool).
+    p_nonf = {
+        "idx": jnp.array([10, 20], dtype=jnp.int32),
+        "mask": jnp.array([True, False]),
+    }
+    g_nonf = {
+        "idx": jnp.array([10, 20], dtype=jnp.int32),
+        "mask": jnp.array([True, False]),
+    }
+    st_nonf = tx.init(p_nonf)
+    _, st_nonf1 = tx.update(g_nonf, st_nonf, params=p_nonf, key=jax.random.PRNGKey(0), loss=1.0)
+    assert st_nonf1[0].var_sup_ema == 0.0
+    assert st_nonf1[0].var_unsup_ema == 0.0
+
+
+def test_safe_scale_leaf_reverse_ad_zero_times_overflow_scale_is_finite_zero():
+    from jaxfne.optim.transforms import _safe_scale_leaf
+
+    grad_val = jax.grad(lambda z: _safe_scale_leaf(1e50, z))(jnp.asarray(0.0, dtype=jnp.float32))
+    assert bool(jnp.isfinite(grad_val))
+    assert float(grad_val) == 0.0
+
+    # Array case mixing 0.0 and non-zero (only check derivative wrt the zero entry stays 0.0).
+    grad_arr = jax.grad(lambda z: jnp.sum(_safe_scale_leaf(1e50, z)))(
+        jnp.asarray([0.0, 0.0], dtype=jnp.float32)
+    )
+    assert bool(jnp.all(jnp.isfinite(grad_arr)))
+    np.testing.assert_array_equal(np.asarray(grad_arr), np.zeros(2, dtype=np.float32))
+
+
+
 @pytest.mark.parametrize("factory", [sdr_transform, gsdr_transform, agsdr_transform])
 def test_transforms_reset_does_not_double_numeric_python_scalar_leaf(factory):
     kwargs = {"inner_optimizer": _passthrough_inner(0.1), "stochastic_scale": 0.0}
