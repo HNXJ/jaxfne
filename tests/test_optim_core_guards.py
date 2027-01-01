@@ -12,6 +12,7 @@ import pytest
 import jaxfne as jtfne
 from jaxfne.optim import (
     OptimizerSpec,
+    _agsdr_candidates_from_noise,
     _resolve_optimizer,
     _run_agsdr_optimization_loop,
     agsdr,
@@ -460,6 +461,30 @@ class TestAgsdrBoundsSpanOverflow:
             )
             vals = [c["x"] for c in result["all_candidates"]]
             assert all(math.isfinite(v) and lo < v < hi for v in vals)
+        finally:
+            jax.config.update("jax_enable_x64", orig_x64)
+
+    @pytest.mark.parametrize("exploration", [0.0, 0.18])
+    def test_candidates_from_noise_opposite_sign_extremes_avoid_nan(self, exploration):
+        orig_x64 = jax.config.read("jax_enable_x64")
+        try:
+            jax.config.update("jax_enable_x64", False)
+            center = jnp.asarray([0.0], dtype=jnp.float32)
+            lows = jnp.asarray([-3e38], dtype=jnp.float32)
+            highs = jnp.asarray([3e38], dtype=jnp.float32)
+            noise = jnp.asarray([[0.0], [1.0], [-1.0], [0.0]], dtype=jnp.float32)
+
+            out = _agsdr_candidates_from_noise(center, lows, highs, exploration, noise)
+            assert out.dtype == jnp.float32
+            assert bool(jnp.all(jnp.isfinite(out)))
+            assert bool(jnp.all((out >= lows) & (out <= highs)))
+            assert float(out[3, 0]) == 0.0
+            if exploration == 0.0:
+                assert bool(jnp.all(out == 0.0))
+            else:
+                assert float(out[0, 0]) == 0.0
+                assert float(out[1, 0]) == pytest.approx(1.08e38, rel=1e-5)
+                assert float(out[2, 0]) == pytest.approx(-1.08e38, rel=1e-5)
         finally:
             jax.config.update("jax_enable_x64", orig_x64)
 

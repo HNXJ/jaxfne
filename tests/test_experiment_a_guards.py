@@ -5,12 +5,13 @@ from __future__ import annotations
 import copy
 import math
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from jaxfne.experiment_a import observe, receipt
+from jaxfne.experiment_a import canonical, observe, receipt
 from jaxfne.experiment_a.canonical import CanonicalDataset, array_sha256, freeze_canonical_dataset
 from jaxfne.experiment_a.metrics import r90_1d
 from jaxfne.experiment_a.protocol import load_protocol_spec
@@ -51,12 +52,12 @@ def test_run_observation_suite_rejects_short_duration_burn_in():
         receipt.run_observation_suite(ds)
 
 
-@pytest.mark.parametrize("bad_dt", [0.0, -0.5, float("nan"), float("inf")])
+@pytest.mark.parametrize("bad_dt", [0.0, -0.5, float("nan"), float("inf"), True, False, np.bool_(True)])
 def test_run_observation_suite_rejects_invalid_dt_ms(bad_dt):
     spec = copy.deepcopy(load_protocol_spec())
     spec["neural_system"]["dt_ms"] = bad_dt
-    ds = _tiny_dataset()
-    with pytest.raises(ValueError, match="dt_ms"):
+    ds = _tiny_dataset(n_steps=500)
+    with pytest.raises(ValueError, match="dt_ms must be finite and > 0"):
         receipt.run_observation_suite(ds, spec=spec)
 
 
@@ -121,6 +122,100 @@ def test_compare_value_distinguishes_bool_from_int():
     assert not eq2
     eq3, _, _ = receipt._compare_value(True, True, ".flag")
     assert eq3
+
+
+@pytest.mark.parametrize(
+    "old, new, expected_eq, expected_rel",
+    [
+        (1.0, float("inf"), False, float("inf")),
+        (float("-inf"), float("inf"), False, float("inf")),
+        (float("inf"), 1.0, False, float("inf")),
+        (float("inf"), float("inf"), True, 0.0),
+        (float("-inf"), float("-inf"), True, 0.0),
+        (float("nan"), 1.0, False, float("inf")),
+        (1.0, float("nan"), False, float("inf")),
+        (float("nan"), float("nan"), False, float("inf")),
+    ],
+)
+def test_compare_value_nonfinite_floats(old, new, expected_eq, expected_rel):
+    eq, rel, diff = receipt._compare_value(old, new, ".metric")
+    assert eq is expected_eq
+    if math.isinf(expected_rel):
+        assert math.isinf(rel)
+    else:
+        assert rel == expected_rel
+    if expected_eq:
+        assert diff == ""
+    else:
+        assert ".metric" in diff
+
+
+def test_compare_value_nested_nonfinite_does_not_produce_nan_rel():
+    eq_d, rel_d, diff_d = receipt._compare_value(
+        {"a": float("nan"), "b": 1.0},
+        {"a": 1.0, "b": 1.0},
+    )
+    assert not eq_d
+    assert math.isinf(rel_d)
+    assert ".a" in diff_d
+
+    eq_l, rel_l, diff_l = receipt._compare_value([1.0, float("inf")], [1.0, float("-inf")])
+    assert not eq_l
+    assert math.isinf(rel_l)
+    assert "[1]" in diff_l
+
+
+def test_write_b3_bundle_outside_repo_root_uses_bundle_paths(tmp_path, monkeypatch):
+    ds = _tiny_dataset(n_steps=4, n_neurons=2)
+    zeros = np.zeros((2, 1), dtype=np.float32)
+    fake_suite = {
+        "r90": {"Q": 0.5},
+        "distinct": {"lfp_vs_csd": 0.1},
+        "b2_invariants": {"q_hash_invariant": True},
+        "spectral_centroid_hz": {"Q": 10.0},
+        "negative_control_max_abs": 0.0,
+        "compilation_identity_max_abs": 0.0,
+        "levels": {"A": True, "B": True, "C": True},
+        "operator_status": {"lfp_ref": "relative_proxy"},
+        "provenance": {"seed": 0},
+        "observation_arrays": {
+            "freqs": zeros,
+            "psd_q": zeros,
+            "psd_lfp": zeros,
+            "psd_csd": zeros,
+            "Y_eeg_sup": zeros,
+            "Y_eeg_deep": zeros,
+            "Y_meg": zeros,
+            "Y_shallow": zeros,
+            "Y_deep": zeros,
+        },
+    }
+    monkeypatch.setattr(receipt, "freeze_canonical_dataset", lambda spec=None, package_head=None: ds)
+    monkeypatch.setattr(receipt, "run_observation_suite", lambda dataset, spec=None: fake_suite)
+
+    out = receipt.write_b3_bundle(bundle_root=tmp_path)
+    assert out["receipt"]["manifest"] == str(tmp_path / "manifest.json")
+    assert out["receipt"]["metrics"] == str(tmp_path / "metrics.json")
+
+
+def test_load_frozen_canonical_dataset_reads_receipt_with_utf8(tmp_path, monkeypatch):
+    ds = _tiny_dataset(n_steps=4, n_neurons=2)
+    npz_path = tmp_path / "canonical_source.npz"
+    receipt_path = tmp_path / "b1_canonical_receipt.json"
+    canonical.write_canonical_npz(ds, npz_path)
+    receipt_path.write_text('{"cause_hashes": {}}\n', encoding="utf-8")
+
+    seen_encodings: list[str | None] = []
+    orig_read_text = Path.read_text
+
+    def _spy_read_text(self, encoding=None, errors=None):
+        if self == receipt_path:
+            seen_encodings.append(encoding)
+        return orig_read_text(self, encoding=encoding, errors=errors)
+
+    monkeypatch.setattr(Path, "read_text", _spy_read_text)
+    canonical.load_frozen_canonical_dataset(npz_path=npz_path, receipt_path=receipt_path, verify_hashes=True)
+    assert seen_encodings == ["utf-8"]
 
 
 def test_apply_independent_probe_raises_if_q_mutated(monkeypatch):

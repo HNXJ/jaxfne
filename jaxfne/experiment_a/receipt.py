@@ -82,7 +82,10 @@ def run_observation_suite(
         if not (math.isfinite(height) and height > 0.0):
             raise ValueError(f"column_height_mm must be finite and > 0; got {height!r}")
     z = positions[:, 2] if height is None else positions[:, 2] / height
-    dt_ms = float(spec["neural_system"]["dt_ms"])
+    raw_dt_ms = spec["neural_system"]["dt_ms"]
+    if isinstance(raw_dt_ms, (bool, np.bool_)):
+        raise ValueError(f"dt_ms must be finite and > 0; got {raw_dt_ms!r}")
+    dt_ms = float(raw_dt_ms)
     if not (math.isfinite(dt_ms) and dt_ms > 0.0):
         raise ValueError(f"dt_ms must be finite and > 0; got {dt_ms!r}")
     burn_ratio = BURN_IN_MS / dt_ms
@@ -332,8 +335,8 @@ def write_b3_bundle(
         "status": "FROZEN",
         "protocol_id": PROTOCOL_ID,
         "package_head": head,
-        "manifest": str(manifest_path.relative_to(repo)),
-        "metrics": str(metrics_path.relative_to(repo)),
+        "manifest": str(manifest_path.relative_to(repo)) if manifest_path.is_relative_to(repo) else str(manifest_path),
+        "metrics": str(metrics_path.relative_to(repo)) if metrics_path.is_relative_to(repo) else str(metrics_path),
         "canonical_npz": "artifacts/etudes/experiment_a/canonical_source.npz",
         "completion_criterion": (
             "One frozen neural/source dataset passes through independently declared "
@@ -416,6 +419,10 @@ def _compare_value(old: Any, new: Any, at: str = "") -> tuple[bool, float, str]:
                 return False, max_rel, diff
         return True, max_rel, ""
     if isinstance(old, float) and isinstance(new, float):
+        if not (math.isfinite(old) and math.isfinite(new)):
+            if not (math.isnan(old) or math.isnan(new)) and old == new:
+                return True, 0.0, ""
+            return False, float("inf"), f"{at}: {old!r} vs {new!r}"
         delta = abs(old - new)
         denom = max(abs(new), 1e-30)
         rel = delta / denom if denom > 0 else 0.0

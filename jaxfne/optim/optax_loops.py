@@ -261,7 +261,7 @@ def _tune_matrix_agsdr_optax(
             f"scalar bounds overflow to non-finite values in {_wdtype_outer}; "
             "narrow the bounds or enable jax_enable_x64"
         )
-    center_arr = 0.5 * lows + 0.5 * highs
+    center_arr = jnp.where(lows == highs, lows, 0.5 * lows + 0.5 * highs)
 
     best_score = float("inf")
     best_parameters: dict = {}

@@ -644,6 +644,43 @@ def test_matrix_agsdr_optax_midpoint_avoids_float32_overflow(monkeypatch, extrem
     assert math.isclose(mid, expected_mid, rel_tol=1e-5, abs_tol=1e-5)
 
 
+def test_matrix_agsdr_optax_midpoint_preserves_equal_float32_subnormal(monkeypatch):
+    optax = pytest.importorskip("optax")
+    import jaxfne.optim.core as opt_core
+
+    sub = float(np.float32(1.4e-45))
+    assert sub > 0.0
+    base = _field_model(n=4)
+    sim = jtfne.simulation(duration_ms=10.0, dt_ms=0.5, seed=0)
+    captured_centers: list[np.ndarray] = []
+
+    def _capture_candidates(center, lows, highs, exploration, noise):
+        captured_centers.append(np.asarray(center))
+        raise RuntimeError("captured_center")
+
+    monkeypatch.setattr(opt_core, "_agsdr_candidates_from_noise", _capture_candidates)
+    with pytest.raises(RuntimeError, match="captured_center"):
+        optax_loops._tune_matrix_agsdr_optax(
+            model=base,
+            objective=_rate_obj(n=4),
+            parameters={},
+            param_specs={},
+            scalar_bounds={"gAMPA_w": (sub, sub)},
+            inner_optimizer=optax.adam(1e-2),
+            inner_steps=0,
+            inner_objective=None,
+            spec=_resolve_optimizer("AGSDR"),
+            generations=1,
+            population_size=1,
+            seed=0,
+            strict=False,
+            simulation=sim,
+            base_report={},
+        )
+    assert len(captured_centers) == 1
+    assert float(captured_centers[0][0]) == sub
+
+
 @pytest.mark.parametrize(
     "bad_bounds",
     [(2.0, 1.0), (float("nan"), 1.0), (0.0, float("inf")), (True, 2.0), (1e40, 2e40)],

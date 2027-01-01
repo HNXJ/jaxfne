@@ -196,7 +196,7 @@ def load_frozen_canonical_dataset(
     if verify_hashes and receipt_path.is_file():
         import json
 
-        receipt = json.loads(receipt_path.read_text())
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
         expected = receipt.get("cause_hashes", {})
         for key, digest in cause_hashes.items():
             if key in expected and expected[key] != digest:

@@ -122,8 +122,18 @@ def _agsdr_candidates_from_noise(
     lows = jnp.asarray(lows, dtype=dtype)
     highs = jnp.asarray(highs, dtype=dtype)
     exploration_val = jnp.asarray(exploration, dtype=dtype)
-    span = jnp.maximum(highs - lows, jnp.asarray(0.0, dtype=dtype))
-    proposals = center[None, :] + exploration_val * span[None, :] * noise.astype(dtype)
+    raw_span = highs - lows
+    span = jnp.maximum(raw_span, jnp.asarray(0.0, dtype=dtype))
+    finite_proposals = center[None, :] + exploration_val * span[None, :] * noise.astype(dtype)
+    # Fall back to half_span when highs - lows overflows opposite-sign extremes (avoids inf * 0 -> NaN).
+    half_span = jnp.maximum(0.5 * highs - 0.5 * lows, jnp.asarray(0.0, dtype=dtype))
+    half_step = (exploration_val * noise.astype(dtype)) * half_span[None, :]
+    overflow = ~jnp.isfinite(raw_span) & jnp.isfinite(lows) & jnp.isfinite(highs)
+    proposals = jnp.where(
+        overflow[None, :],
+        (center[None, :] + half_step) + half_step,
+        finite_proposals,
+    )
 
     candidates = jnp.clip(proposals, lows[None, :], highs[None, :])
     # Fuse center boundary comparison: Candidate 0 remains locked exactly to the clipped center array
@@ -1057,7 +1067,7 @@ def _run_agsdr_optimization_loop(
     # Initialize at the declared theta_0 when provided; midpoint remains the
     # backward-compatible default for scalar callers without an initial state
     # (the geometric mean in theta units for log-scale parameters).
-    center_arr = lows + 0.5 * (highs - lows)
+    center_arr = 0.5 * lows + 0.5 * highs
     if initial_parameters:
         mapped: list[float] = []
         for i, name in enumerate(param_names):
