@@ -91,9 +91,9 @@ def test_run_stdp_stream_rejects_invalid_chunk_size_ms(bad_chunk_ms):
 @pytest.mark.parametrize("bad_tau", [0.0, -1.0, float("nan"), float("inf"), float("-inf")])
 def test_run_stdp_stream_rejects_invalid_stdp_taus(tau_name, bad_tau):
     inp = _build_inputs(n_steps=10, dt_ms=0.5)
-    inp["plasticity_config"] = jtfne.STDPPlasticityConfig(
-        A_plus=0.01, A_minus=0.012, **{tau_name: bad_tau}
-    )
+    cfg = jtfne.STDPPlasticityConfig(A_plus=0.01, A_minus=0.012)
+    setattr(cfg, tau_name, bad_tau)
+    inp["plasticity_config"] = cfg
     with pytest.raises(ValueError, match=tau_name):
         jtfne.run_stdp_stream(**inp, chunk_size_ms=5.0, downsample_factor=1)
 
