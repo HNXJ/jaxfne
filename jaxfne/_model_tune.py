@@ -689,7 +689,7 @@ def tune(
                         no_spikes=False,
                     )
                     batched_eval_obj = obj_norm
-                candidate_batch_mode = "jax_vmap"
+                candidate_batch_mode = _rt_rep.get("candidate_batch_mode", "jax_vmap")
             else:
                 candidate_batch_mode = "serial_fallback_ineligible"
         else:
@@ -701,7 +701,9 @@ def tune(
                 candidate_seeds,
             )
             candidate_batch_mode = (
-                "jax_vmap" if batched_signals is not None else "serial_fallback_ineligible"
+                batched_signals[0].metadata.get("batch_candidate_mode", "jax_vmap")
+                if batched_signals is not None
+                else "serial_fallback_ineligible"
             )
     best_model: Model = self
     best_loss: Optional[float] = None
@@ -1203,8 +1205,8 @@ def _tune_multiparameter(
 
                 _candidate_calls[0] += len(candidates)
                 _opt_sim_seeds.extend(cand_sim_seeds)
-                candidate_batch_mode[0] = "jax_vmap"
                 time_ms_b, voltages_b, spikes_b, sources_b, field_b, _rt_rep = packed
+                candidate_batch_mode[0] = _rt_rep.get("candidate_batch_mode", "jax_vmap")
 
                 batched_group_results: list[tuple[Optional[float], bool]] | None = None
                 batched_metrics: list[dict[str, Optional[float]]] | None = None
@@ -1662,6 +1664,10 @@ def _model_with_scalar_parameter(model: Model, parameter: str, value: float) -> 
     # construction, not part of the differentiable-tune surface) and still
     # concretize `value` locally within that branch only.
     if parameter == "source_scale":
+        if not hasattr(emitter, "source_scale"):
+            raise ValueError(
+                f"source_scale is unsupported for emitter {type(emitter).__name__!r}"
+            )
         new_emitter = replace(
             emitter, source_scale=jnp.asarray(value, dtype=emitter.source_scale.dtype)
         )

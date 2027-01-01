@@ -657,6 +657,12 @@ def _check_edges(N, given):
         return None
     arrs = {}
     for k in _EDGE_ARGS:
+        if k == "edge_weight" and _holds_tracer(given[k]):
+            a = given[k]
+            if a.ndim != 1:
+                raise ValueError(f"{k} must be one-dimensional, got shape {a.shape}")
+            arrs[k] = a
+            continue
         a = np.asarray(given[k])
         if a.ndim != 1:
             raise ValueError(f"{k} must be one-dimensional, got shape {a.shape}")
@@ -680,9 +686,12 @@ def _check_edges(N, given):
         raise ValueError(f"edge_post must index cells in [0, {N}); got min {post.min()}, max {post.max()}")
     if delay.size and delay.min() < 1:
         raise ValueError(f"edge_delay_steps must be >= 1; got min {delay.min()}")
-    weight = arrs["edge_weight"].astype(np.float64)
-    if not np.all(np.isfinite(weight)):
-        raise ValueError("edge_weight must be finite")
+    if _holds_tracer(arrs["edge_weight"]):
+        weight = arrs["edge_weight"]
+    else:
+        weight = arrs["edge_weight"].astype(np.float64)
+        if not np.all(np.isfinite(weight)):
+            raise ValueError("edge_weight must be finite")
     return {"pre": pre, "post": post, "weight": weight, "delay": delay}
 
 

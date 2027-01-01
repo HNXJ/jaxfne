@@ -5390,6 +5390,184 @@ def run_trials(
 
 
 _VMAP_SCALAR_TUNE_PARAMS = frozenset({"source_scale", "drive_gain", "synaptic_gain", "gAMPA"})
+_LIF_BATCH_SCALAR_TUNE_PARAMS = frozenset({"drive_gain", "synaptic_gain", "gAMPA"})
+
+
+def _validate_candidate_batch_seeds(seeds: Sequence[int]) -> jax.Array:
+    """Validate candidate seed integers in ``[0, 2**32)`` and return a uint32 array."""
+    validated_seeds: list[int] = []
+    for idx, s in enumerate(seeds):
+        if isinstance(s, (bool, _np_host.bool_)) or not isinstance(s, numbers.Integral):
+            raise ValueError(
+                f"seeds[{idx}] must be an integer in [0, 2**32); got {s!r} ({type(s).__name__})"
+            )
+        s_int = int(s)
+        if s_int < 0 or s_int >= 2**32:
+            raise ValueError(f"seeds[{idx}] must be in [0, 2**32); got {s_int}")
+        validated_seeds.append(s_int)
+    return jnp.asarray(_np_host.asarray(validated_seeds, dtype=_np_host.uint32))
+
+
+def _simulate_lif_param_dict_candidate_batch_arrays(
+    self: "Model",
+    sim: Simulation,
+    param_names: tuple[str, ...],
+    col_lists: list[list[float]],
+    seeds: list[int],
+    *,
+    record_v: bool = True,
+) -> tuple[jax.Array, jax.Array | None, jax.Array, None, None, dict[str, Any]] | None:
+    """Run a LIF scalar candidate batch via one compiled ``jax.lax.map`` call.
+
+    Reuses :func:`lif_edge_arrays`, :func:`simulate_lif_edge`, and
+    :func:`_run_cached_lax_map` so float32 trajectories match serial
+    ``Model.simulate`` runs without ``jax.vmap`` codegen drift. Returns ``None``
+    when the parameter set, model, or simulation uses an ineligible route.
+    """
+    from ._construct_lif import lif_edge_arrays, refuse_lif_simulation
+    from .emitters_lif import simulate_lif_edge
+
+    if any(p not in _LIF_BATCH_SCALAR_TUNE_PARAMS for p in param_names):
+        return None
+    if self.params.get("edge_list") is None:
+        return None
+    runtime_cfg = sim.resolved_runtime
+    try:
+        refuse_lif_simulation(sim, runtime_cfg)
+    except ValueError:
+        return None
+    if (
+        runtime_cfg.edge_delivery != "all_edges"
+        or runtime_cfg.surrogate is not None
+        or sim.poisson_drive is not None
+        or sim.gaussian_drive is not None
+        or sim.background_noise is not None
+        or sim.ablation is not None
+        or sim.silence is not None
+        or sim.replace is not None
+        or sim.edge_gain is not None
+        or sim.source_feedback is not None
+        or getattr(runtime_cfg, "enable_homeostasis", False)
+        or getattr(runtime_cfg, "enable_hdp", False)
+        or _ensemble_member_counts(self) is not None
+    ):
+        return None
+
+    emitter: LIFNetworkParams = self.params["emitter"]
+    n_neurons = int(emitter.n_neurons)
+    inhibition_spec: dict[str, Any] | None = None
+    for entry in (self.static.get("lif", {}) or {}).get("local_inhibition", []):
+        if str(entry.get("resolution", "whole_step")) != "whole_step":
+            return None
+        inhibition_spec = {
+            "order": str(entry["order"]),
+            **({"rounds": int(entry["rounds"])} if entry.get("rounds") is not None else {}),
+        }
+    inhibition_groups = None
+    if inhibition_spec is not None:
+        raw_groups = (self.static.get("lif", {}) or {}).get("local_inhibition_group_of_neuron")
+        if raw_groups is None:
+            return None
+        inhibition_groups = jnp.asarray(raw_groups, dtype=jnp.int32)
+        if int(inhibition_groups.shape[0]) != n_neurons:
+            return None
+
+    dtype = runtime_cfg.jnp_compute_dtype
+    val_np_dtype = _np_host.float64 if dtype == jnp.float64 else _np_host.float32
+    vals_np = _np_host.stack(
+        [_np_host.asarray(col, dtype=val_np_dtype) for col in col_lists],
+        axis=1,
+    )
+    if not bool(_np_host.all(_np_host.isfinite(vals_np))):
+        return None
+    vals = jnp.asarray(vals_np, dtype=dtype)
+    seed_arr = _validate_candidate_batch_seeds(seeds)
+    batch_size = len(col_lists[0])
+
+    edges = lif_edge_arrays(self)
+    edge_pre = edges["pre"]
+    edge_post = edges["post"]
+    edge_delay = edges["delay_steps"]
+    edge_group = edges.get("group")
+    edge_weight_base = jnp.asarray(edges["weight"], dtype=dtype)
+    drive_base = jnp.asarray(emitter.drive, dtype=dtype)
+    lif_params = emitter.to_lif_params()
+    n_steps = int(sim.n_steps)
+    dt_ms = float(sim.dt_ms)
+    cast_storage = runtime_cfg.jnp_compute_dtype != runtime_cfg.jnp_dtype
+
+    def one_candidate(xs: tuple[jax.Array, jax.Array]):
+        vals_row, _seed_u32 = xs
+        drive_vec = drive_base
+        edge_w = edge_weight_base
+        for idx, parameter in enumerate(param_names):
+            val = vals_row[idx]
+            if parameter == "drive_gain":
+                drive_vec = drive_vec * jnp.asarray(val, dtype=drive_vec.dtype)
+            elif parameter == "synaptic_gain":
+                edge_w = edge_w * jnp.asarray(val, dtype=edge_w.dtype)
+            else:  # gAMPA
+                s = jnp.asarray(val, dtype=edge_w.dtype)
+                edge_w = jnp.where(edge_w > 0, edge_w * s, edge_w)
+        drive_2d = jnp.broadcast_to(drive_vec, (n_steps, n_neurons))
+        out = simulate_lif_edge(
+            lif_params,
+            n_steps=n_steps,
+            dt_ms=dt_ms,
+            edge_pre=edge_pre,
+            edge_post=edge_post,
+            edge_weight=edge_w,
+            edge_delay_steps=edge_delay,
+            edge_group=edge_group,
+            I_ext_pA=drive_2d,
+            record_v=record_v,
+            local_inhibition_rounds=(
+                None if inhibition_spec is None else inhibition_spec["rounds"]
+            ),
+            local_inhibition_order=(
+                "ascending" if inhibition_spec is None else inhibition_spec["order"]
+            ),
+            local_inhibition_groups=inhibition_groups,
+        )
+        if record_v:
+            v_i = out["V_mV"].astype(runtime_cfg.jnp_dtype) if cast_storage else out["V_mV"]
+            return v_i, out["spikes"]
+        return out["spikes"]
+
+    inhibition_key = (
+        None
+        if inhibition_spec is None
+        else (inhibition_spec.get("rounds"), inhibition_spec["order"])
+    )
+    cache_key = (
+        "simulate_lif_param_dict_candidate_batch",
+        batch_size,
+        n_neurons,
+        n_steps,
+        int(edge_pre.shape[0]),
+        param_names,
+        runtime_cfg.actual_dtype,
+        runtime_cfg.selected_backend,
+        record_v,
+        inhibition_key,
+    ) + _call_cache_suffix(sim, runtime_cfg)
+    batched = _run_cached_lax_map(
+        self,
+        cache_key,
+        one_candidate,
+        (vals, seed_arr),
+        backend=runtime_cfg.selected_backend,
+    )
+    if record_v:
+        voltages_b, spikes_b = batched
+    else:
+        voltages_b, spikes_b = None, batched
+    time_ms = jnp.arange(n_steps, dtype=dtype) * jnp.asarray(dt_ms, dtype=dtype)
+    runtime_report = replace(runtime_cfg, recurrent_backend="edge_list").runtime_report(
+        effective_jit=True
+    )
+    runtime_report["candidate_batch_mode"] = "jax_lax_map"
+    return time_ms, voltages_b, spikes_b, None, None, runtime_report
 
 
 def _simulate_param_dict_candidate_batch_arrays(
@@ -5402,14 +5580,16 @@ def _simulate_param_dict_candidate_batch_arrays(
     record_v: bool = True,
     record_sources: bool = True,
 ) -> tuple[jax.Array, jax.Array | None, jax.Array, jax.Array | None, Any, dict[str, Any]] | None:
-    """Run a multi-parameter scalar candidate batch in one compiled jax.vmap call.
+    """Run a multi-parameter scalar candidate batch in one compiled program.
 
     Applies all distinct ``param_names`` (each in ``_VMAP_SCALAR_TUNE_PARAMS``) in
     tuple order inside a single ``jax.vmap`` call on either dense Izhikevich models
     or zero-delay placeholder-``W`` ``edge_list`` Izhikevich models
-    (``edge_delivery="all_edges"``, ``synaptic_kernel="exponential"``). Returns
+    (``edge_delivery="all_edges"``, ``synaptic_kernel="exponential"``), or inside a
+    single ``jax.lax.map`` call on ``LIFNetworkParams`` models (for
+    ``_LIF_BATCH_SCALAR_TUNE_PARAMS``). Returns
     ``(time_ms, voltages_b, spikes_b, sources_b, field_b, runtime_report)`` with
-    leading batch axis ``B``, or ``None`` when ineligible for vmap.
+    leading batch axis ``B``, or ``None`` when ineligible for batching.
     """
     if not isinstance(record_v, bool):
         raise TypeError(f"record_v must be a bool, got {type(record_v).__name__}")
@@ -5431,6 +5611,15 @@ def _simulate_param_dict_candidate_batch_arrays(
             f"seeds length ({len(seeds)}) must match candidate batch size ({batch_size})"
         )
     emitter = self.params.get("emitter")
+    if isinstance(emitter, LIFNetworkParams):
+        return _simulate_lif_param_dict_candidate_batch_arrays(
+            self,
+            sim,
+            param_names,
+            col_lists,
+            seeds,
+            record_v=record_v,
+        )
     if not isinstance(emitter, IzhikevichParams):
         return None
     from .emitters import (
@@ -5632,17 +5821,7 @@ def _simulate_param_dict_candidate_batch_arrays(
         axis=1,
     )
     vals = jnp.asarray(vals_np, dtype=emitter.v0.dtype)
-    validated_seeds: list[int] = []
-    for idx, s in enumerate(seeds):
-        if isinstance(s, (bool, _np_host.bool_)) or not isinstance(s, numbers.Integral):
-            raise ValueError(
-                f"seeds[{idx}] must be an integer in [0, 2**32); got {s!r} ({type(s).__name__})"
-            )
-        s_int = int(s)
-        if s_int < 0 or s_int >= 2**32:
-            raise ValueError(f"seeds[{idx}] must be in [0, 2**32); got {s_int}")
-        validated_seeds.append(s_int)
-    seed_arr = jnp.asarray(_np_host.asarray(validated_seeds, dtype=_np_host.uint32))
+    seed_arr = _validate_candidate_batch_seeds(seeds)
     if not hasattr(self, "_compiled_cache"):
         object.__setattr__(self, "_compiled_cache", _CompiledCache())
     cache_key = (
@@ -5737,7 +5916,7 @@ def _simulate_scalar_candidate_batch(
     dt_ms = float(sim.dt_ms)
     n_steps = int(sim.n_steps)
     base_metadata = {
-        "batch_candidate_mode": "jax_vmap",
+        "batch_candidate_mode": runtime_report.get("candidate_batch_mode", "jax_vmap"),
         "duration_ms": float(sim.duration_ms),
         "dt_ms": dt_ms,
         "n_steps": n_steps,
@@ -5765,7 +5944,7 @@ def _simulate_scalar_candidate_batch(
                 time_ms=time_ms,
                 V_m=voltages_b[idx],
                 spikes=spikes_b[idx],
-                sources=sources_b[idx] if record_sources else None,
+                sources=sources_b[idx] if (record_sources and sources_b is not None) else None,
                 field=field_i,
                 metadata=dict(base_metadata),
             )
