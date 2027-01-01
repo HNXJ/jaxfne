@@ -43,10 +43,37 @@ def canonical_skills() -> list[Path]:
     return sorted(CANONICAL.glob("*/SKILL.md"))
 
 
+def _reject_json_constant(token: str) -> None:
+    raise ValueError(f"invalid JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    out: dict = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        out[key] = value
+    return out
+
+
+def _load_json_strict(path: Path) -> dict:
+    data = json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_json_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} must contain a JSON object")
+    return data
+
+
 def check() -> int:
     canon = {p.parent.name: p for p in canonical_skills()}
     if not canon:
         print("ERROR: no canonical skills under", CANONICAL)
+        return 1
+    if not MANIFEST.exists():
+        print("FAIL: manifest missing:", MANIFEST)
         return 1
     # Mirrors in .opencode/ and .cursor/ are now tool-local, gitignored, and not required for harness integrity.
     # If the mirror parent directory is gitignored, skip the check (tool will regenerate outside repo if needed).
@@ -54,28 +81,38 @@ def check() -> int:
 
     def is_ignored(p: Path) -> bool:
         try:
-            subprocess.check_output(["git", "check-ignore", "-q", str(p)], cwd=ROOT)
+            subprocess.check_output(["git", "check-ignore", "-q", str(p)], cwd=ROOT, timeout=60)
             return True
         except subprocess.CalledProcessError:
             return False
 
-    manifest_hashes = {}
-    canonical_hashes = {}
-    if MANIFEST.exists():
-        m = json.loads(MANIFEST.read_text())
-        manifest_hashes = m.get("components", {}).get("mirrors", {})
-        canonical_hashes = m.get("components", {}).get("canonical_skills", {})
+    try:
+        m = _load_json_strict(MANIFEST)
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        print(f"FAIL: invalid manifest {MANIFEST}: {exc}")
+        return 1
+    components = m.get("components", {})
+    if not isinstance(components, dict):
+        print(f"FAIL: invalid manifest {MANIFEST}: components must be an object")
+        return 1
+    manifest_hashes = components.get("mirrors", {})
+    canonical_hashes = components.get("canonical_skills", {})
+    if not isinstance(manifest_hashes, dict) or not isinstance(canonical_hashes, dict):
+        print(f"FAIL: invalid manifest {MANIFEST}: mirrors/canonical_skills must be objects")
+        return 1
     failures = []
-    # Non-vacuous core: every canonical skill must match the manifest record.
+    # Non-vacuous core: every canonical skill must match the manifest record,
+    # and stale manifest entries removed from disk must be flagged.
     # (Mirror bytes are tool-local and unmanaged; the loop below checks zero
     # mirrors by design and must never be the sole basis for success.)
-    if MANIFEST.exists():
-        for name, cp in canon.items():
-            want = canonical_hashes.get(name)
-            if want is None:
-                failures.append(f"MANIFEST-MISSING canonical_skills/{name}")
-            elif sha(cp) != want:
-                failures.append(f"CANONICAL-MISMATCH canonical_skills/{name}")
+    for name, cp in canon.items():
+        want = canonical_hashes.get(name)
+        if want is None:
+            failures.append(f"MANIFEST-MISSING canonical_skills/{name}")
+        elif sha(cp) != want:
+            failures.append(f"CANONICAL-MISMATCH canonical_skills/{name}")
+    for name in sorted(set(canonical_hashes) - set(canon)):
+        failures.append(f"MANIFEST-STALE canonical_skills/{name}")
     for mirror in MIRRORS:
         if is_ignored(mirror):
             continue
@@ -115,7 +152,11 @@ def update(refresh_manifest: bool) -> int:
         if not MANIFEST.exists():
             print("ERROR: manifest missing; create it before --manifest", MANIFEST)
             return 1
-        m = json.loads(MANIFEST.read_text())
+        try:
+            m = _load_json_strict(MANIFEST)
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
+            print(f"ERROR: invalid manifest {MANIFEST}: {exc}")
+            return 1
         m["components"]["canonical_skills"] = {n: sha(p) for n, p in canon.items()}
         m["components"]["mirrors"] = {
             str((mirror / n / "SKILL.md").relative_to(ROOT)): sha(mirror / n / "SKILL.md")

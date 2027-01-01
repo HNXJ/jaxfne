@@ -51,14 +51,20 @@ def audit_public_docs() -> list[str]:
             files.append(nav_item)
         return files
 
+    if not isinstance(mk, dict):
+        return ["mkdocs.yml must contain a YAML mapping."]
     nav_files = set(extract_nav_files(mk.get("nav", [])))
-    for rel in nav_files:
+    if not nav_files:
+        return ["mkdocs.yml nav is empty."]
+    for rel in sorted(nav_files):
         p = ROOT / "docs" / rel
-        if p.exists():
-            text = p.read_text(encoding="utf-8")
-            for pat in FORBIDDEN_PROCESS_PATTERNS:
-                if re.search(pat, text, re.IGNORECASE):
-                    violations.append(f"LEAK in public doc: docs/{rel} matches '{pat}'")
+        if not p.exists():
+            violations.append(f"MISSING nav page: docs/{rel}")
+            continue
+        text = p.read_text(encoding="utf-8")
+        for pat in FORBIDDEN_PROCESS_PATTERNS:
+            if re.search(pat, text, re.IGNORECASE):
+                violations.append(f"LEAK in public doc: docs/{rel} matches '{pat}'")
     return violations
 
 
@@ -89,14 +95,23 @@ def audit_distributions() -> list[str]:
         "scripts/harness/",
     )
 
-    for f in dist_dir.glob("*.whl"):
+    wheels = sorted(dist_dir.glob("*.whl"))
+    sdists = sorted(dist_dir.glob("*.tar.gz"))
+    if not wheels and not sdists:
+        return ["dist/ contains no wheel (.whl) or sdist (.tar.gz) artifacts."]
+    if not wheels:
+        violations.append("dist/ is missing wheel (.whl) artifact.")
+    if not sdists:
+        violations.append("dist/ is missing sdist (.tar.gz) artifact.")
+
+    for f in wheels:
         with zipfile.ZipFile(f, "r") as zf:
             for name in zf.namelist():
                 for prefix in forbidden_pkg_prefixes:
                     if name.startswith(prefix):
                         violations.append(f"LEAK in wheel {f.name}: contains '{name}'")
 
-    for f in dist_dir.glob("*.tar.gz"):
+    for f in sdists:
         with tarfile.open(f, "r:gz") as tf:
             for name in tf.getnames():
                 # strip top-level package dirname
