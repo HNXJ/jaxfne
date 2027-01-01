@@ -26,9 +26,23 @@ _MAX_AF_COND = 1e12
 _MAX_SPECTRAL_RADIUS = 1.0 - 1e-12
 
 
+def _as_real_array(name: str, values: Any) -> np.ndarray:
+    """Convert values to a float ndarray, rejecting bool, complex, and non-numeric dtypes."""
+    raw = np.asarray(values)
+    if np.issubdtype(raw.dtype, np.bool_):
+        raise ValueError(f"{name} must be real numeric, not bool")
+    if np.issubdtype(raw.dtype, np.complexfloating):
+        raise ValueError(f"{name} must be real numeric, not complex")
+    if not (
+        np.issubdtype(raw.dtype, np.integer) or np.issubdtype(raw.dtype, np.floating)
+    ):
+        raise ValueError(f"{name} must be real numeric, got dtype {raw.dtype!r}")
+    return raw.astype(float, copy=False)
+
+
 def _checked_trace(name: str, values: Any, n: int | None = None) -> np.ndarray:
     """Finite 1-D float trace, refusing the rest by name."""
-    arr = np.asarray(values, dtype=float)
+    arr = _as_real_array(f"granger {name}", values)
     if arr.ndim != 1 or arr.size == 0:
         raise ValueError(
             f"granger {name} is not realized: it takes a non-empty 1-D trace; "
@@ -71,7 +85,18 @@ def granger_spectral(
     (``gc_xy`` is ``x -> y``). Non-negative up to least-squares noise:
     tiny negative values from an exactly uncoupled fit clip at 0.0.
     """
-    dt = float(dt_ms)
+    if isinstance(dt_ms, (bool, np.bool_)) or (
+        isinstance(dt_ms, np.ndarray) and np.issubdtype(dt_ms.dtype, np.bool_)
+    ):
+        raise ValueError(
+            f"granger dt_ms={dt_ms!r} is not realized: it takes a finite value > 0"
+        )
+    try:
+        dt = float(dt_ms)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(
+            f"granger dt_ms={dt_ms!r} is not realized: it takes a finite value > 0"
+        ) from exc
     if not math.isfinite(dt) or dt <= 0.0:
         raise ValueError(
             f"granger dt_ms={dt_ms!r} is not realized: it takes a finite value > 0"
@@ -99,7 +124,7 @@ def granger_spectral(
             "granger_spectral: a constant series (zero variance) has no directed spectrum; "
             "the spectra are undefined, not zero"
         )
-    freqs = np.asarray(freqs_hz, dtype=float)
+    freqs = _as_real_array("granger freqs_hz", freqs_hz)
     if freqs.ndim != 1 or freqs.size == 0 or not bool(np.isfinite(freqs).all()):
         raise ValueError(
             f"granger freqs_hz takes a non-empty 1-D finite array; got shape {freqs.shape!r}"
@@ -110,9 +135,19 @@ def granger_spectral(
             f"granger freqs_hz={freqs!r} is not realized: every entry lies in "
             f"(0, Nyquist] with Nyquist={nyquist} Hz at dt_ms={dt}"
         )
-    # Demean so DC offsets are not absorbed into autoregressive lags.
+    # Demean and independently rescale each channel: gc_xy/gc_yx and companion
+    # eigenvalues are invariant under diagonal scaling D = diag(sx, sy), and
+    # neither A_k nor Sigma is returned.
     xa = xa - float(np.mean(xa))
     ya = ya - float(np.mean(ya))
+    sx = float(np.max(np.abs(xa)))
+    sy = float(np.max(np.abs(ya)))
+    if not (math.isfinite(sx) and math.isfinite(sy) and sx > 0.0 and sy > 0.0):
+        raise ValueError(
+            "granger_spectral: demeaned series must stay finite with positive scale"
+        )
+    xa = xa / sx
+    ya = ya / sy
     # VAR(order) by least squares: Y = Z @ B, Z rows are the 2*order lags.
     cols = []
     for k in range(1, order + 1):
@@ -232,8 +267,8 @@ def directionality_index(gc_xy: Any, gc_yx: Any) -> np.ndarray:
     broadcastable arrays; ``0/0`` (no coupling either way) reads as 0.0,
     never NaN. Finite, non-negative inputs only.
     """
-    a = np.asarray(gc_xy, dtype=float)
-    b = np.asarray(gc_yx, dtype=float)
+    a = _as_real_array("directionality gc_xy", gc_xy)
+    b = _as_real_array("directionality gc_yx", gc_yx)
     try:
         a, b = np.broadcast_arrays(a, b)
     except ValueError:
@@ -244,8 +279,10 @@ def directionality_index(gc_xy: Any, gc_yx: Any) -> np.ndarray:
         raise ValueError("directionality inputs must stay finite")
     if bool((a < 0.0).any()) or bool((b < 0.0).any()):
         raise ValueError("directionality inputs must be non-negative")
-    denom = a + b
-    out = np.zeros_like(denom)
-    nz = denom != 0.0
-    out[nz] = (a[nz] - b[nz]) / denom[nz]
+    scale = np.maximum(a, b)
+    out = np.zeros_like(scale, dtype=float)
+    nz = scale > 0.0
+    a_scaled = a[nz] / scale[nz]
+    b_scaled = b[nz] / scale[nz]
+    out[nz] = (a_scaled - b_scaled) / (a_scaled + b_scaled)
     return out

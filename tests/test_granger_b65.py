@@ -192,3 +192,67 @@ class TestDirectionalityIndexNonNegative:
         assert float(got[0]) == 0.0
         assert float(got[1]) == -1.0
         assert float(got[2]) == 1.0
+
+    def test_huge_and_subnormal_values_avoid_overflow_and_underflow(self):
+        assert float(directionality_index(1e308, 0.5e308)) == pytest.approx(1.0 / 3.0)
+        assert float(directionality_index(1.5e308, 0.75e308)) == pytest.approx(1.0 / 3.0)
+        assert float(directionality_index(1e308, 0.9e308)) == pytest.approx(0.1 / 1.9)
+        got = directionality_index(
+            np.array([1e308, 0.0, 1e-320]),
+            np.array([0.9e308, 0.0, 0.5e-320]),
+        )
+        np.testing.assert_allclose(got, [0.1 / 1.9, 0.0, 1.0 / 3.0], rtol=1e-12)
+
+
+class TestChannelRescaling:
+    @pytest.mark.parametrize("sx,sy", [(1.0, 1e-12), (1e-200, 1e-200), (1e154, 1e154), (1e154, 1e-200)])
+    def test_granger_spectral_invariant_to_channel_scales(self, sx: float, sy: float):
+        x, y = _coupled_var1(n=2000, seed=61, coupling=0.5)
+        ref = granger_spectral(x, y, DT_MS, 2, FREQS)
+        got = granger_spectral(x * sx, y * sy, DT_MS, 2, FREQS)
+        np.testing.assert_allclose(got["gc_xy"], ref["gc_xy"], rtol=1e-10, atol=1e-12)
+        np.testing.assert_allclose(got["gc_yx"], ref["gc_yx"], rtol=1e-10, atol=1e-12)
+
+
+class TestScalarAndDtypeRefusals:
+    @pytest.mark.parametrize("bad_dt", [True, False, np.bool_(True), np.array(True), 10**400, 1.0 + 0j])
+    def test_dt_ms_rejects_bool_overflow_and_complex(self, bad_dt):
+        x, y = _coupled_var1(n=500, seed=67)
+        with pytest.raises(ValueError, match="dt_ms"):
+            granger_spectral(x, y, bad_dt, 2, FREQS)
+
+    def test_traces_reject_bool_complex_and_non_numeric(self):
+        x, y = _coupled_var1(n=500, seed=71)
+        b = (x > 0.0)
+        c = x + 1j * np.zeros_like(x)
+        s = np.array([f"{v:.3f}" for v in x])
+        obj = np.array([None] * x.size, dtype=object)
+        for bad in (b, c, s, obj):
+            with pytest.raises(ValueError, match="real numeric"):
+                granger_spectral(bad, y, DT_MS, 2, FREQS)
+            with pytest.raises(ValueError, match="real numeric"):
+                granger_spectral(x, bad, DT_MS, 2, FREQS)
+
+    def test_freqs_hz_rejects_bool_complex_and_non_numeric(self):
+        x, y = _coupled_var1(n=500, seed=73)
+        for bad in (
+            np.array([True, False]),
+            np.array([5.0 + 1j, 10.0]),
+            np.array(["5.0", "10.0"]),
+            np.array([None, 10.0], dtype=object),
+        ):
+            with pytest.raises(ValueError, match="real numeric"):
+                granger_spectral(x, y, DT_MS, 2, bad)
+
+    def test_directionality_index_rejects_bool_complex_and_non_numeric(self):
+        for bad in (
+            True,
+            np.array([True, False]),
+            np.array([1.0 + 0j, 0.5]),
+            np.array(["1.0", "0.5"]),
+            np.array([None, 0.5], dtype=object),
+        ):
+            with pytest.raises(ValueError, match="real numeric"):
+                directionality_index(bad, np.array([0.5, 0.5]))
+            with pytest.raises(ValueError, match="real numeric"):
+                directionality_index(np.array([0.5, 0.5]), bad)
