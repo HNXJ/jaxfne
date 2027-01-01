@@ -17,6 +17,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 BENCH_DIR = REPO_ROOT / "artifacts" / "runs" / "benchmark" / "workload_defaults_0520"
 BENCH_JSON = BENCH_DIR / "workload_defaults_0520.json"
 BENCH_SCRIPT = BENCH_DIR / "bench_workload_defaults_0520.py"
+POSTHOIST_JSON = BENCH_DIR / "workload_defaults_0520_posthoist.json"
+POSTHOIST_SCRIPT = BENCH_DIR / "bench_workload_defaults_0520_posthoist.py"
 
 
 def _build_model(n_neurons: int = 32):
@@ -236,3 +238,105 @@ def test_workload_defaults_benchmark_receipt_and_script_hygiene():
         assert isinstance(note, str) and note.strip(), (
             "gpu_parity_note must document observed GPU spike differences"
         )
+
+
+def test_workload_defaults_posthoist_receipt_and_script_hygiene():
+    """Verify post-hoist GPU receipt, tune(batch_candidates=True) schema, finiteness, and privacy."""
+    assert POSTHOIST_SCRIPT.is_file(), f"Missing post-hoist benchmark script: {POSTHOIST_SCRIPT}"
+    _assert_no_private_strings(POSTHOIST_SCRIPT.read_text(encoding="utf-8"), POSTHOIST_SCRIPT.name)
+
+    assert POSTHOIST_JSON.is_file(), f"Missing post-hoist benchmark receipt: {POSTHOIST_JSON}"
+    raw = POSTHOIST_JSON.read_text(encoding="utf-8")
+    _assert_no_private_strings(raw, POSTHOIST_JSON.name)
+
+    data = json.loads(raw, parse_constant=_reject_non_rfc8259_constant)
+    assert data["schema"] == "jaxfne_workload_defaults_0520_posthoist_v1"
+    assert data["defaults_changed"] is False
+    assert data["jaxfne_version"] == "0.5.20"
+    assert len(data["base_commit"]) == 40
+    assert data["jax_version"]
+    assert data["device"]
+    assert isinstance(data["host_load_note"], str) and data["host_load_note"].strip()
+
+    snap = data["host_load_snapshot"]
+    expected_snap_keys = {
+        "active_jobs",
+        "active_ram_gib",
+        "active_cpus",
+        "active_vram_gib",
+        "host_ram_avail_gib",
+        "host_ram_total_gib",
+        "host_cpus",
+        "gpu_vram_free_gib",
+        "gpu_vram_total_gib",
+        "exclusive_lock_state",
+        "queue_state",
+    }
+    assert set(snap) == expected_snap_keys
+    for key, val in snap.items():
+        if isinstance(val, (int, float)):
+            assert math.isfinite(float(val)), f"Non-finite host_load_snapshot[{key!r}]"
+
+    crossover = data["small_n_crossover"]["rows"]
+    assert [r["N"] for r in crossover] == [32, 64, 128, 256, 512]
+    for r in crossover:
+        assert math.isfinite(r["cpu_median_ms"]) and r["cpu_median_ms"] > 0
+        assert math.isfinite(r["gpu_median_ms"]) and r["gpu_median_ms"] > 0
+        assert math.isfinite(r["max_abs_dV_mV"])
+
+    batch_rows = {int(r["B"]): r for r in data["batched_gpu_throughput"]["rows"]}
+    assert set(batch_rows) == {1, 16, 64}
+    assert batch_rows[64]["amortized_ms_per_sim"] < batch_rows[1]["median_wall_ms"]
+    for b in (1, 16, 64):
+        assert batch_rows[b]["parity_seed0_vs_serial"]["spikes_exact_equal"] is True
+        assert batch_rows[b]["v_m_shape"][0] == b
+
+    rec_rows = {
+        (bool(r["record_v"]), bool(r["record_sources"])): r
+        for r in data["record_flags_tradeoff"]["rows"]
+    }
+    assert set(rec_rows) == {(True, True), (False, True), (True, False), (False, False)}
+    full_bytes = rec_rows[(True, True)]["total_trace_nbytes"]
+    full_spikes = rec_rows[(True, True)]["spike_count"]
+    any_gpu_spike_diff = False
+    for (rv, rs), row in rec_rows.items():
+        assert row["v_m_is_none"] is (not rv)
+        assert row["sources_is_none"] is (not rs)
+        assert math.isfinite(row["median_wall_ms"]) and row["median_wall_ms"] > 0
+        if not row["spikes_exact_equal_to_full"]:
+            any_gpu_spike_diff = True
+            assert abs(row["spike_count"] - full_spikes) <= max(5, int(0.005 * full_spikes))
+    assert rec_rows[(False, False)]["total_trace_nbytes"] < full_bytes
+    if any_gpu_spike_diff:
+        note = data["record_flags_tradeoff"].get("gpu_parity_note", "")
+        assert isinstance(note, str) and note.strip()
+
+    tune_block = data["tune_batch_candidates"]
+    tune_rows = {int(r["B"]): r for r in tune_block["rows"]}
+    assert set(tune_rows) == {16, 64}
+    any_tune_diff = False
+    for b in (16, 64):
+        row = tune_rows[b]
+        assert row["serial_candidate_batch_mode"] == "serial"
+        assert row["batched_candidate_batch_mode"] == "jax_vmap"
+        assert math.isfinite(row["serial_steady_median_ms"]) and row["serial_steady_median_ms"] > 0
+        assert math.isfinite(row["batched_steady_median_ms"]) and row["batched_steady_median_ms"] > 0
+        assert math.isfinite(row["batched_simulate_only_steady_median_ms"])
+        assert row["batched_steady_median_ms"] < row["serial_steady_median_ms"]
+        parity = row["parity"]
+        assert parity["n_candidates_compared"] == b
+        assert parity["candidate_values_exact_equal"] is True
+        assert parity["all_gates_pass_exact_equal"] is True
+        assert parity["all_scores_finite"] is True
+        assert parity["best_parameter_equal"] is True
+        assert parity["best_score_abs_diff"] == 0.0
+        assert math.isfinite(parity["max_abs_candidate_score_diff"])
+        if not parity["candidate_scores_allclose_1e6"]:
+            any_tune_diff = True
+    if any_tune_diff:
+        note = tune_block.get("gpu_parity_note", "")
+        assert isinstance(note, str) and note.strip()
+    bk = tune_block["bottleneck_breakdown_b64"]
+    assert math.isfinite(bk["pure_vmap_kernel_ms"]) and bk["pure_vmap_kernel_ms"] > 0
+    assert math.isfinite(bk["python_slice_wrap_ms"]) and bk["python_slice_wrap_ms"] >= 0
+    assert math.isfinite(bk["simulate_scalar_candidate_batch_ms"])

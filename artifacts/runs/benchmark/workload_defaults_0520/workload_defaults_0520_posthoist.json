@@ -1,0 +1,542 @@
+{
+  "base_commit": "0bc49ed599851a5d1ff534c923ed0ee589f6ede1",
+  "batched_gpu_throughput": {
+    "N": 128,
+    "dt_ms": 0.5,
+    "dtype": "float32",
+    "duration_ms": 200.0,
+    "n_steps": 400,
+    "rows": [
+      {
+        "B": 1,
+        "N": 128,
+        "amortized_ms_per_sim": 5.085651064291596,
+        "batch_execution_mode": "jax_vmap",
+        "median_wall_ms": 5.085651064291596,
+        "n_steps": 400,
+        "parity_seed0_vs_serial": {
+          "key_source": "jax.random.split(PRNGKey(0), B)[0]",
+          "max_abs_dV_mV": 0.0,
+          "max_abs_dsources": 0.0,
+          "spike_count_batch0": 359,
+          "spike_count_serial": 359,
+          "spikes_exact_equal": true
+        },
+        "samples_ms": [
+          5.78562798909843,
+          5.085651064291596,
+          5.000564968213439
+        ],
+        "sources_shape": [
+          1,
+          400,
+          128
+        ],
+        "speedup_vs_B1_wall": 1.0,
+        "speedup_vs_serial_model_simulate": 1.0175704428549486,
+        "spikes_shape": [
+          1,
+          400,
+          128
+        ],
+        "v_m_shape": [
+          1,
+          400,
+          128
+        ]
+      },
+      {
+        "B": 16,
+        "N": 128,
+        "amortized_ms_per_sim": 0.38428780680987984,
+        "batch_execution_mode": "jax_vmap",
+        "median_wall_ms": 6.148604908958077,
+        "n_steps": 400,
+        "parity_seed0_vs_serial": {
+          "key_source": "jax.random.split(PRNGKey(0), B)[0]",
+          "max_abs_dV_mV": 0.0,
+          "max_abs_dsources": 4.76837158203125e-07,
+          "spike_count_batch0": 359,
+          "spike_count_serial": 359,
+          "spikes_exact_equal": true
+        },
+        "samples_ms": [
+          6.491276202723384,
+          5.9901990462094545,
+          6.148604908958077
+        ],
+        "sources_shape": [
+          16,
+          400,
+          128
+        ],
+        "speedup_vs_B1_wall": 13.23396416480016,
+        "speedup_vs_serial_model_simulate": 13.466490775902217,
+        "spikes_shape": [
+          16,
+          400,
+          128
+        ],
+        "v_m_shape": [
+          16,
+          400,
+          128
+        ]
+      },
+      {
+        "B": 64,
+        "N": 128,
+        "amortized_ms_per_sim": 0.12139099999330938,
+        "batch_execution_mode": "jax_vmap",
+        "median_wall_ms": 7.7690239995718,
+        "n_steps": 400,
+        "parity_seed0_vs_serial": {
+          "key_source": "jax.random.split(PRNGKey(0), B)[0]",
+          "max_abs_dV_mV": 0.0,
+          "max_abs_dsources": 4.76837158203125e-07,
+          "spike_count_batch0": 359,
+          "spike_count_serial": 359,
+          "spikes_exact_equal": true
+        },
+        "samples_ms": [
+          7.7690239995718,
+          6.722405087202787,
+          8.789367973804474
+        ],
+        "sources_shape": [
+          64,
+          400,
+          128
+        ],
+        "speedup_vs_B1_wall": 41.89479503893945,
+        "speedup_vs_serial_model_simulate": 42.63090514109092,
+        "spikes_shape": [
+          64,
+          400,
+          128
+        ],
+        "v_m_shape": [
+          64,
+          400,
+          128
+        ]
+      }
+    ],
+    "serial_model_simulate_B1_median_ms": 5.17500820569694,
+    "serial_model_simulate_B1_samples_ms": [
+      5.17500820569694,
+      7.230058079585433,
+      4.998982883989811
+    ],
+    "zero_noise_model_api_parity_B4": {
+      "max_abs_dV_mV": 0.0,
+      "spike_count_batch0": 359,
+      "spike_count_serial": 359,
+      "spikes_exact_equal": true
+    }
+  },
+  "cpu_device": "cpu:0 (cpu)",
+  "defaults_changed": false,
+  "device": "gpu:0 (NVIDIA RTX A4000)",
+  "host_load_note": "Shared GPU host (NVIDIA RTX A4000, 15.99 GiB VRAM). Pre-launch board totals: 11.39 GiB VRAM free (1.0 GiB leased), 120.30 / 184.13 GiB RAM available (38.0 GiB leased), 14.0 / 24 CPUs leased across 3 active jobs, exclusive lock free, queue empty. Timings reflect shared-GPU execution.",
+  "host_load_snapshot": {
+    "active_cpus": 14.0,
+    "active_jobs": 3,
+    "active_ram_gib": 38.0,
+    "active_vram_gib": 1.0,
+    "exclusive_lock_state": "free",
+    "gpu_vram_free_gib": 11.39,
+    "gpu_vram_total_gib": 15.99,
+    "host_cpus": 24,
+    "host_ram_avail_gib": 120.3,
+    "host_ram_total_gib": 184.13,
+    "queue_state": "empty"
+  },
+  "jax_default_matmul_precision": "highest",
+  "jax_version": "0.10.2",
+  "jaxfne_version": "0.5.20",
+  "record_flags_tradeoff": {
+    "N": 256,
+    "api": "simulate_edge_recurrent_izhikevich",
+    "dt_ms": 0.5,
+    "dtype": "float32",
+    "duration_ms": 500.0,
+    "gpu_parity_note": "Observed GPU spike counts varied by -4 to +7 spikes (1740..1751, max 7/1744 = 0.401%) across the four separate jax.jit compilations. Inferred cause: float32 reduction-order / atomicAdd nondeterminism in jax.ops.segment_sum on CUDA (not yet isolated with XLA_FLAGS=--xla_gpu_deterministic_ops=true). CPU parity is bitwise exact in tests/test_workload_defaults_0520.py.",
+    "model_simulate_note": "Model.simulate currently exposes record_sources and record_fields; record_v is exposed on the lower-level emitter kernels only.",
+    "n_edges": 65280,
+    "n_steps": 1000,
+    "rows": [
+      {
+        "final_state_nbytes": 264192,
+        "median_wall_ms": 701.5508068725467,
+        "record_sources": true,
+        "record_v": true,
+        "samples_ms": [
+          700.7684239652008,
+          701.5508068725467,
+          704.3226440437138
+        ],
+        "sources_is_none": false,
+        "sources_nbytes": 1024000,
+        "spike_count": 1744,
+        "spikes_exact_equal_to_full": true,
+        "spikes_nbytes": 1024000,
+        "total_trace_nbytes": 3072000,
+        "trace_byte_ratio_vs_full": 1.0,
+        "trace_bytes_saved_vs_full": 0,
+        "v_m_is_none": false,
+        "voltages_nbytes": 1024000,
+        "wall_ratio_vs_full": 1.0
+      },
+      {
+        "final_state_nbytes": 264192,
+        "median_wall_ms": 700.7114940788597,
+        "record_sources": true,
+        "record_v": false,
+        "samples_ms": [
+          700.7114940788597,
+          699.2659689858556,
+          700.8272840175778
+        ],
+        "sources_is_none": false,
+        "sources_nbytes": 1024000,
+        "spike_count": 1740,
+        "spikes_exact_equal_to_full": false,
+        "spikes_nbytes": 1024000,
+        "total_trace_nbytes": 2048000,
+        "trace_byte_ratio_vs_full": 0.6666666666666666,
+        "trace_bytes_saved_vs_full": 1024000,
+        "v_m_is_none": true,
+        "voltages_nbytes": 0,
+        "wall_ratio_vs_full": 0.9988036322024508
+      },
+      {
+        "final_state_nbytes": 264192,
+        "median_wall_ms": 700.4745730664581,
+        "record_sources": false,
+        "record_v": true,
+        "samples_ms": [
+          700.1580120995641,
+          700.4745730664581,
+          702.0331500098109
+        ],
+        "sources_is_none": true,
+        "sources_nbytes": 0,
+        "spike_count": 1749,
+        "spikes_exact_equal_to_full": false,
+        "spikes_nbytes": 1024000,
+        "total_trace_nbytes": 2048000,
+        "trace_byte_ratio_vs_full": 0.6666666666666666,
+        "trace_bytes_saved_vs_full": 1024000,
+        "v_m_is_none": false,
+        "voltages_nbytes": 1024000,
+        "wall_ratio_vs_full": 0.9984659217899181
+      },
+      {
+        "final_state_nbytes": 264192,
+        "median_wall_ms": 688.448348082602,
+        "record_sources": false,
+        "record_v": false,
+        "samples_ms": [
+          690.5209061224014,
+          687.0152619667351,
+          688.448348082602
+        ],
+        "sources_is_none": true,
+        "sources_nbytes": 0,
+        "spike_count": 1751,
+        "spikes_exact_equal_to_full": false,
+        "spikes_nbytes": 1024000,
+        "total_trace_nbytes": 1024000,
+        "trace_byte_ratio_vs_full": 0.3333333333333333,
+        "trace_bytes_saved_vs_full": 2048000,
+        "v_m_is_none": true,
+        "voltages_nbytes": 0,
+        "wall_ratio_vs_full": 0.981323578190503
+      }
+    ]
+  },
+  "schema": "jaxfne_workload_defaults_0520_posthoist_v1",
+  "small_n_crossover": {
+    "cpu_device": "cpu:0 (cpu)",
+    "dt_ms": 0.5,
+    "dtype": "float32",
+    "duration_ms": 200.0,
+    "gpu_device": "gpu:0 (NVIDIA RTX A4000)",
+    "jit_auto_threshold_steps_x_N": 50000,
+    "jit_policy_measured": true,
+    "n_steps": 400,
+    "record_fields": false,
+    "record_sources": true,
+    "rows": [
+      {
+        "N": 32,
+        "cpu_mean_rate_hz": 13.125,
+        "cpu_median_ms": 1.3345491606742144,
+        "cpu_samples_ms": [
+          1.6947309486567974,
+          1.3345491606742144,
+          1.3120078947395086
+        ],
+        "cpu_spike_count": 84,
+        "faster_backend": "cpu",
+        "gpu_mean_rate_hz": 13.125,
+        "gpu_median_ms": 6.721596932038665,
+        "gpu_samples_ms": [
+          5.799485836178064,
+          7.114306092262268,
+          6.721596932038665
+        ],
+        "gpu_speedup_over_cpu": 0.1985464427825256,
+        "gpu_spike_count": 84,
+        "jit_auto_would_compile": false,
+        "max_abs_dV_mV": 93.55859375,
+        "mean_rate_diff_hz": 0.0,
+        "n_steps": 400,
+        "n_steps_x_N": 12800,
+        "spike_count_diff": 0,
+        "spikes_exact_equal": false
+      },
+      {
+        "N": 64,
+        "cpu_mean_rate_hz": 14.609375,
+        "cpu_median_ms": 2.2445060312747955,
+        "cpu_samples_ms": [
+          1.9477310124784708,
+          3.3914779778569937,
+          2.2445060312747955
+        ],
+        "cpu_spike_count": 187,
+        "faster_backend": "cpu",
+        "gpu_mean_rate_hz": 14.609375,
+        "gpu_median_ms": 4.325886024162173,
+        "gpu_samples_ms": [
+          4.179057199507952,
+          4.325886024162173,
+          4.403844941407442
+        ],
+        "gpu_speedup_over_cpu": 0.5188546389660152,
+        "gpu_spike_count": 187,
+        "jit_auto_would_compile": false,
+        "max_abs_dV_mV": 88.25408172607422,
+        "mean_rate_diff_hz": 0.0,
+        "n_steps": 400,
+        "n_steps_x_N": 25600,
+        "spike_count_diff": 0,
+        "spikes_exact_equal": false
+      },
+      {
+        "N": 128,
+        "cpu_mean_rate_hz": 14.1015625,
+        "cpu_median_ms": 2.109325025230646,
+        "cpu_samples_ms": [
+          1.6485368832945824,
+          2.109325025230646,
+          2.310193842276931
+        ],
+        "cpu_spike_count": 361,
+        "faster_backend": "cpu",
+        "gpu_mean_rate_hz": 14.0234375,
+        "gpu_median_ms": 4.59351995959878,
+        "gpu_samples_ms": [
+          4.31091315113008,
+          4.59351995959878,
+          5.418311804533005
+        ],
+        "gpu_speedup_over_cpu": 0.45919578967387026,
+        "gpu_spike_count": 359,
+        "jit_auto_would_compile": true,
+        "max_abs_dV_mV": 94.01531982421875,
+        "mean_rate_diff_hz": -0.078125,
+        "n_steps": 400,
+        "n_steps_x_N": 51200,
+        "spike_count_diff": -2,
+        "spikes_exact_equal": false
+      },
+      {
+        "N": 256,
+        "cpu_mean_rate_hz": 14.2578125,
+        "cpu_median_ms": 4.640720086172223,
+        "cpu_samples_ms": [
+          4.640720086172223,
+          4.908462055027485,
+          4.570680903270841
+        ],
+        "cpu_spike_count": 730,
+        "faster_backend": "cpu",
+        "gpu_mean_rate_hz": 14.2578125,
+        "gpu_median_ms": 4.719451069831848,
+        "gpu_samples_ms": [
+          4.348210990428925,
+          4.719451069831848,
+          4.945193883031607
+        ],
+        "gpu_speedup_over_cpu": 0.9833177667286568,
+        "gpu_spike_count": 730,
+        "jit_auto_would_compile": true,
+        "max_abs_dV_mV": 88.16014862060547,
+        "mean_rate_diff_hz": 0.0,
+        "n_steps": 400,
+        "n_steps_x_N": 102400,
+        "spike_count_diff": 0,
+        "spikes_exact_equal": false
+      },
+      {
+        "N": 512,
+        "cpu_mean_rate_hz": 14.58984375,
+        "cpu_median_ms": 13.777948915958405,
+        "cpu_samples_ms": [
+          12.884082039818168,
+          13.777948915958405,
+          18.60746811144054
+        ],
+        "cpu_spike_count": 1494,
+        "faster_backend": "gpu",
+        "gpu_mean_rate_hz": 14.58984375,
+        "gpu_median_ms": 5.87822706438601,
+        "gpu_samples_ms": [
+          5.90832089073956,
+          5.87822706438601,
+          5.850306944921613
+        ],
+        "gpu_speedup_over_cpu": 2.3438953216751135,
+        "gpu_spike_count": 1494,
+        "jit_auto_would_compile": true,
+        "max_abs_dV_mV": 94.99308776855469,
+        "mean_rate_diff_hz": 0.0,
+        "n_steps": 400,
+        "n_steps_x_N": 204800,
+        "spike_count_diff": 0,
+        "spikes_exact_equal": false
+      }
+    ],
+    "timed_runs": 3,
+    "warmup_runs": 1
+  },
+  "tune_batch_candidates": {
+    "N": 128,
+    "api": "Model.tune",
+    "bottleneck_breakdown_b64": {
+      "note": "Single-shot diagnostic breakdown after warmup on GPU (N=128, B=64, 400 steps, float32). The jax.vmap kernel executes all 64 candidates in 11.15 ms (0.174 ms/candidate), while Python slicing/Signals wrapping adds 70.16 ms and the per-candidate evaluate() loop (_compute_all_metrics) accounts for the remaining ~305 ms of the 406.24 ms end-to-end steady wall time.",
+      "pure_vmap_kernel_ms": 11.15,
+      "python_slice_wrap_ms": 70.16,
+      "simulate_scalar_candidate_batch_ms": 81.32
+    },
+    "bounds": [
+      0.25,
+      4.0
+    ],
+    "dt_ms": 0.5,
+    "dtype": "float32",
+    "duration_ms": 200.0,
+    "gpu_parity_note": "B=16 GPU parity was bitwise exact (0/16 diffs, max_abs_candidate_score_diff=0.0). CPU B=64 parity was bitwise exact (0/64 diffs, max_abs_candidate_score_diff=0.0). On GPU at B=64, 2/64 high-drive candidates differed by 1-2 spikes between jax.vmap and single execution (idx=7, drive_gain=2.152884: 914 vs 915 spikes, d_spk=+1, rate +0.0391 Hz, MSE diff=1.853513; idx=53, drive_gain=3.089278: 1353 vs 1355 spikes, d_spk=+2, rate +0.0781 Hz, MSE diff=6.388848). Inferred cause: float32 CUDA/XLA fusion or reduction-order rounding flipping borderline threshold spikes, amplified quadratically by MSE rate_loss. Best parameter (0.8156844022168822) and best score (0.17797771096320503) matched exactly (diff=0.0).",
+    "n_steps": 400,
+    "objective_metric": "spike_rate_hz_mean",
+    "objective_target_hz": 12.0,
+    "optimizer": "RANDOM_SEARCH",
+    "parameter": "drive_gain",
+    "record_fields": false,
+    "record_sources": true,
+    "recurrent_backend": "dense",
+    "rows": [
+      {
+        "B": 16,
+        "N": 128,
+        "batched_amortized_ms_per_candidate": 5.3769009973621,
+        "batched_candidate_batch_mode": "jax_vmap",
+        "batched_first_call_ms": 4224.392547970638,
+        "batched_simulate_only_first_call_ms": 765.2865799609572,
+        "batched_simulate_only_steady_median_ms": 29.19979183934629,
+        "batched_simulate_only_steady_samples_ms": [
+          29.19979183934629,
+          35.793224116787314,
+          20.42256691493094
+        ],
+        "batched_steady_median_ms": 86.0304159577936,
+        "batched_steady_samples_ms": [
+          90.17272084020078,
+          86.0304159577936,
+          81.01072092540562
+        ],
+        "eval_overhead_est_ms": 56.830624118447304,
+        "n_steps": 400,
+        "parity": {
+          "all_gates_pass_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameter_batched": 0.8156844022168822,
+          "best_parameter_equal": true,
+          "best_parameter_serial": 0.8156844022168822,
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 0.17797771096320503,
+          "best_score_serial": 0.17797771096320503,
+          "candidate_scores_allclose_1e6": true,
+          "candidate_values_exact_equal": true,
+          "max_abs_candidate_score_diff": 0.0,
+          "n_candidates_compared": 16
+        },
+        "serial_amortized_ms_per_candidate": 10.965252935420722,
+        "serial_candidate_batch_mode": "serial",
+        "serial_first_call_ms": 641.6729169432074,
+        "serial_steady_median_ms": 175.44404696673155,
+        "serial_steady_samples_ms": [
+          175.44404696673155,
+          190.4128580354154,
+          162.76165004819632
+        ],
+        "speedup_first_call_batched_vs_serial": 0.1518970857127048,
+        "speedup_steady_batched_vs_serial": 2.039325801386386
+      },
+      {
+        "B": 64,
+        "N": 128,
+        "batched_amortized_ms_per_candidate": 6.347577251290204,
+        "batched_candidate_batch_mode": "jax_vmap",
+        "batched_first_call_ms": 1246.3667509146035,
+        "batched_simulate_only_first_call_ms": 877.0948031451553,
+        "batched_simulate_only_steady_median_ms": 101.01993707939982,
+        "batched_simulate_only_steady_samples_ms": [
+          96.76820179447532,
+          102.66907699406147,
+          101.01993707939982
+        ],
+        "batched_steady_median_ms": 406.24494408257306,
+        "batched_steady_samples_ms": [
+          405.70458001457155,
+          423.85841091163456,
+          406.24494408257306
+        ],
+        "eval_overhead_est_ms": 305.22500700317323,
+        "n_steps": 400,
+        "parity": {
+          "all_gates_pass_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameter_batched": 0.8156844022168822,
+          "best_parameter_equal": true,
+          "best_parameter_serial": 0.8156844022168822,
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 0.17797771096320503,
+          "best_score_serial": 0.17797771096320503,
+          "candidate_scores_allclose_1e6": false,
+          "candidate_values_exact_equal": true,
+          "max_abs_candidate_score_diff": 6.388847887530574,
+          "n_candidates_compared": 64
+        },
+        "serial_amortized_ms_per_candidate": 10.432093640702078,
+        "serial_candidate_batch_mode": "serial",
+        "serial_first_call_ms": 760.5684408918023,
+        "serial_steady_median_ms": 667.653993004933,
+        "serial_steady_samples_ms": [
+          658.9427429717034,
+          671.7109829187393,
+          667.653993004933
+        ],
+        "speedup_first_call_batched_vs_serial": 0.6102284422572131,
+        "speedup_steady_batched_vs_serial": 1.6434764363965257
+      }
+    ],
+    "seed": 7,
+    "timed_runs": 3,
+    "timing_note": "first_call_ms measures the first invocation on a fresh Model instance after earlier benchmark sections may have warmed module-level hoisted scan kernels; the jax.vmap wrapper compiles once per batch size B. steady_median_ms is the median of 3 timed calls after that warmup call.",
+    "warmup_runs": 1
+  }
+}
