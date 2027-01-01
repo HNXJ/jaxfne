@@ -22,10 +22,15 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from .validation import _asarray_fixed, _is_traced
+from .validation import _asarray_fixed, _holds_tracer, _is_traced
 
 _STEP_ORDERS = ("default", "brian2")
 _DECAYS = ("exp", "euler")
+# State keys `simulate_adex` writes under `return_state=True` and reads back under `state=...`.
+_ADEX_STATE_KEYS = (
+    "V_mV", "w_pA", "ref_steps", "g_nS", "delay_ring", "ext_ring", "step",
+    "ext_key", "n_neurons", "n_receptors", "ring_length", "n_ext_targets",
+)
 # State keys `simulate_adex_hdp_registered` writes under `return_state=True`
 # and reads back under `state=...`.
 _HDP_STATE_KEYS = (
@@ -128,9 +133,9 @@ def make_adex_params(
                     f"unknown AdEx parameter field {field!r} for cell type {ctype!r}; "
                     f"expected one of {_PARAM_FIELDS}"
                 )
+        _check_physical_adex_override(ctype, fields)
         if "Vpeak_mV" in fields:
             _check_vpeak_override(ctype, fields["Vpeak_mV"], overrides.get(ctype, {}))
-        _check_physical_adex_override(ctype, fields)
     columns = {}
     for field in _PARAM_FIELDS:
         if field == "Vpeak_mV":
@@ -171,12 +176,18 @@ def _check_vpeak_override(ctype: str, value: Any, type_fields: Mapping[str, floa
             f"above EL; got {value!r}"
         )
     el_raw = type_fields.get("EL_mV", ADEX_CELL_TYPE_DEFAULTS[ctype]["EL_mV"])
-    if isinstance(el_raw, bool):
+    if isinstance(el_raw, (bool, np.bool_)):
         raise ValueError(
             f"overrides for cell type {ctype!r}: Vpeak_mV={vpeak} cannot be checked "
             f"against a non-real EL_mV={el_raw!r}"
         )
-    el = float(el_raw)
+    try:
+        el = float(el_raw)
+    except (TypeError, ValueError):
+        raise ValueError(
+            f"overrides for cell type {ctype!r}: Vpeak_mV={vpeak} cannot be checked "
+            f"against a non-real EL_mV={el_raw!r}"
+        )
     if not math.isfinite(el) or vpeak <= el:
         raise ValueError(
             f"overrides for cell type {ctype!r}: Vpeak_mV={vpeak} must be above "
@@ -453,12 +464,115 @@ _EXTM_ARGS = (
 )
 
 
+def _check_adex_run_and_params(
+    params: AdExParams,
+    n_steps: Any,
+    dt_ms: Any,
+    receptor_reversal_mV: Any,
+    receptor_tau_ms: Any,
+    decay: str,
+) -> tuple[int, float, np.ndarray, np.ndarray]:
+    """Validate run scalars, concrete AdExParams fields, and receptor arrays."""
+    if isinstance(n_steps, (bool, np.bool_)) or not isinstance(n_steps, (int, np.integer)) or int(n_steps) < 1:
+        raise ValueError(f"n_steps must be a positive integer, got {n_steps!r}")
+    if isinstance(dt_ms, (bool, np.bool_)):
+        raise ValueError(f"dt_ms must be a finite real > 0, got {dt_ms!r}")
+    if isinstance(dt_ms, (np.ndarray, jax.Array)):
+        _dt_raw = np.asarray(dt_ms)
+        if _dt_raw.ndim != 0 or _dt_raw.dtype == np.bool_ or np.issubdtype(_dt_raw.dtype, np.complexfloating):
+            raise ValueError(f"dt_ms must be a finite real > 0, got {dt_ms!r}")
+    try:
+        dt_f = float(dt_ms)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"dt_ms must be a finite real > 0, got {dt_ms!r}") from exc
+    if not math.isfinite(dt_f) or not dt_f > 0.0:
+        raise ValueError(f"dt_ms must be a finite real > 0, got {dt_ms!r}")
+
+    N = int(jnp.shape(params.C_pF)[0])
+    _positive_fields = ("C_pF", "gL_nS", "tauw_ms")
+    _nonneg_fields = ("Delta_mV", "Tref_ms")
+    for _fname in _PARAM_FIELDS:
+        _raw_col = getattr(params, _fname)
+        if _holds_tracer(_raw_col):
+            continue
+        try:
+            _col_raw = np.asarray(jax.device_get(_raw_col))
+        except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError, ValueError):
+            continue
+        if _col_raw.dtype == np.bool_ or np.issubdtype(_col_raw.dtype, np.complexfloating):
+            raise ValueError(f"params.{_fname} must hold real numeric values, not {_col_raw.dtype}")
+        _col = np.asarray(_col_raw, dtype=np.float64)
+        if _col.shape != (N,):
+            raise ValueError(f"params.{_fname} must have shape ({N},); got {_col.shape}")
+        if _fname == "Vpeak_mV":
+            # NaN is the sentinel for "absent" (uses VT + 5 * Delta); reject +/-Inf.
+            if bool(np.any(np.isinf(_col))):
+                raise ValueError("params.Vpeak_mV must not hold infinite values")
+            continue
+        if not bool(np.all(np.isfinite(_col))):
+            raise ValueError(f"params.{_fname} must be finite with shape ({N},)")
+        if _fname in _positive_fields and bool((_col <= 0.0).any()):
+            raise ValueError(f"params.{_fname} must be finite and > 0 with shape ({N},)")
+        if _fname in _nonneg_fields and bool((_col < 0.0).any()):
+            raise ValueError(f"params.{_fname} must be finite and >= 0 with shape ({N},)")
+
+    def _check_receptor_vec(name: str, values: Any, *, positive: bool = False) -> np.ndarray:
+        if _holds_tracer(values):
+            raise ValueError(f"{name} must be concrete real numeric values")
+        raw = np.asarray(values)
+        if raw.dtype == np.bool_ or raw.dtype.kind not in ("i", "u", "f"):
+            raise ValueError(f"{name} must hold real numeric values, not {raw.dtype}")
+        arr = np.asarray(raw, dtype=np.float64).reshape(-1)
+        if not bool(np.all(np.isfinite(arr))):
+            raise ValueError(f"{name} must hold finite values; got {arr.tolist()}")
+        if positive and bool(np.any(arr <= 0.0)):
+            raise ValueError(f"{name} must be > 0 for every receptor; got {arr.tolist()}")
+        return arr
+
+    rev = _check_receptor_vec("receptor_reversal_mV", receptor_reversal_mV)
+    tau = _check_receptor_vec("receptor_tau_ms", receptor_tau_ms, positive=True)
+    if N * max(int(tau.size), 1) >= 2**31:
+        raise ValueError(f"N * n_receptors must be < 2**31 (int32 segment ids); N = {N}")
+    if rev.shape != tau.shape:
+        raise ValueError(
+            "receptor_reversal_mV and receptor_tau_ms must have the same length; "
+            f"got {rev.size} and {tau.size}"
+        )
+    if decay == "euler" and np.any(tau <= dt_f):
+        raise ValueError(
+            f"decay='euler' needs receptor_tau_ms > dt_ms ({dt_f}); got {tau.tolist()}"
+        )
+    return N, dt_f, rev, tau
+
+
+def _checked_real_array(name: str, value: Any, dtype: Any) -> jax.Array:
+    """Convert ``value`` to ``dtype``, rejecting bool/non-real dtypes and non-finite concrete entries."""
+    if _holds_tracer(value):
+        arr_j = jnp.asarray(value)
+        if arr_j.dtype == jnp.bool_ or not (
+            jnp.issubdtype(arr_j.dtype, jnp.floating) or jnp.issubdtype(arr_j.dtype, jnp.integer)
+        ):
+            raise ValueError(f"{name} must hold real numeric values, not {arr_j.dtype}")
+        return jnp.asarray(arr_j, dtype)
+    raw = np.asarray(value)
+    if raw.dtype == np.bool_ or raw.dtype.kind not in ("i", "u", "f"):
+        raise ValueError(f"{name} must hold real numeric values, not {raw.dtype}")
+    arr_f = np.asarray(raw, dtype=np.float64)
+    if not bool(np.all(np.isfinite(arr_f))):
+        raise ValueError(f"{name} must hold finite values")
+    return jnp.asarray(raw, dtype)
+
+
 def _nonneg_float(name, value):
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{name} must be a finite float >= 0; got {value!r}")
+    if isinstance(value, (np.ndarray, jax.Array)) and value.dtype == np.bool_:
+        raise ValueError(f"{name} must be a finite float >= 0; got {value!r}")
     try:
         out = float(value)
     except (TypeError, ValueError):
         raise ValueError(f"{name} must be a number; got {value!r}")
-    if isinstance(value, bool) or not math.isfinite(out) or out < 0.0:
+    if not math.isfinite(out) or out < 0.0:
         raise ValueError(f"{name} must be a finite float >= 0; got {value!r}")
     return out
 
@@ -473,8 +587,14 @@ def _checked_lambda(value):
     :func:`simulate_adex_hdp_registered`, where ``n_steps`` and ``M`` are
     known. Returns ``("scalar", lam)`` or ``("schedule", array)``.
     """
+    raw = np.asarray(value)
+    if raw.dtype == np.bool_ or np.issubdtype(raw.dtype, np.complexfloating):
+        raise ValueError(
+            "ext_lambda must be a finite float >= 0, a 1-d [n_steps] array, or a "
+            f"2-d [n_steps, M] array; got {value!r}"
+        )
     try:
-        arr = np.asarray(value, dtype=np.float64)
+        arr = np.asarray(raw, dtype=np.float64)
     except (TypeError, ValueError) as exc:
         raise ValueError(
             "ext_lambda must be a finite float >= 0, a 1-d [n_steps] array, or a "
@@ -482,7 +602,7 @@ def _checked_lambda(value):
         ) from exc
     if arr.ndim == 0:
         return ("scalar", _nonneg_float("ext_lambda", value))
-    if np.asarray(value).dtype == np.bool_ or arr.ndim not in (1, 2):
+    if arr.ndim not in (1, 2):
         raise ValueError(
             "ext_lambda must be a finite float >= 0, a 1-d [n_steps] array, or a "
             f"2-d [n_steps, M] array; got {value!r}"
@@ -719,15 +839,21 @@ def _check_external_drive_multi(N, R, given):
         raise ValueError(f"extm_targets must hold unique cell indices; got {t64.tolist()}")
     M = int(t64.size)
     lam = _checked_lambda_multi(given["extm_lambda"], M)
+    w_raw = np.asarray(given["extm_weight_nS"])
+    if w_raw.dtype == np.bool_ or np.issubdtype(w_raw.dtype, np.complexfloating):
+        raise ValueError(
+            f"extm_weight_nS must be a finite float >= 0 or a 1-d [{M}] array; "
+            f"got {given['extm_weight_nS']!r}"
+        )
     try:
-        w_arr = np.asarray(given["extm_weight_nS"], dtype=np.float64)
+        w_arr = np.asarray(w_raw, dtype=np.float64)
     except (TypeError, ValueError) as exc:
         raise ValueError(
             f"extm_weight_nS must be a finite float >= 0 or a 1-d [{M}] array; "
             f"got {given['extm_weight_nS']!r}"
         ) from exc
     if w_arr.ndim == 0:
-        if w_arr.dtype == np.bool_ or not math.isfinite(float(w_arr)) or float(w_arr) < 0.0:
+        if not math.isfinite(float(w_arr)) or float(w_arr) < 0.0:
             raise ValueError(
                 f"extm_weight_nS must be a finite float >= 0 or a 1-d [{M}] array; "
                 f"got {given['extm_weight_nS']!r}"
@@ -800,10 +926,10 @@ def _check_edges(N, R, given):
     if missing:
         return None
     arrs = {}
-    weight_is_tracer = isinstance(given["edge_weight_nS"], jax.core.Tracer)
+    weight_is_tracer = _holds_tracer(given["edge_weight_nS"])
     for k in _EDGE_ARGS:
         if k == "edge_weight_nS" and weight_is_tracer:
-            w = given[k]
+            w = jnp.asarray(given[k])
             if len(w.shape) != 1:
                 raise ValueError(f"{k} must be one-dimensional, got shape {w.shape}")
             if getattr(w, "dtype", None) == np.bool_:
@@ -861,17 +987,21 @@ def _check_zero_delay_edges(N, R, given):
     if missing:
         return None
     arrs = {}
-    weight_is_tracer = isinstance(given["edge0_weight_nS"], jax.core.Tracer)
+    weight_is_tracer = _holds_tracer(given["edge0_weight_nS"])
     for k in _EDGE0_ARGS:
         if k == "edge0_weight_nS" and weight_is_tracer:
-            w = given[k]
+            w = jnp.asarray(given[k])
             if len(w.shape) != 1:
                 raise ValueError(f"{k} must be one-dimensional, got shape {w.shape}")
+            if getattr(w, "dtype", None) == np.bool_:
+                raise ValueError(f"{k} must hold numeric values, not bool")
             arrs[k] = w
             continue
         a = np.asarray(given[k])
         if a.ndim != 1:
             raise ValueError(f"{k} must be one-dimensional, got shape {a.shape}")
+        if a.dtype == np.bool_:
+            raise ValueError(f"{k} must hold numeric values, not bool")
         arrs[k] = a
     lengths = {k: a.shape[0] for k, a in arrs.items()}
     if len(set(lengths.values())) > 1:
@@ -1898,21 +2028,14 @@ def simulate_adex(
         raise ValueError(f"step_order must be 'default' or 'brian2', got {step_order!r}")
     if decay not in _DECAYS:
         raise ValueError(f"decay must be 'exp' or 'euler', got {decay!r}")
-    if not (isinstance(n_steps, (int, np.integer)) and n_steps >= 1):
-        raise ValueError(f"n_steps must be a positive integer, got {n_steps!r}")
-    if not dt_ms > 0:
-        raise ValueError(f"dt_ms must be > 0, got {dt_ms!r}")
     if edge_delivery not in EDGE_DELIVERIES:
         raise ValueError(f"edge_delivery must be one of {EDGE_DELIVERIES}, got {edge_delivery!r}")
 
-    N = int(jnp.shape(params.C_pF)[0])
-    try:
-        _c_np = np.asarray(jax.device_get(params.C_pF), dtype=np.float64)
-    except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError, ValueError):
-        _c_np = None
-    if _c_np is not None:
-        if _c_np.shape != (N,) or not bool(np.all(np.isfinite(_c_np))) or bool((_c_np <= 0.0).any()):
-            raise ValueError(f"params.C_pF must be finite and > 0 with shape ({N},)")
+    N, dt_ms, rev, tau = _check_adex_run_and_params(
+        params, n_steps, dt_ms, receptor_reversal_mV, receptor_tau_ms, decay
+    )
+    dtype = jnp.asarray(params.C_pF).dtype
+    R = int(rev.size)
     if spike_out_mask is None:
         if spike_out_onset_step != 0:
             raise ValueError(
@@ -1971,13 +2094,25 @@ def simulate_adex(
                 "spike_replace_mask must be a bool array of shape "
                 f"({N},); got shape {rep_arr.shape}"
             )
-        lam_arr = np.asarray(spike_replace_lam, dtype=np.float64)
+        lam_raw = np.asarray(spike_replace_lam)
+        if lam_raw.dtype == np.bool_ or np.issubdtype(lam_raw.dtype, np.complexfloating):
+            raise ValueError(
+                "spike_replace_lam must hold numeric finite entries, not bool or complex; "
+                f"got {spike_replace_lam!r}"
+            )
+        try:
+            lam_arr = np.asarray(lam_raw, dtype=np.float64)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "spike_replace_lam must be a float array of shape "
+                f"({N},); got {spike_replace_lam!r}"
+            ) from exc
         if lam_arr.shape != (N,):
             raise ValueError(
                 "spike_replace_lam must be a float array of shape "
                 f"({N},); got shape {lam_arr.shape}"
             )
-        if lam_arr.dtype == np.bool_ or not np.all(np.isfinite(lam_arr)):
+        if not np.all(np.isfinite(lam_arr)):
             raise ValueError(
                 "spike_replace_lam must hold finite entries; "
                 f"got {spike_replace_lam!r}"
@@ -1996,23 +2131,6 @@ def simulate_adex(
         rep_j = jnp.asarray(rep_arr)
         rep_lam_j = jnp.asarray(lam_arr)
         rep_base = spike_replace_key
-    dtype = jnp.asarray(params.C_pF).dtype
-    if N * max(len(np.reshape(receptor_tau_ms, -1)), 1) >= 2**31:
-        raise ValueError(f"N * n_receptors must be < 2**31 (int32 segment ids); N = {N}")
-    rev = np.asarray(receptor_reversal_mV, dtype=np.float64).reshape(-1)
-    tau = np.asarray(receptor_tau_ms, dtype=np.float64).reshape(-1)
-    if rev.shape != tau.shape:
-        raise ValueError(
-            "receptor_reversal_mV and receptor_tau_ms must have the same length; "
-            f"got {rev.size} and {tau.size}"
-        )
-    if np.any(tau <= 0):
-        raise ValueError(f"receptor_tau_ms must be > 0 for every receptor; got {tau.tolist()}")
-    if decay == "euler" and np.any(tau <= dt_ms):
-        raise ValueError(
-            f"decay='euler' needs receptor_tau_ms > dt_ms ({dt_ms}); got {tau.tolist()}"
-        )
-    R = int(rev.size)
 
     edges = _check_edges(
         N,
@@ -2368,7 +2486,7 @@ def simulate_adex(
     I_const = jnp.zeros((N,), dtype)
     I_all = None
     if I_ext_pA is not None:
-        I_arr = jnp.asarray(I_ext_pA, dtype)
+        I_arr = _checked_real_array("I_ext_pA", I_ext_pA, dtype)
         if I_arr.shape == (N,):
             I_const = I_arr
         elif I_arr.shape == (n_steps, N):
@@ -2381,7 +2499,7 @@ def simulate_adex(
     if V0_mV is None:
         V0 = jnp.asarray(params.EL_mV, dtype)
     else:
-        V0 = jnp.asarray(V0_mV, dtype)
+        V0 = _checked_real_array("V0_mV", V0_mV, dtype)
         if V0.shape != (N,):
             raise ValueError(f"V0_mV must be None or shape ({N},); got {V0.shape}")
 
@@ -2414,6 +2532,15 @@ def simulate_adex(
         if edge_gain_schedule is not None:
             raise ValueError("simulate_adex: state/return_state is not supported with edge_gain_schedule")
     if state is not None:
+        if not isinstance(state, Mapping):
+            raise ValueError(
+                f"simulate_adex: state must be a mapping from return_state=True; got {type(state).__name__}"
+            )
+        missing_keys = [k for k in _ADEX_STATE_KEYS if k not in state]
+        if missing_keys:
+            raise ValueError(
+                f"simulate_adex: state is missing keys {missing_keys}; pass back the full state mapping unmodified"
+            )
         if V0_mV is not None:
             raise ValueError("simulate_adex: V0_mV cannot be combined with state")
         if ext is not None and (lam_1d is not None or lam_2d is not None):
@@ -2430,18 +2557,27 @@ def simulate_adex(
             raise ValueError(f"simulate_adex: state ring_length={state['ring_length']} != L={L}")
         if int(state["n_ext_targets"]) != M:
             raise ValueError(f"simulate_adex: state n_ext_targets={state['n_ext_targets']} != M={M}")
-        if "step" not in state or state["step"] is None:
+        if state["step"] is None:
             raise ValueError("simulate_adex: state['step'] is required and must be an integer")
-        _checked_state_step(state["step"])
-        if "ext_key" not in state or state["ext_key"] is None:
+        step_val = _checked_state_step(state["step"])
+        if state["ext_key"] is None:
             raise ValueError("simulate_adex: state['ext_key'] is required")
         ext_key_val = state["ext_key"]
-        if ext is not None or extm is not None:
+        expected_key = ext["key"] if ext is not None else (extm["keys"] if extm is not None else None)
+        expected_key_shape = tuple(jnp.shape(expected_key)) if expected_key is not None else ()
+        if expected_key is not None:
             if not (hasattr(ext_key_val, "shape") and hasattr(ext_key_val, "dtype")):
-                raise ValueError(f"simulate_adex: malformed state['ext_key']: expected JAX PRNG key array, got {type(ext_key_val).__name__}")
-            expected_shape = (len(extm["entry_sizes"]), 2) if extm is not None else (2,)
-            if not (jax.dtypes.issubdtype(ext_key_val.dtype, jax.dtypes.prng_key) or (ext_key_val.dtype == jnp.uint32 and ext_key_val.shape == expected_shape)):
-                raise ValueError(f"simulate_adex: malformed state['ext_key']: expected PRNG key or uint32{expected_shape}, got dtype={ext_key_val.dtype}, shape={ext_key_val.shape}")
+                raise ValueError(
+                    f"simulate_adex: malformed state['ext_key']: expected JAX PRNG key array, "
+                    f"got {type(ext_key_val).__name__}"
+                )
+            is_typed_key = jax.dtypes.issubdtype(ext_key_val.dtype, jax.dtypes.prng_key)
+            is_legacy_key = ext_key_val.dtype == jnp.uint32
+            if not (is_typed_key or is_legacy_key) or tuple(ext_key_val.shape) != expected_key_shape:
+                raise ValueError(
+                    f"simulate_adex: malformed state['ext_key']: expected PRNG key with shape "
+                    f"{expected_key_shape}, got dtype={ext_key_val.dtype}, shape={ext_key_val.shape}"
+                )
         base_carry0 = (
             jnp.asarray(state["V_mV"], dtype),
             jnp.asarray(state["w_pA"], dtype),
@@ -2449,9 +2585,21 @@ def simulate_adex(
             jnp.asarray(state["g_nS"], dtype),
             jnp.asarray(state["delay_ring"], bool),
             jnp.asarray(state["ext_ring"], jnp.int32),
-            jnp.asarray(state["step"], jnp.int32),
+            jnp.asarray(step_val, jnp.int32),
             ext_key_val,
         )
+        _fresh_shapes = (
+            V0.shape, (N,), (N,), (N, R), (L, N),
+            ((L, M) if (ext is not None or extm is not None) else (0,)),
+            (),
+            expected_key_shape,
+        )
+        for value, want_shape in zip(base_carry0, _fresh_shapes):
+            if tuple(jnp.shape(value)) != tuple(want_shape):
+                raise ValueError(
+                    f"simulate_adex: state carry shape {tuple(jnp.shape(value))} does not match "
+                    f"this network (expected {tuple(want_shape)})"
+                )
     else:
         if ext is not None:
             rkey0 = ext["key"]
@@ -2974,19 +3122,10 @@ def simulate_adex_hdp_registered(
         raise ValueError(f"step_order must be 'default' or 'brian2', got {step_order!r}")
     if decay not in _DECAYS:
         raise ValueError(f"decay must be 'exp' or 'euler', got {decay!r}")
-    if not (isinstance(n_steps, (int, np.integer)) and n_steps >= 1):
-        raise ValueError(f"n_steps must be a positive integer, got {n_steps!r}")
-    if not dt_ms > 0:
-        raise ValueError(f"dt_ms must be > 0, got {dt_ms!r}")
 
-    N = int(jnp.shape(params.C_pF)[0])
-    try:
-        _c_np = np.asarray(jax.device_get(params.C_pF), dtype=np.float64)
-    except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError, ValueError):
-        _c_np = None
-    if _c_np is not None:
-        if _c_np.shape != (N,) or not bool(np.all(np.isfinite(_c_np))) or bool((_c_np <= 0.0).any()):
-            raise ValueError(f"params.C_pF must be finite and > 0 with shape ({N},)")
+    N, dt_ms, rev, tau = _check_adex_run_and_params(
+        params, n_steps, dt_ms, receptor_reversal_mV, receptor_tau_ms, decay
+    )
     if (spike_out_mask is not None or spike_out_onset_step != 0
             or spike_replace_mask is not None or spike_replace_lam is not None
             or spike_replace_key is not None):
@@ -3008,21 +3147,6 @@ def simulate_adex_hdp_registered(
             "simulate_adex_hdp_registered: pass source_feedback to simulate_adex only"
         )
     dtype = jnp.asarray(params.C_pF).dtype
-    if N * max(len(np.reshape(receptor_tau_ms, -1)), 1) >= 2**31:
-        raise ValueError(f"N * n_receptors must be < 2**31 (int32 segment ids); N = {N}")
-    rev = np.asarray(receptor_reversal_mV, dtype=np.float64).reshape(-1)
-    tau = np.asarray(receptor_tau_ms, dtype=np.float64).reshape(-1)
-    if rev.shape != tau.shape:
-        raise ValueError(
-            "receptor_reversal_mV and receptor_tau_ms must have the same length; "
-            f"got {rev.size} and {tau.size}"
-        )
-    if np.any(tau <= 0):
-        raise ValueError(f"receptor_tau_ms must be > 0 for every receptor; got {tau.tolist()}")
-    if decay == "euler" and np.any(tau <= dt_ms):
-        raise ValueError(
-            f"decay='euler' needs receptor_tau_ms > dt_ms ({dt_ms}); got {tau.tolist()}"
-        )
     R = int(rev.size)
 
     edges = _check_edges(
@@ -3086,21 +3210,44 @@ def simulate_adex_hdp_registered(
     check_rule_family_support(descriptor, family="adex", rule_name=hdp_rule)
     use_b = "drive_bias" in descriptor.theta_targets
     if plasticity_mask is not None:
-        _mask_raw = np.asarray(plasticity_mask)
-        if _mask_raw.ndim != 1 or _mask_raw.shape[0] != E:
-            raise ValueError(
-                f"plasticity_mask must have shape ({E},), got {_mask_raw.shape}"
-            )
-        if not bool(np.all(np.isfinite(_mask_raw))):
-            raise ValueError("plasticity_mask must be finite (got NaN/inf)")
-        plastic_edge = jnp.asarray(_mask_raw > 0.5)
+        if _holds_tracer(plasticity_mask):
+            _mask_j = jnp.asarray(plasticity_mask)
+            if _mask_j.ndim != 1 or _mask_j.shape[0] != E:
+                raise ValueError(
+                    f"plasticity_mask must have shape ({E},), got {_mask_j.shape}"
+                )
+            if not (
+                jnp.issubdtype(_mask_j.dtype, jnp.floating)
+                or jnp.issubdtype(_mask_j.dtype, jnp.integer)
+                or _mask_j.dtype == jnp.bool_
+            ):
+                raise ValueError(
+                    f"plasticity_mask must hold real numeric or bool values; got dtype {_mask_j.dtype}"
+                )
+            plastic_edge = _mask_j > 0.5
+        else:
+            _mask_raw = np.asarray(plasticity_mask)
+            if _mask_raw.ndim != 1 or _mask_raw.shape[0] != E:
+                raise ValueError(
+                    f"plasticity_mask must have shape ({E},), got {_mask_raw.shape}"
+                )
+            if _mask_raw.dtype.kind not in ("b", "i", "u", "f"):
+                raise ValueError(
+                    f"plasticity_mask must hold real numeric or bool values; got dtype {_mask_raw.dtype}"
+                )
+            if not bool(np.all(np.isfinite(_mask_raw))):
+                raise ValueError("plasticity_mask must be finite (got NaN/inf)")
+            plastic_edge = jnp.asarray(_mask_raw > 0.5)
     else:
         plastic_edge = None
 
     pre_j = jnp.asarray(edges["pre"], jnp.int32)
     post_j = jnp.asarray(edges["post"], jnp.int32)
     seg_j = jnp.asarray(edges["post"] * R + edges["receptor"], jnp.int32)
-    wmag0 = jnp.asarray(np.abs(edges["weight"]), dtype)
+    if _holds_tracer(edges["weight"]):
+        wmag0 = jnp.abs(jnp.asarray(edges["weight"], dtype))
+    else:
+        wmag0 = jnp.asarray(np.abs(edges["weight"]), dtype)
     lag_j = jnp.asarray(delay_eff, jnp.int32)
     decay_r = np.exp(-dt_ms / tau) if decay == "exp" else 1.0 - dt_ms / tau
     decay_j = jnp.asarray(decay_r, dtype)
@@ -3143,7 +3290,7 @@ def simulate_adex_hdp_registered(
     I_const = jnp.zeros((N,), dtype)
     I_all = None
     if I_ext_pA is not None:
-        I_arr = jnp.asarray(I_ext_pA, dtype)
+        I_arr = _checked_real_array("I_ext_pA", I_ext_pA, dtype)
         if I_arr.shape == (N,):
             I_const = I_arr
         elif I_arr.shape == (n_steps, N):
@@ -3156,7 +3303,7 @@ def simulate_adex_hdp_registered(
     if V0_mV is None:
         V0 = jnp.asarray(params.EL_mV, dtype)
     else:
-        V0 = jnp.asarray(V0_mV, dtype)
+        V0 = _checked_real_array("V0_mV", V0_mV, dtype)
         if V0.shape != (N,):
             raise ValueError(f"V0_mV must be None or shape ({N},); got {V0.shape}")
 
@@ -3213,7 +3360,7 @@ def simulate_adex_hdp_registered(
         except Exception:
             raise ValueError("state['hdp_key'] must be a JAX PRNG key") from None
         rule_base = state["hdp_key"]
-        t0 = int(_checked_state_step(state["step"]))
+        step_val = _checked_state_step(state["step"])
         carry_from_state = (
             jnp.asarray(state["V_mV"], dtype),
             jnp.asarray(state["w_pA"], dtype),
@@ -3221,7 +3368,7 @@ def simulate_adex_hdp_registered(
             jnp.asarray(state["g_nS"], dtype),
             jnp.asarray(state["delay_ring"], bool),
             jnp.asarray(state["ext_ring"], np.int32),
-            jnp.int32(t0),
+            jnp.asarray(step_val, jnp.int32),
             state["ext_key"],
             jnp.asarray(state["H"], dtype),
             jnp.asarray(state["W_nS"], dtype),
@@ -3271,7 +3418,6 @@ def simulate_adex_hdp_registered(
         rule_params.get(k) is not None for k in ("src", "dst", "weight", "v_rest")
     ):
         from .hdp_rules_ephaptic import _check_id_range, _check_n, _check_weight
-        from .validation import _holds_tracer
 
         _check_weight(rule_params["weight"])
         _n_ep = _check_n(rule_params.get("n"))

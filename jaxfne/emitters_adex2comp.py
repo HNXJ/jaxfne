@@ -460,6 +460,8 @@ def adex2comp_step(
     ]
     if g_ext_nS is not None:
         dt_args.append(g_ext_nS)
+    if rev_ext_mV is not None:
+        dt_args.append(rev_ext_mV)
     if I_bias_s_pA is not None:
         dt_args.append(I_bias_s_pA)
     dtype = jnp.result_type(*dt_args)
