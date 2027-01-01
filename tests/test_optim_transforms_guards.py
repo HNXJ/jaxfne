@@ -1,0 +1,429 @@
+"""Guard, validation, and numerical-edge tests for SDR/GSDR/AGSDR optimizer transforms."""
+
+from contextlib import contextmanager
+import math
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+
+optax = pytest.importorskip("optax")
+
+from jaxfne.optim.agsdr import (  # noqa: E402
+    _alpha_mse_opt_jax,
+    _alpha_var_opt_jax,
+    agsdr_optax_transform,
+)
+from jaxfne.optim.gsdr import gsdr_mcdp_transform, mcdp_factors  # noqa: E402
+from jaxfne.optim.transforms import agsdr_transform, gsdr_transform, sdr_transform  # noqa: E402
+
+
+@contextmanager
+def _x64_mode(enabled: bool):
+    prev = bool(jax.config.jax_enable_x64)
+    jax.config.update("jax_enable_x64", enabled)
+    try:
+        yield
+    finally:
+        jax.config.update("jax_enable_x64", prev)
+
+
+# --- H3: agsdr_optax_transform first-aux initialization after aux_updates=None ---
+
+
+def test_agsdr_optax_aux_none_on_step0_does_not_corrupt_ema_or_drift():
+    p0 = jnp.array([10.0, -5.0], dtype=jnp.float32)
+    p1 = jnp.array([10.0, -5.0], dtype=jnp.float32)
+    g1 = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    r1 = jnp.array([-3.0, 4.0], dtype=jnp.float32)
+
+    tx = agsdr_optax_transform(
+        optax.sgd(0.0), mode="AGSDR-H", ema_decay=0.9, k_alpha=2, k_aux=2
+    )
+    st0 = tx.init(p0)
+    # Step 0 has no aux_updates (plain inner update).
+    _, st1 = tx.update(jnp.array([0.5, 0.5], dtype=jnp.float32), st0, p0, aux_updates=None)
+    assert bool(st1.has_cached_r) is False
+
+    # Step 1 is the first call with aux_updates (note state.step == 1 is odd for k_alpha=2).
+    _, st2 = tx.update(g1, st1, p1, aux_updates=r1)
+    assert bool(st2.has_cached_r) is True
+    np.testing.assert_allclose(np.asarray(st2.mu_s), np.asarray(g1))
+    np.testing.assert_allclose(np.asarray(st2.mu_r), np.asarray(r1))
+    assert float(st2.accum_w_drift) == 0.0
+    assert float(st2.v_s) == 0.0
+    assert float(st2.v_r) == 0.0
+    assert int(st2.ema_step) == 0
+
+
+# --- H4: agsdr_transform guards, validation, EMA poisoning, convex mix 0 * inf ---
+
+
+def test_agsdr_transform_empty_leaf_variance_is_finite():
+    tx = agsdr_transform(inner_optimizer=optax.sgd(0.1), stochastic_scale=0.1)
+    params = {"empty": jnp.zeros((0,), dtype=jnp.float32)}
+    grads = {"empty": jnp.zeros((0,), dtype=jnp.float32)}
+    st = tx.init(params)
+    _, st1 = tx.update(grads, st, params=params, key=jax.random.PRNGKey(0), loss=1.0)
+    assert math.isfinite(st1[0].var_sup_ema)
+    assert math.isfinite(st1[0].var_unsup_ema)
+    assert math.isfinite(st1[0].alpha_adaptive)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"epsilon": 0.0},
+        {"epsilon": -1e-6},
+        {"epsilon": float("nan")},
+        {"epsilon": float("inf")},
+        {"stochastic_scale": -0.1},
+        {"stochastic_scale": float("nan")},
+        {"stochastic_scale": float("inf")},
+        {"global_scale": float("nan")},
+        {"global_scale": float("inf")},
+        {"alpha_min": -0.1},
+        {"alpha_max": 1.1},
+        {"alpha_min": 0.8, "alpha_max": 0.2},
+        {"alpha_min": float("nan")},
+        {"alpha_max": float("inf")},
+        {"deselection_threshold": 0},
+        {"deselection_threshold": True},
+        {"deselection_threshold": 1.5},
+    ],
+)
+def test_agsdr_transform_rejects_invalid_hyperparams(kwargs):
+    with pytest.raises(ValueError):
+        agsdr_transform(**kwargs)
+
+
+def test_agsdr_transform_nonfinite_grads_do_not_poison_ema_or_alpha():
+    tx = agsdr_transform(inner_optimizer=optax.sgd(0.1), stochastic_scale=0.1)
+    p = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    g_ok = jnp.array([0.5, -0.5], dtype=jnp.float32)
+    g_nan = jnp.array([float("nan"), 0.1], dtype=jnp.float32)
+    key = jax.random.PRNGKey(1)
+
+    st = tx.init(p)
+    _, st1 = tx.update(g_ok, st, params=p, key=key, loss=2.0)
+    _, st2 = tx.update(g_nan, st1, params=p, key=key, loss=1.5)
+    assert math.isfinite(st2[0].var_sup_ema)
+    assert math.isfinite(st2[0].var_unsup_ema)
+    assert math.isfinite(st2[0].alpha_adaptive)
+    assert st2[0].var_sup_ema == st1[0].var_sup_ema
+    assert st2[0].var_unsup_ema == st1[0].var_unsup_ema
+    assert st2[0].alpha_adaptive == st1[0].alpha_adaptive
+
+
+def test_agsdr_transform_zero_alpha_weight_does_not_poison_with_inf():
+    tx = agsdr_transform(
+        inner_optimizer=optax.sgd(1.0),
+        stochastic_scale=0.0,
+        alpha_min=1.0,
+        alpha_max=1.0,
+    )
+    p = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    g_inf = jnp.array([float("inf"), float("nan")], dtype=jnp.float32)
+    st = tx.init(p)
+    assert st[0].alpha_adaptive == 1.0
+    upd, _ = tx.update(g_inf, st, params=p, key=jax.random.PRNGKey(0), loss=1.0)
+    assert bool(jnp.all(jnp.isfinite(upd)))
+    np.testing.assert_array_equal(np.asarray(upd), np.zeros(2, dtype=np.float32))
+
+
+# --- H5: finite hyperparam checks, stats nonfinite guard, convex mix 0 * inf ---
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"ema_decay": 1.0},
+        {"ema_decay": -0.1},
+        {"ema_decay": float("nan")},
+        {"ema_decay": float("inf")},
+        {"alpha_ema_decay": 1.0},
+        {"alpha_ema_decay": float("nan")},
+        {"static_alpha": -0.1},
+        {"static_alpha": 1.1},
+        {"static_alpha": float("nan")},
+        {"static_alpha": float("inf")},
+        {"weight_scale": -1.0},
+        {"weight_scale": float("nan")},
+        {"weight_scale": float("inf")},
+        {"activity_scale": -1.0},
+        {"activity_scale": float("nan")},
+        {"activity_scale": float("inf")},
+        {"eps_budget": float("nan")},
+        {"drift_scale": float("inf")},
+        {"transition_thresh": float("nan")},
+        {"k_aux": True},
+        {"k_alpha": 1.5},
+        {"k_min": True},
+        {"k_max": 1.5},
+    ],
+)
+def test_agsdr_optax_rejects_invalid_hyperparams(kwargs):
+    with pytest.raises(ValueError):
+        agsdr_optax_transform(**kwargs)
+
+
+def test_alpha_helpers_validate_eps_and_handle_nonfinite_inputs():
+    with pytest.raises(ValueError):
+        _alpha_var_opt_jax(jnp.array(1.0), jnp.array(1.0), jnp.array(0.0), eps=float("nan"))
+    with pytest.raises(ValueError):
+        _alpha_mse_opt_jax(
+            jnp.array(1.0), jnp.array(1.0), jnp.array(0.0), jnp.array(0.0), eps=0.0
+        )
+    a_var = _alpha_var_opt_jax(jnp.array(float("nan")), jnp.array(1.0), jnp.array(0.0))
+    a_mse = _alpha_mse_opt_jax(
+        jnp.array(float("inf")), jnp.array(float("inf")), jnp.array(0.0), jnp.array(0.0)
+    )
+    assert bool(jnp.isfinite(a_var))
+    assert bool(jnp.isfinite(a_mse))
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"deselection_threshold": float("nan")},
+        {"deselection_threshold": float("inf")},
+        {"lambda_d": float("nan")},
+        {"lambda_d": float("inf")},
+        {"stochastic_scale": float("nan")},
+        {"stochastic_scale": float("inf")},
+        {"w_max": float("nan")},
+        {"w_max": float("inf")},
+        {"lambda_tau": float("nan")},
+        {"lambda_tau": float("inf")},
+        {"a_init": float("nan")},
+        {"a_step": float("nan")},
+        {"checkpoint_n": True},
+    ],
+)
+def test_gsdr_mcdp_rejects_nonfinite_hyperparams(kwargs):
+    with pytest.raises(ValueError):
+        gsdr_mcdp_transform(**kwargs)
+
+
+def test_agsdr_optax_nonfinite_updates_hold_stats_and_zero_weight_guards_inf():
+    p = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    g1 = jnp.array([0.2, -0.4], dtype=jnp.float32)
+    r1 = jnp.array([0.1, 0.3], dtype=jnp.float32)
+    g2 = jnp.array([0.5, -0.1], dtype=jnp.float32)
+    r2 = jnp.array([-0.2, 0.6], dtype=jnp.float32)
+    g_nan = jnp.array([float("nan"), 0.1], dtype=jnp.float32)
+    r_inf = jnp.array([float("inf"), -0.1], dtype=jnp.float32)
+
+    tx = agsdr_optax_transform(optax.sgd(1.0), mode="AGSDR-H", ema_decay=0.9)
+    st = tx.init(p)
+    _, st1 = tx.update(g1, st, p, aux_updates=r1)
+    _, st2 = tx.update(g2, st1, p, aux_updates=r2)
+    _, st3 = tx.update(g_nan, st2, p, aux_updates=r2)
+    _, st4 = tx.update(g2, st3, p, aux_updates=r_inf)
+
+    for prev, curr in ((st2, st3), (st2, st4)):
+        np.testing.assert_allclose(np.asarray(curr.mu_s), np.asarray(prev.mu_s))
+        np.testing.assert_allclose(np.asarray(curr.mu_r), np.asarray(prev.mu_r))
+        assert float(curr.v_s) == float(prev.v_s)
+        assert float(curr.v_r) == float(prev.v_r)
+        assert float(curr.c_sr) == float(prev.c_sr)
+        assert float(curr.cached_alpha) == float(prev.cached_alpha)
+        assert int(curr.ema_step) == int(prev.ema_step)
+        assert bool(jnp.all(jnp.isfinite(curr.cached_r)))
+
+    # Non-finite aux on step 0 must not leave has_cached_r=True with uninitialized stats.
+    _, st_bad0 = tx.update(g1, tx.init(p), p, aux_updates=r_inf)
+    assert bool(st_bad0.has_cached_r) is False
+    _, st_good1 = tx.update(g1, st_bad0, p, aux_updates=r1)
+    assert bool(st_good1.has_cached_r) is True
+    np.testing.assert_allclose(np.asarray(st_good1.mu_s), np.asarray(g1))
+    np.testing.assert_allclose(np.asarray(st_good1.mu_r), np.asarray(r1))
+
+    # Zero mixing weight prevents 0 * inf / 0 * NaN poisoning.
+    tx_s = agsdr_optax_transform(optax.sgd(1.0), mode="static_gsdr", static_alpha=1.0)
+    u_s, _ = tx_s.update(g1, tx_s.init(p), p, aux_updates=r_inf)
+    assert bool(jnp.all(jnp.isfinite(u_s)))
+    np.testing.assert_allclose(np.asarray(u_s), -np.asarray(g1))
+
+    tx_u = agsdr_optax_transform(optax.sgd(1.0), mode="unsupervised")
+    u_u, _ = tx_u.update(g_nan, tx_u.init(p), p, aux_updates=r1)
+    assert bool(jnp.all(jnp.isfinite(u_u)))
+    np.testing.assert_allclose(np.asarray(u_u), -np.asarray(r1))
+
+
+def _passthrough_inner(scale: float = 0.1):
+    """Minimal Optax-like inner optimizer that passes non-array leaves through."""
+
+    class _Tx:
+        @staticmethod
+        def init(params):
+            return None
+
+        @staticmethod
+        def update(grads, state, params=None):
+            upd = jax.tree_util.tree_map(
+                lambda g: -scale * g if hasattr(g, "dtype") else g, grads
+            )
+            return upd, state
+
+    return _Tx()
+
+
+def test_gsdr_mcdp_zero_mixing_weight_guards_inf_and_reset_keeps_nonarray_leaf():
+    tx_inner_only = gsdr_mcdp_transform(a_init=0.0, a_dynamic=False)
+    p = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    g = jnp.array([0.2, -0.3], dtype=jnp.float32)
+    upd, _ = tx_inner_only.update(
+        g, tx_inner_only.init(p), params=p, loss=1.0, key=jax.random.PRNGKey(0),
+        mcdp=jnp.array([float("inf"), float("nan")], dtype=jnp.float32),
+    )
+    assert bool(jnp.all(jnp.isfinite(upd)))
+
+    tx_delta_only = gsdr_mcdp_transform(a_init=1.0, a_dynamic=False)
+    upd_d, _ = tx_delta_only.update(
+        jnp.array([float("inf"), float("nan")], dtype=jnp.float32),
+        tx_delta_only.init(p), params=p, loss=1.0, key=jax.random.PRNGKey(0),
+        mcdp=jnp.ones(2, dtype=jnp.float32),
+    )
+    assert bool(jnp.all(jnp.isfinite(upd_d)))
+
+    tx_reset = gsdr_mcdp_transform(
+        inner_optimizer=_passthrough_inner(0.1), checkpoint_n=1, deselection_threshold=2.0
+    )
+    ptree = {"w": jnp.array([1.0, 2.0], dtype=jnp.float32), "tag": "meta"}
+    gtree = {"w": jnp.array([0.1, 0.2], dtype=jnp.float32), "tag": "meta"}
+    st = tx_reset.init(ptree)
+    _, st1 = tx_reset.update(gtree, st, params=ptree, loss=1.0, key=jax.random.PRNGKey(0), mcdp=1.0)
+    upd_r, _ = tx_reset.update(gtree, st1, params=ptree, loss=10.0, key=jax.random.PRNGKey(1), mcdp=1.0)
+    assert upd_r["tag"] == "meta"
+    assert bool(jnp.all(jnp.isfinite(upd_r["w"])))
+
+
+# --- M5: agsdr_transform initial alpha_adaptive clamped to [alpha_min, alpha_max] ---
+
+
+def test_agsdr_transform_initial_alpha_clamped():
+    p = jnp.array([1.0], dtype=jnp.float32)
+    st_hi, _ = agsdr_transform(alpha_min=0.8, alpha_max=1.0).init(p)
+    assert st_hi.alpha_adaptive == 0.8
+    st_lo, _ = agsdr_transform(alpha_min=0.0, alpha_max=0.3).init(p)
+    assert st_lo.alpha_adaptive == 0.3
+
+
+# --- M6: best_loss retains float64 precision even when x64 is disabled ---
+
+
+@pytest.mark.parametrize("factory", [sdr_transform, gsdr_transform, agsdr_transform])
+def test_transforms_best_loss_preserves_float64_precision(factory):
+    with _x64_mode(False):
+        tx = factory(stochastic_scale=0.0)
+        p = jnp.array([1.0], dtype=jnp.float32)
+        g = jnp.array([0.1], dtype=jnp.float32)
+        key = jax.random.PRNGKey(0)
+        exact_loss = 1.0 + 1e-10
+        st = tx.init(p)
+        _, st1 = tx.update(g, st, params=p, key=key, loss=exact_loss)
+        assert isinstance(st1[0].best_loss, float)
+        assert st1[0].best_loss == exact_loss
+
+
+# --- M7: non-array / empty leaves and hyperparam validation in sdr/gsdr/agsdr ---
+
+
+@pytest.mark.parametrize("factory", [sdr_transform, gsdr_transform, agsdr_transform])
+def test_transforms_handle_nonarray_and_empty_leaves_on_reset(factory):
+    kwargs = {"inner_optimizer": _passthrough_inner(0.1), "stochastic_scale": 0.0}
+    if factory is sdr_transform:
+        kwargs["checkpoint_n_steps"] = 2
+    else:
+        kwargs["deselection_threshold"] = 2
+    tx = factory(**kwargs)
+    ptree = {
+        "w": jnp.array([1.0, 2.0], dtype=jnp.float32),
+        "empty": jnp.zeros((0,), dtype=jnp.float32),
+        "tag": "meta",
+    }
+    gtree = {
+        "w": jnp.array([0.1, -0.2], dtype=jnp.float32),
+        "empty": jnp.zeros((0,), dtype=jnp.float32),
+        "tag": "meta",
+    }
+    key = jax.random.PRNGKey(0)
+    st = tx.init(ptree)
+    _, st1 = tx.update(gtree, st, params=ptree, key=key, loss=1.0)
+    upd2, st2 = tx.update(gtree, st1, params=ptree, key=key, loss=2.0)
+    upd3, st3 = tx.update(gtree, st2, params=ptree, key=key, loss=3.0)
+    assert upd2["tag"] == "meta"
+    assert upd3["tag"] == "meta"
+    assert math.isfinite(st3[0].var_sup_ema)
+    assert math.isfinite(st3[0].var_unsup_ema)
+    assert bool(jnp.all(jnp.isfinite(upd3["w"])))
+
+
+@pytest.mark.parametrize(
+    ("factory", "kwargs"),
+    [
+        (sdr_transform, {"checkpoint_n_steps": 0}),
+        (sdr_transform, {"checkpoint_n_steps": True}),
+        (sdr_transform, {"checkpoint_n_steps": 1.5}),
+        (sdr_transform, {"stochastic_scale": -0.1}),
+        (sdr_transform, {"stochastic_scale": float("nan")}),
+        (gsdr_transform, {"deselection_threshold": 0}),
+        (gsdr_transform, {"deselection_threshold": True}),
+        (gsdr_transform, {"deselection_threshold": 2.5}),
+        (gsdr_transform, {"stochastic_scale": -0.1}),
+        (gsdr_transform, {"stochastic_scale": float("inf")}),
+    ],
+)
+def test_sdr_gsdr_transform_reject_invalid_hyperparams(factory, kwargs):
+    with pytest.raises(ValueError):
+        factory(**kwargs)
+
+
+# --- M8: mcdp_factors input validation and non-finite v_traces handling ---
+
+
+def test_mcdp_factors_rejects_bad_indices_and_shift():
+    v = np.random.default_rng(0).standard_normal((20, 4)).astype(np.float32)
+    with pytest.raises(ValueError):
+        mcdp_factors(v, np.asarray([[0, 1]]), np.asarray([[1, 2]]), 2)
+    with pytest.raises(ValueError):
+        mcdp_factors(v, np.asarray(0), np.asarray(1), 2)
+    with pytest.raises(ValueError):
+        mcdp_factors(v, np.asarray([0.0, 1.0]), np.asarray([1.0, 2.0]), 2)
+    with pytest.raises(ValueError):
+        mcdp_factors(v, np.asarray([True, False]), np.asarray([False, True]), 2)
+    with pytest.raises(ValueError):
+        mcdp_factors(v, np.asarray([0, 1]), np.asarray([1, 2]), True)
+    with pytest.raises(ValueError):
+        mcdp_factors(v, np.asarray([0, 1]), np.asarray([1, 2]), 2.5)
+    with pytest.raises(ValueError):
+        mcdp_factors(v, np.asarray([0, 1]), np.asarray([1, 2]), float("nan"))
+
+
+def test_mcdp_factors_masks_nonfinite_v_traces_without_poisoning():
+    rng = np.random.default_rng(5)
+    v = rng.standard_normal((30, 4)).astype(np.float32)
+    v[5, 3] = float("nan")
+    v[10, 3] = float("inf")
+
+    # Finite edges (0->1, 1->2) must match the result computed without edge 0->3.
+    z_clean = np.asarray(mcdp_factors(v, np.asarray([0, 1]), np.asarray([1, 2]), 3))
+    z_with_bad = np.asarray(mcdp_factors(v, np.asarray([0, 1, 0]), np.asarray([1, 2, 3]), 3))
+    assert np.all(np.isfinite(z_with_bad))
+    assert z_with_bad[2] == pytest.approx(1.0)
+    np.testing.assert_allclose(z_with_bad[:2], z_clean, rtol=1e-5, atol=1e-6)
+
+    # Smoothing must also stay finite when an edge is non-finite.
+    z_smooth = np.asarray(
+        mcdp_factors(v, np.asarray([0, 1, 0]), np.asarray([1, 2, 3]), 3, smooth_k=1)
+    )
+    assert np.all(np.isfinite(z_smooth))
+    assert z_smooth[2] == pytest.approx(1.0)
+
+    # AD gradient wrt v stays finite on non-finite edge positions.
+    g = jax.grad(
+        lambda x: jnp.sum(mcdp_factors(x, np.asarray([0, 1, 0]), np.asarray([1, 2, 3]), 3))
+    )(jnp.asarray(v))
+    assert np.all(np.isfinite(np.asarray(g)))

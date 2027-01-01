@@ -11,6 +11,7 @@ etc.). These classes back the parallel ``sdr_transform``/``gsdr_transform``/
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Optional
 
@@ -70,6 +71,55 @@ class _TransformAGSDRState:
     alpha_adaptive: float = 0.7  # Adaptive alpha, updated via variance ratio
 
 
+def _validate_finite_float(
+    name: str,
+    value: Any,
+    *,
+    min_value: Optional[float] = None,
+    min_exclusive: bool = False,
+    max_value: Optional[float] = None,
+    max_exclusive: bool = False,
+) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a finite float, not bool")
+    try:
+        fv = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite float, got {value!r}") from exc
+    if not math.isfinite(fv):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    if min_value is not None and (fv <= min_value if min_exclusive else fv < min_value):
+        op = ">" if min_exclusive else ">="
+        raise ValueError(f"{name} must be {op} {min_value}, got {value!r}")
+    if max_value is not None and (fv >= max_value if max_exclusive else fv > max_value):
+        op = "<" if max_exclusive else "<="
+        raise ValueError(f"{name} must be {op} {max_value}, got {value!r}")
+    return fv
+
+
+def _validate_pos_int(name: str, value: Any) -> int:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a positive int, not bool")
+    try:
+        iv = int(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a positive int, got {value!r}") from exc
+    if iv < 1 or iv != value:
+        raise ValueError(f"{name} must be a positive int, got {value!r}")
+    return iv
+
+
+def _safe_mean_abs_tree(tree: Any) -> jax.Array:
+    vals = [
+        jnp.mean(jnp.abs(x))
+        for x in jax.tree_util.tree_leaves(tree)
+        if hasattr(x, "dtype") and hasattr(x, "shape") and x.size > 0
+    ]
+    if not vals:
+        return jnp.asarray(0.0, dtype=jnp.float32)
+    return jnp.mean(jnp.asarray(vals))
+
+
 def _leafwise_normal(key: Any, tree: Any) -> Any:
     """Standard-normal draws shaped like each array leaf of ``tree``, one split key per leaf.
 
@@ -126,6 +176,8 @@ def sdr_transform(
                 f"sdr_transform: {name}={value!r} is not consumed by this transform; "
                 f"only the default {default!r} is accepted"
             )
+    stochastic_scale = _validate_finite_float("stochastic_scale", stochastic_scale, min_value=0.0)
+    checkpoint_n_steps = _validate_pos_int("checkpoint_n_steps", checkpoint_n_steps)
     optax = require_optax()
 
     if inner_optimizer is None:
@@ -180,9 +232,10 @@ def sdr_transform(
         # The step counter keys the noise (fold_in above), so it advances on every update.
         new_sdr_state = replace(sdr_state, step=sdr_state.step + 1)
         if loss is not None and params is not None:
-            loss_finite = bool(jnp.isfinite(loss))
-            is_improvement = loss_finite and (loss < sdr_state.best_loss)
-            new_best_loss = jnp.minimum(sdr_state.best_loss, loss) if loss_finite else sdr_state.best_loss
+            loss_f = float(loss)
+            loss_finite = math.isfinite(loss_f)
+            is_improvement = loss_finite and (loss_f < sdr_state.best_loss)
+            new_best_loss = min(sdr_state.best_loss, loss_f) if loss_finite else sdr_state.best_loss
             new_best_param = params if is_improvement else sdr_state.best_param
 
             # Estimate variances for adaptive alpha
@@ -196,14 +249,16 @@ def sdr_transform(
                 # directly, so reverting to best_param requires the delta that
                 # gets us there, not best_param itself.
                 combined_updates = jax.tree_util.tree_map(
-                    lambda p_use, p: p_use - p, params_to_use, params
+                    lambda p_use, p: p_use - p if hasattr(p, "dtype") else p,
+                    params_to_use,
+                    params,
                 )
                 new_reset_counter = 0
 
             # Simple EMA update of variance estimates
             # (In practice, these would be computed from historical losses)
-            var_sup = jnp.mean(jnp.asarray([jnp.mean(jnp.abs(u)) for u in jax.tree_util.tree_leaves(inner_updates)]))
-            var_unsup = jnp.mean(jnp.asarray([jnp.mean(jnp.abs(d)) for d in jax.tree_util.tree_leaves(stochastic_delta)]))
+            var_sup = _safe_mean_abs_tree(inner_updates)
+            var_unsup = _safe_mean_abs_tree(stochastic_delta)
             new_var_sup_ema = sdr_state.ema_decay * sdr_state.var_sup_ema + (1.0 - sdr_state.ema_decay) * var_sup
             new_var_unsup_ema = sdr_state.ema_decay * sdr_state.var_unsup_ema + (1.0 - sdr_state.ema_decay) * var_unsup
 
@@ -262,6 +317,8 @@ def gsdr_transform(
             f"gsdr_transform: checkpoint_n_steps={checkpoint_n_steps!r} is not consumed by "
             "this transform; only the default 50 is accepted"
         )
+    stochastic_scale = _validate_finite_float("stochastic_scale", stochastic_scale, min_value=0.0)
+    deselection_threshold = _validate_pos_int("deselection_threshold", deselection_threshold)
     optax = require_optax()
 
     if inner_optimizer is None:
@@ -310,9 +367,10 @@ def gsdr_transform(
 
         new_gsdr_state = replace(gsdr_state, step=gsdr_state.step + 1)
         if loss is not None and params is not None:
-            loss_finite = bool(jnp.isfinite(loss))
-            is_improvement = loss_finite and (loss < gsdr_state.best_loss)
-            new_best_loss = jnp.minimum(gsdr_state.best_loss, loss) if loss_finite else gsdr_state.best_loss
+            loss_f = float(loss)
+            loss_finite = math.isfinite(loss_f)
+            is_improvement = loss_finite and (loss_f < gsdr_state.best_loss)
+            new_best_loss = min(gsdr_state.best_loss, loss_f) if loss_finite else gsdr_state.best_loss
             new_best_param = params if is_improvement else gsdr_state.best_param
 
             new_desel_counter = 0 if is_improvement else gsdr_state.deselection_counter + 1
@@ -324,12 +382,14 @@ def gsdr_transform(
                 # params, so the genetic reset must be expressed as the delta
                 # that carries params back to params_to_use (best_param).
                 combined_updates = jax.tree_util.tree_map(
-                    lambda p_use, p: p_use - p, params_to_use, params
+                    lambda p_use, p: p_use - p if hasattr(p, "dtype") else p,
+                    params_to_use,
+                    params,
                 )
                 new_desel_counter = 0
 
-            var_sup = jnp.mean(jnp.asarray([jnp.mean(jnp.abs(u)) for u in jax.tree_util.tree_leaves(inner_updates)]))
-            var_unsup = jnp.mean(jnp.asarray([jnp.mean(jnp.abs(d)) for d in jax.tree_util.tree_leaves(stochastic_delta)]))
+            var_sup = _safe_mean_abs_tree(inner_updates)
+            var_unsup = _safe_mean_abs_tree(stochastic_delta)
             new_var_sup_ema = gsdr_state.ema_decay * gsdr_state.var_sup_ema + (1.0 - gsdr_state.ema_decay) * var_sup
             new_var_unsup_ema = gsdr_state.ema_decay * gsdr_state.var_unsup_ema + (1.0 - gsdr_state.ema_decay) * var_unsup
 
@@ -407,6 +467,14 @@ def agsdr_transform(
             f"agsdr_transform: checkpoint_n_steps={checkpoint_n_steps!r} is not consumed by "
             "this transform; only the default 50 is accepted"
         )
+    stochastic_scale = _validate_finite_float("stochastic_scale", stochastic_scale, min_value=0.0)
+    global_scale = _validate_finite_float("global_scale", global_scale)
+    deselection_threshold = _validate_pos_int("deselection_threshold", deselection_threshold)
+    epsilon = _validate_finite_float("epsilon", epsilon, min_value=0.0, min_exclusive=True)
+    alpha_min = _validate_finite_float("alpha_min", alpha_min, min_value=0.0, max_value=1.0)
+    alpha_max = _validate_finite_float("alpha_max", alpha_max, min_value=0.0, max_value=1.0)
+    if alpha_min > alpha_max:
+        raise ValueError(f"alpha_min ({alpha_min}) must be <= alpha_max ({alpha_max})")
     optax = require_optax()
 
     if inner_optimizer is None:
@@ -424,16 +492,22 @@ def agsdr_transform(
             var_sup_ema=0.0,
             var_unsup_ema=0.0,
             ema_decay=0.99,
-            alpha_adaptive=0.5,  # Start neutral
+            alpha_adaptive=float(min(max(0.5, alpha_min), alpha_max)),
         )
         return agsdr_state, inner_state
 
     def _calc_tree_variance(tree: Any) -> jax.Array:
         """Compute true L2 variance of a PyTree."""
-        leaves = [jnp.ravel(leaf) for leaf in jax.tree_util.tree_leaves(tree) if hasattr(leaf, "shape")]
+        leaves = [
+            jnp.ravel(leaf)
+            for leaf in jax.tree_util.tree_leaves(tree)
+            if hasattr(leaf, "shape") and hasattr(leaf, "dtype") and leaf.size > 0
+        ]
         if not leaves:
             return jnp.asarray(0.0, dtype=jnp.float32)
         flat_concat = jnp.concatenate(leaves)
+        if flat_concat.size == 0:
+            return jnp.asarray(0.0, dtype=jnp.float32)
         return jnp.var(flat_concat)
 
     def update(
@@ -463,20 +537,37 @@ def agsdr_transform(
         # 4. Synthesize Combined Updates via Damped Convex Combination
         # U_{t+1} = U_t + λ * [ α_t * (σ * R_t) + (1 - α_t) * D_t ]
         alpha = agsdr_state.alpha_adaptive
+
+        def _combine_leaf(d: Any, r: Any) -> Any:
+            if not hasattr(d, "dtype"):
+                return d
+            alpha_r = jnp.asarray(alpha, dtype=r.dtype)
+            alpha_d = jnp.asarray(alpha, dtype=d.dtype)
+            one_minus_alpha = jnp.asarray(1.0, dtype=d.dtype) - alpha_d
+            r_scaled = jnp.where(
+                stochastic_scale == 0.0,
+                jnp.zeros_like(r),
+                jnp.asarray(stochastic_scale, dtype=r.dtype) * r,
+            )
+            r_term = jnp.where(alpha_r == 0.0, jnp.zeros_like(r), alpha_r * r_scaled)
+            d_term = jnp.where(one_minus_alpha == 0.0, jnp.zeros_like(d), one_minus_alpha * d)
+            total = r_term + d_term
+            return jnp.where(
+                global_scale == 0.0,
+                jnp.zeros_like(total),
+                jnp.asarray(global_scale, dtype=d.dtype) * total,
+            )
+
         combined_updates = jax.tree_util.tree_map(
-            lambda d, r: jnp.asarray(global_scale, dtype=d.dtype) * (
-                alpha * (jnp.asarray(stochastic_scale, dtype=r.dtype) * r) +
-                (jnp.asarray(1.0, dtype=d.dtype) - alpha) * d
-            ) if hasattr(d, "dtype") else d,
-            inner_updates,
-            base_representation
+            _combine_leaf, inner_updates, base_representation
         )
 
         new_agsdr_state = replace(agsdr_state, step=agsdr_state.step + 1)
         if loss is not None and params is not None:
-            loss_finite = bool(jnp.isfinite(loss))
-            is_improvement = loss_finite and (loss < agsdr_state.best_loss)
-            new_best_loss = jnp.minimum(agsdr_state.best_loss, loss) if loss_finite else agsdr_state.best_loss
+            loss_f = float(loss)
+            loss_finite = math.isfinite(loss_f)
+            is_improvement = loss_finite and (loss_f < agsdr_state.best_loss)
+            new_best_loss = min(agsdr_state.best_loss, loss_f) if loss_finite else agsdr_state.best_loss
             new_best_param = params if is_improvement else agsdr_state.best_param
 
             new_desel_counter = 0 if is_improvement else agsdr_state.deselection_counter + 1
@@ -489,17 +580,41 @@ def agsdr_transform(
                 # expressed as the delta that carries params back to
                 # params_to_use (best_param).
                 combined_updates = jax.tree_util.tree_map(
-                    lambda p_use, p: p_use - p, params_to_use, params
+                    lambda p_use, p: p_use - p if hasattr(p, "dtype") else p,
+                    params_to_use,
+                    params,
                 )
                 new_desel_counter = 0
 
-            # Apply Exponential Moving Average (EMA) to tracked variances
-            new_var_sup_ema = agsdr_state.ema_decay * agsdr_state.var_sup_ema + (1.0 - agsdr_state.ema_decay) * var_d
-            new_var_unsup_ema = agsdr_state.ema_decay * agsdr_state.var_unsup_ema + (1.0 - agsdr_state.ema_decay) * var_r
-
-            # Mathematical Formula: α_t = (Var(R_t) + ε) / (Var(R_t) + Var(D_t) + 2ε)
-            var_total_stable = new_var_unsup_ema + new_var_sup_ema + 2.0 * epsilon
-            alpha_next = (new_var_unsup_ema + epsilon) / var_total_stable
+            # Apply Exponential Moving Average (EMA) to tracked variances only when finite.
+            vars_finite = bool(jnp.isfinite(var_d) & jnp.isfinite(var_r))
+            if vars_finite:
+                cand_var_sup_ema = (
+                    agsdr_state.ema_decay * agsdr_state.var_sup_ema
+                    + (1.0 - agsdr_state.ema_decay) * float(var_d)
+                )
+                cand_var_unsup_ema = (
+                    agsdr_state.ema_decay * agsdr_state.var_unsup_ema
+                    + (1.0 - agsdr_state.ema_decay) * float(var_r)
+                )
+                if math.isfinite(cand_var_sup_ema) and math.isfinite(cand_var_unsup_ema):
+                    new_var_sup_ema = cand_var_sup_ema
+                    new_var_unsup_ema = cand_var_unsup_ema
+                else:
+                    new_var_sup_ema = agsdr_state.var_sup_ema
+                    new_var_unsup_ema = agsdr_state.var_unsup_ema
+                # Mathematical Formula: α_t = (Var(R_t) + ε) / (Var(R_t) + Var(D_t) + 2ε)
+                var_total_stable = new_var_unsup_ema + new_var_sup_ema + 2.0 * epsilon
+                alpha_cand = (new_var_unsup_ema + epsilon) / var_total_stable
+                new_alpha = (
+                    float(min(max(alpha_cand, alpha_min), alpha_max))
+                    if math.isfinite(alpha_cand)
+                    else agsdr_state.alpha_adaptive
+                )
+            else:
+                new_var_sup_ema = agsdr_state.var_sup_ema
+                new_var_unsup_ema = agsdr_state.var_unsup_ema
+                new_alpha = agsdr_state.alpha_adaptive
 
             new_agsdr_state = _TransformAGSDRState(
                 step=agsdr_state.step + 1,
@@ -510,7 +625,7 @@ def agsdr_transform(
                 var_sup_ema=float(new_var_sup_ema),
                 var_unsup_ema=float(new_var_unsup_ema),
                 ema_decay=agsdr_state.ema_decay,
-                alpha_adaptive=float(jnp.clip(alpha_next, alpha_min, alpha_max)),
+                alpha_adaptive=new_alpha,
             )
 
         return combined_updates, (new_agsdr_state, inner_state)

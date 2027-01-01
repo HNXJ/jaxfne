@@ -5,6 +5,7 @@ Outputs are handled as a structured simulation proxy (amplitude_claim_allowed=Fa
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 
@@ -119,11 +120,66 @@ def _tree_l2_norm(a: Any) -> jax.Array:
     return jnp.sqrt(jnp.maximum(_tree_dot(a, a), 0.0))
 
 
+def _tree_all_finite(tree: Any) -> jax.Array:
+    flags = [
+        jnp.all(jnp.isfinite(x))
+        for x in jax.tree_util.tree_leaves(tree)
+        if hasattr(x, "dtype")
+        and (
+            jnp.issubdtype(x.dtype, jnp.floating)
+            or jnp.issubdtype(x.dtype, jnp.complexfloating)
+        )
+    ]
+    if not flags:
+        return jnp.asarray(True)
+    return jnp.all(jnp.stack(flags))
+
+
+def _validate_finite_float(
+    name: str,
+    value: Any,
+    *,
+    min_value: float | None = None,
+    min_exclusive: bool = False,
+    max_value: float | None = None,
+    max_exclusive: bool = False,
+) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a finite float, not bool")
+    try:
+        fv = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite float, got {value!r}") from exc
+    if not math.isfinite(fv):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    if min_value is not None and (fv <= min_value if min_exclusive else fv < min_value):
+        op = ">" if min_exclusive else ">="
+        raise ValueError(f"{name} must be {op} {min_value}, got {value!r}")
+    if max_value is not None and (fv >= max_value if max_exclusive else fv > max_value):
+        op = "<" if max_exclusive else "<="
+        raise ValueError(f"{name} must be {op} {max_value}, got {value!r}")
+    return fv
+
+
+def _validate_pos_int(name: str, value: Any) -> int:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a positive int, not bool")
+    try:
+        iv = int(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a positive int, got {value!r}") from exc
+    if iv < 1 or iv != value:
+        raise ValueError(f"{name} must be a positive int, got {value!r}")
+    return iv
+
+
 def _alpha_var_opt_jax(v_s: jax.Array, v_r: jax.Array, c_sr: jax.Array, eps: float = 1e-12) -> jax.Array:
+    eps_f = _validate_finite_float("eps", eps, min_value=0.0, min_exclusive=True)
     denom = v_s + v_r - 2.0 * c_sr
     fallback = jnp.where(v_s <= v_r, 1.0, 0.0)
-    raw = jnp.clip((v_r - c_sr) / jnp.maximum(denom, eps), 0.0, 1.0)
-    return jnp.where(denom <= eps, fallback, raw)
+    raw = jnp.clip((v_r - c_sr) / jnp.maximum(denom, eps_f), 0.0, 1.0)
+    out = jnp.where(denom <= eps_f, fallback, raw)
+    return jnp.where(jnp.isfinite(out), out, jnp.asarray(0.5, dtype=out.dtype))
 
 
 def _alpha_mse_opt_jax(
@@ -133,10 +189,12 @@ def _alpha_mse_opt_jax(
     c_sr: jax.Array,
     eps: float = 1e-12,
 ) -> jax.Array:
+    eps_f = _validate_finite_float("eps", eps, min_value=0.0, min_exclusive=True)
     denom = v_s + v_r + bias_sq - 2.0 * c_sr
     fallback = jnp.where(v_s <= (v_r + bias_sq), 1.0, 0.0)
-    raw = jnp.clip((v_r + bias_sq - c_sr) / jnp.maximum(denom, eps), 0.0, 1.0)
-    return jnp.where(denom <= eps, fallback, raw)
+    raw = jnp.clip((v_r + bias_sq - c_sr) / jnp.maximum(denom, eps_f), 0.0, 1.0)
+    out = jnp.where(denom <= eps_f, fallback, raw)
+    return jnp.where(jnp.isfinite(out), out, jnp.asarray(0.5, dtype=out.dtype))
 
 
 def agsdr_optax_transform(
@@ -174,16 +232,26 @@ def agsdr_optax_transform(
     """
     if mode not in VALID_AGSDR_MODES:
         raise ValueError(f"Unknown AGSDR mode {mode!r}; expected one of {sorted(VALID_AGSDR_MODES)}")
-    if int(k_aux) < 1 or int(k_alpha) < 1:
-        raise ValueError(f"k_aux and k_alpha must be >= 1, got k_aux={k_aux}, k_alpha={k_alpha}")
-    if int(k_min) < 1 or int(k_max) < int(k_min):
+    k_aux = _validate_pos_int("k_aux", k_aux)
+    k_alpha = _validate_pos_int("k_alpha", k_alpha)
+    k_min = _validate_pos_int("k_min", k_min)
+    k_max = _validate_pos_int("k_max", k_max)
+    if k_max < k_min:
         raise ValueError(f"Invalid k_min/k_max: {k_min}/{k_max}")
+
+    d = _validate_finite_float("ema_decay", ema_decay, min_value=0.0, max_value=1.0, max_exclusive=True)
+    g = _validate_finite_float(
+        "alpha_ema_decay", alpha_ema_decay, min_value=0.0, max_value=1.0, max_exclusive=True
+    )
+    a_static = _validate_finite_float("static_alpha", static_alpha, min_value=0.0, max_value=1.0)
+    eps_budget = _validate_finite_float("eps_budget", eps_budget, min_value=0.0)
+    drift_scale = _validate_finite_float("drift_scale", drift_scale, min_value=0.0)
+    transition_thresh = _validate_finite_float("transition_thresh", transition_thresh, min_value=0.0)
+    weight_scale = _validate_finite_float("weight_scale", weight_scale, min_value=0.0)
+    activity_scale = _validate_finite_float("activity_scale", activity_scale, min_value=0.0)
 
     optax = require_optax()
     inner = optax.adam(1e-3) if inner_optimizer is None else inner_optimizer
-    d = float(ema_decay)
-    g = float(alpha_ema_decay)
-    a_static = float(min(max(static_alpha, 0.0), 1.0))
 
     def init_fn(params: Any) -> AGSDRStatsState:
         zeros = jax.tree_util.tree_map(jnp.zeros_like, params)
@@ -204,7 +272,10 @@ def agsdr_optax_transform(
             has_alpha_hist=jnp.asarray(False),
             cached_r=zeros,
             has_cached_r=jnp.asarray(False),
-            cached_alpha=jnp.asarray(1.0 if mode == "supervised" else a_static, dtype=sdtype),
+            cached_alpha=jnp.asarray(
+                1.0 if mode == "supervised" else (0.0 if mode == "unsupervised" else a_static),
+                dtype=sdtype,
+            ),
             steps_since_aux=jnp.asarray(0, dtype=jnp.int32),
             aux_evals=jnp.asarray(0, dtype=jnp.int32),
             accum_w_drift=f0,
@@ -235,10 +306,11 @@ def agsdr_optax_transform(
             return inner_updates, next_state
 
         step_next = state.step + 1
+        is_first = ~state.has_cached_r
 
         if params is not None:
             step_drift = jnp.where(
-                state.step > 0,
+                state.has_cached_r,
                 _tree_l2_norm(jax.tree_util.tree_map(lambda a, b: a - b, params, state.w_prev)),
                 0.0,
             )
@@ -253,28 +325,44 @@ def agsdr_optax_transform(
             delta_s = _tree_l2_norm(jax.tree_util.tree_map(lambda a, b: a - b, updates, state.s_anchor)) / anchor_norm
             override = ((1.0 - state.cached_alpha) > 0.05) & (delta_s > transition_thresh)
             budget_trig = ((1.0 - state.cached_alpha) * drift_scale * (accum_drift + 0.35 * delta_s)) > eps_budget
-            recompute_aux = (~state.has_cached_r) | (state.steps_since_aux >= k_max) | (
+            recompute_aux = is_first | (state.steps_since_aux >= k_max) | (
                 (state.steps_since_aux >= k_min) & (override | budget_trig)
             )
         else:
-            recompute_aux = (~state.has_cached_r) | ((state.step % k_aux) == 0)
+            recompute_aux = is_first | ((state.step % k_aux) == 0)
 
+        aux_finite = _tree_all_finite(aux_updates)
         r_hat = jax.tree_util.tree_map(
             lambda fresh, old: jnp.where(recompute_aux, fresh, old),
             aux_updates,
             state.cached_r,
         )
+        s_finite = _tree_all_finite(updates)
+        r_finite = _tree_all_finite(r_hat)
+        all_finite = s_finite & r_finite
+        update_r_cache = recompute_aux & aux_finite
+        update_anchor = recompute_aux & aux_finite & s_finite
+
+        cached_r_next = jax.tree_util.tree_map(
+            lambda fresh, old: jnp.where(update_r_cache, fresh, old),
+            aux_updates,
+            state.cached_r,
+        )
         s_anchor_next = jax.tree_util.tree_map(
-            lambda fresh, old: jnp.where(recompute_aux, fresh, old),
+            lambda fresh, old: jnp.where(update_anchor, fresh, old),
             updates,
             state.s_anchor,
         )
-        accum_drift_next = jnp.where(recompute_aux, 0.0, accum_drift)
-        steps_since_aux_next = jnp.where(recompute_aux, jnp.asarray(1, dtype=jnp.int32), state.steps_since_aux + 1)
-        aux_evals_next = state.aux_evals + jnp.where(recompute_aux, jnp.asarray(1, dtype=jnp.int32), jnp.asarray(0, dtype=jnp.int32))
+        accum_drift_next = jnp.where(update_anchor, 0.0, accum_drift)
+        steps_since_aux_next = jnp.where(
+            update_r_cache, jnp.asarray(1, dtype=jnp.int32), state.steps_since_aux + 1
+        )
+        aux_evals_next = state.aux_evals + jnp.where(
+            recompute_aux, jnp.asarray(1, dtype=jnp.int32), jnp.asarray(0, dtype=jnp.int32)
+        )
 
-        do_alpha_update = (state.step % k_alpha) == 0
-        is_first = state.step == 0
+        do_alpha_update = is_first | ((state.step % k_alpha) == 0)
+        update_stats = do_alpha_update & all_finite
 
         mu_s_next = jax.tree_util.tree_map(
             lambda s, m: jnp.where(is_first, s, d * m + (1.0 - d) * s),
@@ -298,15 +386,15 @@ def agsdr_optax_transform(
         v_r_cand = jnp.where(is_first, jnp.asarray(0.0, dtype=sdtype), v_r_raw_cand / debias)
         c_sr_cand = jnp.where(is_first, jnp.asarray(0.0, dtype=sdtype), c_sr_raw_cand / debias)
 
-        mu_s_out = jax.tree_util.tree_map(lambda nw, old: jnp.where(do_alpha_update, nw, old), mu_s_next, state.mu_s)
-        mu_r_out = jax.tree_util.tree_map(lambda nw, old: jnp.where(do_alpha_update, nw, old), mu_r_next, state.mu_r)
-        v_s_raw_out = jnp.where(do_alpha_update, v_s_raw_cand, state.v_s_raw).astype(sdtype)
-        v_r_raw_out = jnp.where(do_alpha_update, v_r_raw_cand, state.v_r_raw).astype(sdtype)
-        c_sr_raw_out = jnp.where(do_alpha_update, c_sr_raw_cand, state.c_sr_raw).astype(sdtype)
-        v_s_out = jnp.where(do_alpha_update, v_s_cand, state.v_s).astype(sdtype)
-        v_r_out = jnp.where(do_alpha_update, v_r_cand, state.v_r).astype(sdtype)
-        c_sr_out = jnp.where(do_alpha_update, c_sr_cand, state.c_sr).astype(sdtype)
-        ema_step_out = jnp.where(do_alpha_update, ema_step_cand, state.ema_step)
+        mu_s_out = jax.tree_util.tree_map(lambda nw, old: jnp.where(update_stats, nw, old), mu_s_next, state.mu_s)
+        mu_r_out = jax.tree_util.tree_map(lambda nw, old: jnp.where(update_stats, nw, old), mu_r_next, state.mu_r)
+        v_s_raw_out = jnp.where(update_stats, v_s_raw_cand, state.v_s_raw).astype(sdtype)
+        v_r_raw_out = jnp.where(update_stats, v_r_raw_cand, state.v_r_raw).astype(sdtype)
+        c_sr_raw_out = jnp.where(update_stats, c_sr_raw_cand, state.c_sr_raw).astype(sdtype)
+        v_s_out = jnp.where(update_stats, v_s_cand, state.v_s).astype(sdtype)
+        v_r_out = jnp.where(update_stats, v_r_cand, state.v_r).astype(sdtype)
+        c_sr_out = jnp.where(update_stats, c_sr_cand, state.c_sr).astype(sdtype)
+        ema_step_out = jnp.where(update_stats, ema_step_cand, state.ema_step)
 
         bias_vec = jax.tree_util.tree_map(lambda mr, ms: mr - ms, mu_r_out, mu_s_out)
         bias_sq = _tree_dot(bias_vec, bias_vec)
@@ -317,56 +405,71 @@ def agsdr_optax_transform(
             alpha_cand = jnp.asarray(0.0, dtype=sdtype)
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
+            alpha_t = jnp.asarray(0.0, dtype=sdtype)
         elif mode == "static_gsdr":
             alpha_cand = jnp.asarray(a_static, dtype=sdtype)
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
+            alpha_t = jnp.asarray(a_static, dtype=sdtype)
         elif mode == "AGSDR-V":
             alpha_cand = _alpha_var_opt_jax(v_s_out, v_r_out, jnp.asarray(0.0, dtype=sdtype))
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
+            alpha_t = jnp.where(update_stats & jnp.isfinite(alpha_cand), alpha_cand.astype(sdtype), state.cached_alpha).astype(sdtype)
         elif mode == "AGSDR-MV":
             alpha_cand = _alpha_mse_opt_jax(v_s_out, v_r_out, bias_sq, jnp.asarray(0.0, dtype=sdtype))
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
+            alpha_t = jnp.where(update_stats & jnp.isfinite(alpha_cand), alpha_cand.astype(sdtype), state.cached_alpha).astype(sdtype)
         elif mode == "AGSDR-C":
             a_var = _alpha_var_opt_jax(v_s_out, v_r_out, c_sr_out)
             alpha_cand = jnp.where(cos_align < 0.0, 1.0, a_var)
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
+            alpha_t = jnp.where(update_stats & jnp.isfinite(alpha_cand), alpha_cand.astype(sdtype), state.cached_alpha).astype(sdtype)
         elif mode == "AGSDR-B":
             alpha_cand = _alpha_mse_opt_jax(v_s_out, v_r_out, bias_sq, c_sr_out)
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
+            alpha_t = jnp.where(update_stats & jnp.isfinite(alpha_cand), alpha_cand.astype(sdtype), state.cached_alpha).astype(sdtype)
         elif mode == "AGSDR-H":
             a_raw = _alpha_mse_opt_jax(v_s_out, v_r_out, bias_sq, c_sr_out)
             smoothed = jnp.where(state.has_alpha_hist, g * state.alpha_hist + (1.0 - g) * a_raw, a_raw)
             alpha_cand = jnp.clip(smoothed, 0.0, 1.0)
-            alpha_hist_out = jnp.where(do_alpha_update, alpha_cand, state.alpha_hist)
-            has_hist_out = state.has_alpha_hist | do_alpha_update
+            alpha_ok = update_stats & jnp.isfinite(alpha_cand)
+            alpha_hist_out = jnp.where(alpha_ok, alpha_cand, state.alpha_hist)
+            has_hist_out = state.has_alpha_hist | alpha_ok
+            alpha_t = jnp.where(alpha_ok, alpha_cand.astype(sdtype), state.cached_alpha).astype(sdtype)
         elif mode == "AGSDR-W":
             a_b = _alpha_mse_opt_jax(v_s_out, v_r_out, bias_sq, c_sr_out)
             ratio = jnp.asarray(0.0, dtype=sdtype) if w_drift_ratio is None else jnp.maximum(jnp.asarray(w_drift_ratio, dtype=sdtype), 0.0)
-            alpha_cand = jnp.clip(a_b / (1.0 + float(weight_scale) * ratio), 0.0, 1.0)
+            alpha_cand = jnp.clip(a_b / (1.0 + weight_scale * ratio), 0.0, 1.0)
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
+            alpha_t = jnp.where(update_stats & jnp.isfinite(alpha_cand), alpha_cand.astype(sdtype), state.cached_alpha).astype(sdtype)
         elif mode == "AGSDR-X":
             a_b = _alpha_mse_opt_jax(v_s_out, v_r_out, bias_sq, c_sr_out)
             dev = jnp.asarray(0.0, dtype=sdtype) if act_dev is None else jnp.maximum(jnp.asarray(act_dev, dtype=sdtype), 0.0)
-            alpha_cand = jnp.clip(a_b / (1.0 + float(activity_scale) * dev), 0.0, 1.0)
+            alpha_cand = jnp.clip(a_b / (1.0 + activity_scale * dev), 0.0, 1.0)
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
+            alpha_t = jnp.where(update_stats & jnp.isfinite(alpha_cand), alpha_cand.astype(sdtype), state.cached_alpha).astype(sdtype)
         else:
             alpha_cand = jnp.asarray(a_static, dtype=sdtype)
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
+            alpha_t = jnp.where(update_stats & jnp.isfinite(alpha_cand), alpha_cand.astype(sdtype), state.cached_alpha).astype(sdtype)
 
-        alpha_t = jnp.where(do_alpha_update, alpha_cand.astype(sdtype), state.cached_alpha).astype(sdtype)
-        mixed_grad = jax.tree_util.tree_map(
-            lambda s, r: alpha_t.astype(s.dtype) * s + (1.0 - alpha_t.astype(s.dtype)) * r,
-            updates,
-            r_hat,
-        )
+        def _mix_leaf(s: Any, r: Any) -> Any:
+            if not hasattr(s, "dtype"):
+                return s
+            a = alpha_t.astype(s.dtype)
+            one_minus_a = jnp.asarray(1.0, dtype=s.dtype) - a
+            s_term = jnp.where(a == 0.0, jnp.zeros_like(s), a * s)
+            r_term = jnp.where(one_minus_a == 0.0, jnp.zeros_like(s), one_minus_a * r)
+            return s_term + r_term
+
+        mixed_grad = jax.tree_util.tree_map(_mix_leaf, updates, r_hat)
         inner_updates, next_inner_state = inner.update(mixed_grad, state.inner_state, params)
         next_state = AGSDRStatsState(
             step=step_next,
@@ -381,15 +484,15 @@ def agsdr_optax_transform(
             c_sr=c_sr_out,
             alpha_hist=alpha_hist_out.astype(sdtype),
             has_alpha_hist=has_hist_out,
-            cached_r=r_hat,
-            has_cached_r=jnp.asarray(True),
+            cached_r=cached_r_next,
+            has_cached_r=state.has_cached_r | all_finite,
             cached_alpha=alpha_t,
             steps_since_aux=steps_since_aux_next,
             aux_evals=aux_evals_next,
             accum_w_drift=accum_drift_next.astype(sdtype),
             w_prev=w_prev_next,
             s_anchor=s_anchor_next,
-            has_anchor=jnp.asarray(True),
+            has_anchor=state.has_anchor | update_anchor,
             ema_step=ema_step_out,
         )
         return inner_updates, next_state
