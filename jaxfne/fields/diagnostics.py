@@ -3,9 +3,13 @@
 Separated from proxy.py to keep mathematical projection code clean.
 """
 from __future__ import annotations
+import re
 from typing import Any
 import jax
 import jax.numpy as jnp
+
+_MEG_TOKEN_RE = re.compile(r"(?:^|[^a-z0-9])meg(?:[^a-z0-9]|$)")
+_EEG_TOKEN_RE = re.compile(r"(?:^|[^a-z0-9])eeg(?:[^a-z0-9]|$)")
 
 
 def _dtype_name(array: jax.Array) -> str:
@@ -41,10 +45,17 @@ def _finite_flag(array: jax.Array):
 
 def _test_kernel_row_normalization(kernel: jax.Array, tol: float = 1e-6) -> dict[str, Any]:
     """Verify that projection kernel is row-stochastic (rows sum to 1.0)."""
-    row_sums = jnp.sum(kernel, axis=1)
-    max_abs_error = jnp.max(jnp.abs(row_sums - 1.0))
-    if not isinstance(max_abs_error, jax.core.Tracer):
-        max_abs_error = float(max_abs_error)
+    if kernel.ndim != 2:
+        raise ValueError(f"kernel must be 2D, got shape {tuple(kernel.shape)}")
+    if int(kernel.shape[0]) == 0:
+        max_abs_error = 0.0
+    elif isinstance(kernel, jax.core.Tracer):
+        row_sums = jnp.sum(kernel, axis=1)
+        max_abs_error = jnp.max(jnp.abs(row_sums - 1.0))
+    else:
+        with jax.ensure_compile_time_eval():
+            row_sums = jnp.sum(kernel, axis=1)
+            max_abs_error = float(jnp.max(jnp.abs(row_sums - 1.0)))
     is_valid = max_abs_error < tol
     return {
         "kernel_row_normalization_valid": is_valid,
@@ -77,17 +88,36 @@ def validate_projection_invariants(
     the proxy operator's internal consistency only; it makes no claim of
     physical correctness.
     """
+    if mode not in {"row_normalize", "density_preserving"}:
+        raise ValueError(
+            f"mode must be 'row_normalize' or 'density_preserving', got {mode!r}"
+        )
+    if sources.ndim != 2:
+        raise ValueError(f"sources must be 2D (T, N), got shape {tuple(sources.shape)}")
+    if kernel.ndim != 2:
+        raise ValueError(
+            f"kernel must be 2D (n_contacts, N), got shape {tuple(kernel.shape)}"
+        )
+
     tol = 1e-6
     kernel_norm_tests = _test_kernel_row_normalization(kernel, tol=tol)
     kernel_row_sum_max_abs_error_val = kernel_norm_tests["kernel_row_sum_max_abs_error"]
     row_normalization_valid = (
-        kernel_row_sum_max_abs_error_val < tol
+        kernel_norm_tests["kernel_row_normalization_valid"]
         if mode != "density_preserving"
         else None
     )
     normalization_valid = (
         True if mode == "density_preserving" else row_normalization_valid
     )
+    if mode == "density_preserving":
+        row_stochastic_status = "mode_valid_density_preserving"
+    elif isinstance(row_normalization_valid, jax.core.Tracer):
+        row_stochastic_status = "traced"
+    elif row_normalization_valid:
+        row_stochastic_status = "row_sum_valid"
+    else:
+        row_stochastic_status = "row_sum_invalid"
 
     t_steps = int(sources.shape[0])
     n_emitters = int(sources.shape[1])
@@ -102,12 +132,27 @@ def validate_projection_invariants(
     warnings: list[str] = []
     if positions.shape != (n_emitters, 3):
         warnings.append("positions_shape_not_N_by_3")
+    if kernel.shape != (n_contacts, n_emitters):
+        warnings.append("kernel_shape_mismatch")
     if source_proxy.shape != (t_steps, n_contacts):
         warnings.append("source_proxy_shape_mismatch")
-    if not isinstance(finite_source_proxy, jax.core.Tracer) and not finite_source_proxy:
-        warnings.append("non_finite_source_proxy")
-    if not isinstance(finite_csd_proxy, jax.core.Tracer) and not finite_csd_proxy:
-        warnings.append("non_finite_csd_proxy")
+    if phi_e_proxy.shape != (t_steps, n_contacts):
+        warnings.append("phi_e_proxy_shape_mismatch")
+    if csd_proxy.shape != (t_steps, n_contacts):
+        warnings.append("csd_proxy_shape_mismatch")
+    if lfp_proxy.shape != (t_steps, n_contacts):
+        warnings.append("lfp_proxy_shape_mismatch")
+    for flag_name, flag_val in (
+        ("non_finite_sources", finite_sources),
+        ("non_finite_positions", finite_positions),
+        ("non_finite_kernel", finite_kernel),
+        ("non_finite_source_proxy", finite_source_proxy),
+        ("non_finite_phi_e_proxy", finite_phi_e_proxy),
+        ("non_finite_csd_proxy", finite_csd_proxy),
+        ("non_finite_lfp_proxy", finite_lfp_proxy),
+    ):
+        if not isinstance(flag_val, jax.core.Tracer) and not flag_val:
+            warnings.append(flag_name)
 
     return {
         "operator_type": "linear_projection",
@@ -151,11 +196,7 @@ def validate_projection_invariants(
             # Compatibility key: this is validity of the selected mode, not a
             # claim that density-preserving rows sum to one.
             "kernel_row_stochastic_valid": normalization_valid,
-            "kernel_row_stochastic_status": (
-                "mode_valid_density_preserving"
-                if mode == "density_preserving"
-                else "row_sum_valid"
-            ),
+            "kernel_row_stochastic_status": row_stochastic_status,
             "kernel_row_sum_max_abs_error_v024": kernel_norm_tests["kernel_row_sum_max_abs_error"],
             "kernel_row_sum_tolerance_v024": kernel_norm_tests["kernel_row_sum_tolerance"],
         },
@@ -257,6 +298,11 @@ def observation_operator_chain(
         "physical_claim": physical_claim,
     }
     if extra:
+        collisions = sorted(set(extra).intersection(receipt))
+        if collisions:
+            raise ValueError(
+                f"extra keys cannot override core receipt keys: {collisions}"
+            )
         receipt.update(extra)
     return receipt
 
@@ -337,8 +383,8 @@ def linear_readout_observation_receipt(
 ) -> dict[str, Any]:
     """Receipt for ``LinearReadout`` / EEG-MEG-like ``Y = Q Wᵀ`` fused maps."""
     lowered = str(name).lower()
-    is_meg = "meg" in lowered
-    is_eeg = "eeg" in lowered
+    is_meg = bool(_MEG_TOKEN_RE.search(lowered))
+    is_eeg = bool(_EEG_TOKEN_RE.search(lowered))
     source = {
         "identity": "canonical_relative_source",
         "representation": "relative",
