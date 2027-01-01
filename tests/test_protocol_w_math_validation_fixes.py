@@ -55,7 +55,6 @@ from jaxfne.w3a_stability_analysis import (
 from jaxfne.w3b_parameter_domain import (
     Regime,
     W3bFrozenGates,
-    W3bParameterPoint,
     classify_regime,
     floquet_margin_nonneutral,
     validate_period_for_floquet,

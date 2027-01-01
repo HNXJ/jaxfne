@@ -11,7 +11,7 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 - **Post-`v0.5.20` `dev` base `3caac0e860c2842d1fa3c499712b50055773b620` (`2027-01-01`; `main` untouched at `e8f28fb5`):**
   - Landed `c46da6e1^..3caac0e8` (14 commits inclusive after `a630e091`): 47 `jaxfne/` modules (`+2,189 / -657`), 14 `tests/` files (`+3,667 / -3`), plus benchmark/skill/inventory updates in `3caac0e8` (overall `72` files, `+5,897 / -673`), covering unit/validation/overflow/AD/math hardening (`c46da6e1`..`15dd5767`), 13 `vis/` modules (`6e1823c4`), and 6 sweep test fixes (`3caac0e8`: validation wording, `P-025` guards, operator inventory, `dynamic_state` order, `gsdr` import).
-  - Sweep status (no full-suite pass claimed here): shards `s01`/`s02`/`s05`/`s08`/`s09`/`s10`/`s11` passed `8,495/4` at `6ff2eb9d`; all 4 plus 2 pre-existing failures fixed in `3caac0e8`; shards `s00`/`s03`/`s04`/`s06`/`s07` completion pending.
+  - Sweep status (no full-suite pass claimed here): shards `s01`/`s02`/`s05`/`s08`/`s09`/`s10`/`s11` passed `8,495/4` at `6ff2eb9d` (all 4 plus 2 pre-existing failures fixed in `3caac0e8`) and `s07` finished `1,879 passed, 1 failed` (`test_poisson_drive_target.py`); `8/12` shards done (`10,374 passed, 5 failed`); `s00`/`s03`/`s04`/`s06` re-running with `--max-s 1800`.
   - Closing refresh (this commit on top of `3caac0e8`): regenerated `docs/reference/errors.md` (`4,244/150 -> 4,396/165`), added the `c46da6e1^..3caac0e8` summary bullet under `## [Unreleased]` in `docs/reference/changelog.md` (CRLF count `766` preserved), and checked LF line endings (`cr=0`) on `artifacts/state.md`.
 
 - **Post-`v0.5.20` `dev` base `baf4be0f800a842591037fa5815fd6365859ba2c` (`2027-01-01`; `main` untouched at `e8f28fb5`):**

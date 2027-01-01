@@ -1,9 +1,7 @@
 """Regression tests for bugs in the 13 remaining jaxfne/vis modules."""
 from __future__ import annotations
 
-import json
 import types
-from pathlib import Path
 from types import SimpleNamespace
 
 import matplotlib
