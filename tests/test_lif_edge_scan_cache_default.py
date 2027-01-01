@@ -8,7 +8,11 @@ import numpy as np
 import pytest
 
 from jaxfne import hdp_rule as _hdp_rule_mod
-from jaxfne.emitters_lif import make_lif_params, simulate_lif_edge
+from jaxfne.emitters_lif import (
+    lif_network_params_from_labels,
+    make_lif_params,
+    simulate_lif_edge,
+)
 from jaxfne.hdp_rule import (
     HDPRuleDescriptor,
     HDPRuleUpdate,
@@ -517,3 +521,25 @@ def test_simulate_lif_edge_x64_and_float32_stay_separate():
 
     out64_b = simulate_lif_edge(params64, **kw)
     _assert_outputs_equal(out64, out64_b)
+
+
+def test_simulate_lif_edge_accepts_lif_network_params():
+    """LIFNetworkParams normalizes to LIFParams inside simulate_lif_edge and matches bit-identically."""
+    labels = ("E",) * 4 + ("PV",) * 4
+    n = len(labels)
+    net_params = lif_network_params_from_labels(labels, dtype="float32")
+    lif_params = net_params.to_lif_params()
+    kw = dict(
+        n_steps=20,
+        dt_ms=0.5,
+        edge_pre=jnp.array([0, 1, 4, 5], dtype=jnp.int32),
+        edge_post=jnp.array([2, 3, 0, 1], dtype=jnp.int32),
+        edge_weight=jnp.array([1.5, 1.0, -0.8, -0.6], dtype=jnp.float32),
+        edge_delay_steps=jnp.array([1, 2, 1, 2], dtype=jnp.int32),
+        I_ext_pA=jnp.full((n,), 2.0, dtype=jnp.float32),
+        record_v=True,
+    )
+    ref = simulate_lif_edge(lif_params, **kw)
+    got, c_got = _count_compiles(lambda: simulate_lif_edge(net_params, **kw))
+    _assert_outputs_equal(ref, got)
+    assert c_got == 0

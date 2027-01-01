@@ -260,7 +260,7 @@ def run_r06_brunel_2000(
         p = dataclasses.replace(p, tau_syn_ms=jnp.zeros((n_tot,), jnp.float64 if dtype_str == "float64" else jnp.float32))
         jdtype = jnp.float64 if dtype_str == "float64" else jnp.float32
         out = simulate_lif_edge(
-            p,
+            p.to_lif_params(),
             n_steps=n_steps,
             dt_ms=dt_ms,
             edge_pre=jnp.asarray(pre_a, jnp.int32),

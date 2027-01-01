@@ -2938,6 +2938,8 @@ def simulate_lif_edge(
 
     Raises ``ValueError`` naming the argument for every refused input.
     """
+    if isinstance(params, LIFNetworkParams):
+        params = params.to_lif_params()
     if isinstance(n_steps, (bool, np.bool_)) or not (isinstance(n_steps, (int, np.integer)) and n_steps >= 1):
         raise ValueError(f"n_steps must be a positive integer, got {n_steps!r}")
     _check_dt_ms(dt_ms)
