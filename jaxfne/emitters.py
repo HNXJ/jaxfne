@@ -6209,31 +6209,32 @@ def simulate_receptor_exponential_izhikevich(
     else:
         sched = drive_schedule.astype(jdtype)
 
-    def step(carry, xs_t):
-        """Documented public function `step`."""
-        sched_t, noise_t = xs_t
-        v, u, prev_spikes, syn_state = carry
-        edge_drive = weight * syn_state
-        syn = _segment_sum(edge_drive, post, n_neurons)
-        current_native = drive + sched_t + syn + noise_coef * noise_t
-        dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
-        v_next = v + dt * dv
-        u_next = u + dt * du
-
-        # Apply silence_mask
-        v_next = jnp.where(s_mask > 0.5, v_next, c)
-        spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
-        spikes = spikes_bool.astype(jdtype)
-
-        v_reset = jnp.where(spikes_bool, c, v_next)
-        u_reset = jnp.where(spikes_bool, u_next + d, u_next)
-        syn_next = syn_state * decay + spikes[pre]
-        source_proxy = _source_proxy_from_components(
-            current_native, spikes, source_scale, dtype=jdtype
-        )
-        return (v_reset, u_reset, spikes, syn_next), (v_reset, spikes, source_proxy)
-
-    final, (voltages, spikes, sources) = jax.lax.scan(step, init, xs=(sched, bulk_noise))
+    cfg = _ReceptorExpIzhScanConfig(
+        n_neurons=n_neurons,
+        n_steps=int(n_steps),
+        dtype=dtype,
+        has_custom_vq=params.v_lin is not None,
+    )
+    consts = _ReceptorExpIzhScanConsts(
+        a=a,
+        b=b,
+        v_lin=vq[0] if cfg.has_custom_vq else None,
+        v_const=vq[1] if cfg.has_custom_vq else None,
+        c=c,
+        d=d,
+        drive=drive,
+        source_scale=source_scale,
+        dt=dt,
+        noise_coef=noise_coef,
+        pre=pre,
+        post=post,
+        weight=weight,
+        decay=decay,
+        s_mask=s_mask,
+    )
+    final, (voltages, spikes, sources) = _run_receptor_exp_izh_scan(
+        cfg, consts, init, sched, bulk_noise
+    )
 
     final_state = {
         "v": final[0],
@@ -6243,6 +6244,80 @@ def simulate_receptor_exponential_izhikevich(
         "tau_per_edge": tau_per_edge,
     }
     return voltages, spikes, sources, final_state
+
+
+class _ReceptorExpIzhScanConfig(NamedTuple):
+    """Hashable static configuration for :func:`_run_receptor_exp_izh_scan`."""
+
+    n_neurons: int
+    n_steps: int
+    dtype: str
+    has_custom_vq: bool
+
+
+class _ReceptorExpIzhScanConsts(NamedTuple):
+    """Explicit traced array inputs for :func:`_run_receptor_exp_izh_scan`."""
+
+    a: jax.Array
+    b: jax.Array
+    v_lin: jax.Array | None
+    v_const: jax.Array | None
+    c: jax.Array
+    d: jax.Array
+    drive: jax.Array
+    source_scale: jax.Array
+    dt: jax.Array
+    noise_coef: jax.Array
+    pre: jax.Array
+    post: jax.Array
+    weight: jax.Array
+    decay: jax.Array
+    s_mask: jax.Array
+
+
+@partial(jax.jit, static_argnums=(0,))
+def _run_receptor_exp_izh_scan(
+    cfg: _ReceptorExpIzhScanConfig,
+    consts: _ReceptorExpIzhScanConsts,
+    init: tuple[jax.Array, jax.Array, jax.Array, jax.Array],
+    sched: jax.Array,
+    bulk_noise: jax.Array,
+) -> tuple[
+    tuple[jax.Array, jax.Array, jax.Array, jax.Array],
+    tuple[jax.Array, jax.Array, jax.Array],
+]:
+    """Hoisted scan kernel for :func:`simulate_receptor_exponential_izhikevich`."""
+    jdtype = _dtype_from_policy(cfg.dtype)
+    vq = (
+        (consts.v_lin, consts.v_const)
+        if cfg.has_custom_vq
+        else (IZH_V_LIN_STANDARD, IZH_V_CONST_STANDARD)
+    )
+
+    def step(carry, xs_t):
+        sched_t, noise_t = xs_t
+        v, u, prev_spikes, syn_state = carry
+        edge_drive = consts.weight * syn_state
+        syn = _segment_sum(edge_drive, consts.post, cfg.n_neurons)
+        current_native = consts.drive + sched_t + syn + consts.noise_coef * noise_t
+        dv, du = _izhikevich_dv_du(v, u, current_native, consts.a, consts.b, vq=vq)
+        v_next = v + consts.dt * dv
+        u_next = u + consts.dt * du
+
+        # Apply silence_mask
+        v_next = jnp.where(consts.s_mask > 0.5, v_next, consts.c)
+        spikes_bool = (v_next >= 30.0) & (consts.s_mask > 0.5)
+        spikes = spikes_bool.astype(jdtype)
+
+        v_reset = jnp.where(spikes_bool, consts.c, v_next)
+        u_reset = jnp.where(spikes_bool, u_next + consts.d, u_next)
+        syn_next = syn_state * consts.decay + spikes[consts.pre]
+        source_proxy = _source_proxy_from_components(
+            current_native, spikes, consts.source_scale, dtype=jdtype
+        )
+        return (v_reset, u_reset, spikes, syn_next), (v_reset, spikes, source_proxy)
+
+    return jax.lax.scan(step, init, xs=(sched, bulk_noise), length=cfg.n_steps)
 
 
 def simulate_dynamic_ei_coupling(
@@ -6291,6 +6366,7 @@ def simulate_dynamic_ei_coupling(
     drive = params.drive.astype(jdtype)
     source_scale = params.source_scale.astype(jdtype)
     dt = jnp.asarray(dt_ms, dtype=jdtype)
+    noise_coef = _noise_coef(None, dt_ms, jdtype)
 
     # Per-synapse exponential decay constants
     # syn_traces[0] = E neuron trace (used to compute E→I current)
@@ -6314,35 +6390,95 @@ def simulate_dynamic_ei_coupling(
         key,
     )
 
+    cfg = _DynamicEICouplingScanConfig(
+        n_steps=int(n_steps),
+        dtype=dtype,
+        has_custom_vq=params.v_lin is not None,
+    )
+    consts = _DynamicEICouplingScanConsts(
+        a=a,
+        b=b,
+        v_lin=vq[0] if cfg.has_custom_vq else None,
+        v_const=vq[1] if cfg.has_custom_vq else None,
+        c=c,
+        d=d,
+        drive=drive,
+        source_scale=source_scale,
+        dt=dt,
+        noise_coef=noise_coef,
+        decay=decay,
+        g_ei_scalar=g_ei_scalar,
+        g_ie_scalar=g_ie_scalar,
+    )
+    return _run_dynamic_ei_coupling_scan(cfg, consts, init)
+
+
+class _DynamicEICouplingScanConfig(NamedTuple):
+    """Hashable static configuration for :func:`_run_dynamic_ei_coupling_scan`."""
+
+    n_steps: int
+    dtype: str
+    has_custom_vq: bool
+
+
+class _DynamicEICouplingScanConsts(NamedTuple):
+    """Explicit traced array inputs for :func:`_run_dynamic_ei_coupling_scan`."""
+
+    a: jax.Array
+    b: jax.Array
+    v_lin: jax.Array | None
+    v_const: jax.Array | None
+    c: jax.Array
+    d: jax.Array
+    drive: jax.Array
+    source_scale: jax.Array
+    dt: jax.Array
+    noise_coef: jax.Array
+    decay: jax.Array
+    g_ei_scalar: jax.Array
+    g_ie_scalar: jax.Array
+
+
+@partial(jax.jit, static_argnums=(0,))
+def _run_dynamic_ei_coupling_scan(
+    cfg: _DynamicEICouplingScanConfig,
+    consts: _DynamicEICouplingScanConsts,
+    init: tuple[jax.Array, jax.Array, jax.Array, jax.Array, jax.Array],
+) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array]:
+    """Hoisted scan kernel for :func:`simulate_dynamic_ei_coupling`."""
+    jdtype = _dtype_from_policy(cfg.dtype)
+    vq = (
+        (consts.v_lin, consts.v_const)
+        if cfg.has_custom_vq
+        else (IZH_V_LIN_STANDARD, IZH_V_CONST_STANDARD)
+    )
+
     def step(carry, _):
-        """Documented public function `step`."""
         v, u, prev_spikes, syn_traces, rng = carry
         rng, noise_key = jax.random.split(rng)
-        noise = _noise_coef(None, dt_ms, jdtype) * jax.random.normal(noise_key, shape=v.shape).astype(
-            jdtype
-        )
+        noise = consts.noise_coef * jax.random.normal(noise_key, shape=v.shape).astype(jdtype)
 
         # Dynamic synaptic current from traces
         # E→I: positive current into neuron 1
         # I→E: negative current into neuron 0
-        syn_current_ei = g_ei_scalar * syn_traces[0]  # excitatory to I
-        syn_current_ie = -g_ie_scalar * syn_traces[1]  # inhibitory to E
+        syn_current_ei = consts.g_ei_scalar * syn_traces[0]  # excitatory to I
+        syn_current_ie = -consts.g_ie_scalar * syn_traces[1]  # inhibitory to E
         syn_currents = jnp.asarray([syn_current_ie, syn_current_ei], dtype=jdtype)
 
-        current_native = drive + syn_currents + noise
-        dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
-        v_next = v + dt * dv
-        u_next = u + dt * du
+        current_native = consts.drive + syn_currents + noise
+        dv, du = _izhikevich_dv_du(v, u, current_native, consts.a, consts.b, vq=vq)
+        v_next = v + consts.dt * dv
+        u_next = u + consts.dt * du
         spikes_bool = v_next >= 30.0
         spikes = spikes_bool.astype(jdtype)
-        v_reset = jnp.where(spikes_bool, c, v_next)
-        u_reset = jnp.where(spikes_bool, u_next + d, u_next)
+        v_reset = jnp.where(spikes_bool, consts.c, v_next)
+        u_reset = jnp.where(spikes_bool, u_next + consts.d, u_next)
 
         # Update synaptic traces (exponential decay + spike injection)
-        syn_traces_next = syn_traces * decay + spikes
+        syn_traces_next = syn_traces * consts.decay + spikes
 
         source_proxy = _source_proxy_from_components(
-            current_native, spikes, source_scale, dtype=jdtype
+            current_native, spikes, consts.source_scale, dtype=jdtype
         )
         return (v_reset, u_reset, spikes, syn_traces_next, rng), (
             v_reset,
@@ -6352,7 +6488,7 @@ def simulate_dynamic_ei_coupling(
         )
 
     _, (voltages, spikes, syn_currents, sources) = jax.lax.scan(
-        step, init, xs=None, length=int(n_steps)
+        step, init, xs=None, length=cfg.n_steps
     )
     return voltages, spikes, syn_currents, sources
 
