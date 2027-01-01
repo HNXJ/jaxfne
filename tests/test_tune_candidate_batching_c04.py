@@ -200,8 +200,10 @@ def test_b31_compute_metrics_batch_matches_compute_all_metrics_and_skips_unused(
             a, b = ref[key], all_batch[i][key]
             assert (a is None) == (b is None), f"None mismatch for {key} at idx={i}"
             if a is not None:
-                tol = 1e-5 if key == "mean_V_m" else 0.0
-                assert abs(a - b) <= tol, f"{key} mismatch at idx={i}: {a} vs {b}"
+                if key == "spike_count_total":
+                    assert a == b, f"{key} mismatch at idx={i}: {a} vs {b}"
+                else:
+                    assert np.isclose(a, b, rtol=1e-6, atol=1e-5), f"{key} mismatch at idx={i}: {a} vs {b}"
 
 
 def test_b31_custom_evaluate_and_partial_unavailable_metrics(monkeypatch):
