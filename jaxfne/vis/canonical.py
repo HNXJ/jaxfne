@@ -39,6 +39,29 @@ def _check_backend(backend: str) -> None:
         raise ValueError(f"backend must be one of {_BACKENDS}, got {backend!r}")
 
 
+def _is_secondary_or_colorbar_ax(ax: Any) -> bool:
+    """Return True for colorbar or twinx/twiny secondary axes."""
+    if getattr(ax, "get_label", lambda: "")() == "<colorbar>":
+        return True
+    if getattr(ax, "_colorbar", None) is not None:
+        return True
+    if hasattr(ax, "yaxis") and getattr(ax.yaxis, "get_label_position", lambda: "left")() == "right":
+        return True
+    if hasattr(ax, "xaxis") and getattr(ax.xaxis, "get_label_position", lambda: "bottom")() == "top":
+        return True
+    return False
+
+
+def _normalize_colors(colors: Optional[Sequence[str]]) -> Optional[list[str]]:
+    if colors is None:
+        return None
+    if isinstance(colors, str):
+        return [colors]
+    if isinstance(colors, (bytes, bytearray)):
+        raise ValueError(f"colors must be a sequence of color strings, got {colors!r}")
+    return list(colors)
+
+
 def _apply_layout(
     fig: Any,
     backend: str,
@@ -60,6 +83,7 @@ def _apply_layout(
     """
     if fig is None:
         return fig
+    color_list = _normalize_colors(colors)
     if backend == "plotly":
         layout_kwargs: dict = {"showlegend": legend}
         if title is not None:
@@ -73,13 +97,14 @@ def _apply_layout(
             fig.update_xaxes(title_text=xlabel)
         if ylabel is not None:
             fig.update_yaxes(title_text=ylabel)
-        if colors:
+        if color_list:
             try:
-                fig.update_traces(marker=dict(color=colors[0]) if len(colors) == 1 else None)
+                fig.update_traces(
+                    marker=dict(color=color_list[0]) if len(color_list) == 1 else None
+                )
                 for i, trace in enumerate(fig.data):
-                    trace.update(
-                        marker_color=colors[i % len(colors)], line_color=colors[i % len(colors)]
-                    )
+                    c = color_list[i % len(color_list)]
+                    trace.update(marker_color=c, line_color=c)
             except Exception:
                 pass
         return fig
@@ -88,20 +113,25 @@ def _apply_layout(
     if title is not None and axes:
         fig.suptitle(title)
     for ax in axes:
+        if _is_secondary_or_colorbar_ax(ax):
+            continue
         if xlabel is not None:
             ax.set_xlabel(xlabel)
         if ylabel is not None:
             ax.set_ylabel(ylabel)
-        if colors:
+        if color_list:
             for i, line in enumerate(ax.get_lines()):
-                line.set_color(colors[i % len(colors)])
+                line.set_color(color_list[i % len(color_list)])
         if legend and ax.get_legend_handles_labels()[0]:
             ax.legend()
         elif not legend and ax.get_legend() is not None:
             ax.get_legend().remove()
     if width is not None or height is not None:
         w, h = fig.get_size_inches()
-        fig.set_size_inches(width / 100.0 if width else w, height / 100.0 if height else h)
+        fig.set_size_inches(
+            width / 100.0 if width is not None else w,
+            height / 100.0 if height is not None else h,
+        )
     return fig
 
 
@@ -156,8 +186,8 @@ def plot_raster(
     *,
     backend: str = "plotly",
     title: Optional[str] = None,
-    xlabel: Optional[str] = "Time (ms)",
-    ylabel: Optional[str] = "Neuron index",
+    xlabel: Optional[str] = None,
+    ylabel: Optional[str] = None,
     legend: bool = True,
     colors: Optional[Sequence[str]] = None,
     width: Optional[int] = None,
@@ -201,8 +231,8 @@ def plot_population_rate(
     *,
     backend: str = "plotly",
     title: Optional[str] = None,
-    xlabel: Optional[str] = "Time (ms)",
-    ylabel: Optional[str] = "Rate (Hz)",
+    xlabel: Optional[str] = None,
+    ylabel: Optional[str] = None,
     legend: bool = True,
     colors: Optional[Sequence[str]] = None,
     width: Optional[int] = None,
@@ -245,8 +275,8 @@ def plot_membrane_potentials(
     *,
     backend: str = "plotly",
     title: Optional[str] = None,
-    xlabel: Optional[str] = "Time (ms)",
-    ylabel: Optional[str] = "V_m proxy (mV)",
+    xlabel: Optional[str] = None,
+    ylabel: Optional[str] = None,
     legend: bool = True,
     colors: Optional[Sequence[str]] = None,
     width: Optional[int] = None,
@@ -281,8 +311,8 @@ def plot_lfp(
     *,
     backend: str = "plotly",
     title: Optional[str] = None,
-    xlabel: Optional[str] = "Time (ms)",
-    ylabel: Optional[str] = "Depth (stacked, proxy units)",
+    xlabel: Optional[str] = None,
+    ylabel: Optional[str] = None,
     legend: bool = True,
     colors: Optional[Sequence[str]] = None,
     width: Optional[int] = None,
@@ -317,8 +347,8 @@ def plot_csd(
     *,
     backend: str = "plotly",
     title: Optional[str] = None,
-    xlabel: Optional[str] = "Time (ms)",
-    ylabel: Optional[str] = "Contact (depth)",
+    xlabel: Optional[str] = None,
+    ylabel: Optional[str] = None,
     legend: bool = True,
     colors: Optional[Sequence[str]] = None,
     width: Optional[int] = None,
@@ -353,8 +383,8 @@ def plot_psd(
     *,
     backend: str = "plotly",
     title: Optional[str] = None,
-    xlabel: Optional[str] = "Frequency (Hz)",
-    ylabel: Optional[str] = "Power (proxy)",
+    xlabel: Optional[str] = None,
+    ylabel: Optional[str] = None,
     legend: bool = True,
     colors: Optional[Sequence[str]] = None,
     width: Optional[int] = None,
@@ -389,8 +419,8 @@ def plot_spectrogram(
     *,
     backend: str = "plotly",
     title: Optional[str] = None,
-    xlabel: Optional[str] = "Time (ms)",
-    ylabel: Optional[str] = "Frequency (Hz)",
+    xlabel: Optional[str] = None,
+    ylabel: Optional[str] = None,
     legend: bool = True,
     colors: Optional[Sequence[str]] = None,
     width: Optional[int] = None,
@@ -425,8 +455,8 @@ def plot_band_power(
     *,
     backend: str = "plotly",
     title: Optional[str] = None,
-    xlabel: Optional[str] = "Depth (mm / contact order)",
-    ylabel: Optional[str] = "Mean in-band power (proxy a.u.)",
+    xlabel: Optional[str] = None,
+    ylabel: Optional[str] = None,
     legend: bool = True,
     colors: Optional[Sequence[str]] = None,
     width: Optional[int] = None,
@@ -466,8 +496,8 @@ def plot_depth_profile(
     *,
     backend: str = "plotly",
     title: Optional[str] = None,
-    xlabel: Optional[str] = "Relative power",
-    ylabel: Optional[str] = "Depth (contact index)",
+    xlabel: Optional[str] = None,
+    ylabel: Optional[str] = None,
     legend: bool = True,
     colors: Optional[Sequence[str]] = None,
     width: Optional[int] = None,
@@ -522,8 +552,8 @@ def plot_connectivity(
     *,
     backend: str = "plotly",
     title: Optional[str] = None,
-    xlabel: Optional[str] = "Sending neuron",
-    ylabel: Optional[str] = "Receiving neuron",
+    xlabel: Optional[str] = None,
+    ylabel: Optional[str] = None,
     legend: bool = True,
     colors: Optional[Sequence[str]] = None,
     width: Optional[int] = None,
@@ -558,8 +588,8 @@ def plot_objective_history(
     *,
     backend: str = "plotly",
     title: Optional[str] = None,
-    xlabel: Optional[str] = "Iteration",
-    ylabel: Optional[str] = "Objective value",
+    xlabel: Optional[str] = None,
+    ylabel: Optional[str] = None,
     legend: bool = True,
     colors: Optional[Sequence[str]] = None,
     width: Optional[int] = None,

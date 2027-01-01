@@ -13,11 +13,12 @@ weight traces), not physical measurements or biological mechanism claims.
 """
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import numpy as np
 
-from .core import prepare_static_plot_matrix
+from .core import _safe_scale, prepare_static_plot_matrix
 
 
 # ---------------------------------------------------------------------------
@@ -310,7 +311,7 @@ def lfp_traces_stacked_by_depth(
     order = np.argsort(depths_np)
 
     fig, ax = plt.subplots(figsize=(10, 12))
-    scale = np.nanstd(lfp_np) or 1.0
+    scale = _safe_scale(lfp_np)
     for rank, ci in enumerate(order):
         ax.plot(time_np, lfp_np[:, ci] / scale + rank, lw=0.6, color="C0")
     ax.set_yticks(range(len(order)))
@@ -422,7 +423,7 @@ def etude2_extended_panel_grid(
     lfp_win_np = np.asarray(prepare_static_plot_matrix(lfp_win))
     depths_np = np.asarray(prepare_static_plot_matrix(contact_depths))
     order = np.argsort(depths_np)
-    scale = np.nanstd(lfp_win_np) or 1.0
+    scale = _safe_scale(lfp_win_np)
     for rank, ci in enumerate(order):
         axD.plot(time_win_np, lfp_win_np[:, ci] / scale + rank, lw=0.5, color="#4fc3f7")
     axD.set_yticks(range(len(order)))
@@ -508,9 +509,15 @@ def voltage_trace_with_spikes_by_celltype(
         spike_times = time_np[s_np > 0.5]
         ax.plot(spike_times, np.ones_like(spike_times) * 35.0, "|", color="red", markersize=12, markeredgewidth=2, label="Spikes")
         ax.set_ylabel("Voltage (mV)", fontsize=11)
+        spike_count = int(p["spike_count"])
+        duration_ms = float(time_np[-1] - time_np[0]) if time_np.size >= 2 else 0.0
+        if math.isfinite(duration_ms) and duration_ms > 0.0:
+            rate_str = f" ({spike_count / (duration_ms / 1000.0):.1f} Hz)"
+        else:
+            rate_str = ""
         ax.set_title(
             f"{cell_type} Neuron (Drive = {p['drive']:.3f}, Noise = {p['noise']:.3f}) | "
-            f"Spikes: {int(p['spike_count'])} (5.0 Hz)",
+            f"Spikes: {spike_count}{rate_str}",
             fontsize=12, fontweight="bold", pad=5,
         )
         ax.grid(True, linestyle="--", alpha=0.5)

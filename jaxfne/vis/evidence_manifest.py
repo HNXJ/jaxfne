@@ -13,10 +13,25 @@ from pathlib import Path
 from jaxfne.io import sha256_file
 
 _MANIFEST_SCHEMA = "jaxfne.evidence_figure_manifest.v0.1.0"
+_RESERVED_MANIFEST_KEYS = frozenset(
+    {
+        "schema_version",
+        "figure_id",
+        "title",
+        "output_path",
+        "sha256",
+        "generated_at_utc",
+        "jaxfne_version",
+        "repo_sha",
+        "truth_gates",
+        "source_files",
+        "physical_amplitude_calibrated",
+    }
+)
 
 
 def repo_root() -> Path:
-    """Repository root (parent of ``scripts/``)."""
+    """Repository root (parent of ``jaxfne/``)."""
     return Path(__file__).resolve().parent.parent.parent
 
 
@@ -36,17 +51,31 @@ def repo_sha() -> str:
 
 
 def jaxfne_version() -> str:
-    """Installed jaxfne version, or pyproject.toml fallback."""
+    """Installed jaxfne version, or pyproject.toml project.version fallback."""
     try:
         import jaxfne as jtfne
 
-        return str(getattr(jtfne, "__version__", "unknown"))
+        version = getattr(jtfne, "__version__", None)
+        if version:
+            return str(version)
     except Exception:
-        content = (repo_root() / "pyproject.toml").read_text(encoding="utf-8")
-        for line in content.splitlines():
-            if line.strip().startswith("version"):
-                return line.split("=", 1)[1].strip().strip('"')
-        return "unknown"
+        pass
+    try:
+        from importlib.metadata import version as _pkg_version
+
+        return _pkg_version("jaxfne")
+    except Exception:
+        pass
+    try:
+        import tomllib
+
+        data = tomllib.loads((repo_root() / "pyproject.toml").read_text(encoding="utf-8"))
+        project = data.get("project", {})
+        if isinstance(project, dict) and "version" in project:
+            return str(project["version"])
+    except Exception:
+        pass
+    return "unknown"
 
 
 def utc_now_iso() -> str:
@@ -118,11 +147,16 @@ def save_figure_manifest(
             raise FileNotFoundError(f"Source file not found: {src}")
 
     sha = sha256_file(output_path)
+    resolved_output = output_path.resolve()
+    try:
+        output_path_str = str(resolved_output.relative_to(root.resolve()))
+    except ValueError:
+        output_path_str = str(resolved_output)
     manifest: dict = {
         "schema_version": _MANIFEST_SCHEMA,
         "figure_id": figure_id,
         "title": title,
-        "output_path": str(output_path.relative_to(root)),
+        "output_path": output_path_str,
         "sha256": sha,
         "generated_at_utc": utc_now_iso(),
         "jaxfne_version": jaxfne_version(),
@@ -132,6 +166,11 @@ def save_figure_manifest(
         "physical_amplitude_calibrated": False,
     }
     if extra:
+        collisions = sorted(_RESERVED_MANIFEST_KEYS & set(extra.keys()))
+        if collisions:
+            raise ValueError(
+                f"extra cannot overwrite reserved manifest key(s): {collisions}"
+            )
         manifest.update(extra)
 
     manifest_path = manifest_path_for(output_path)
