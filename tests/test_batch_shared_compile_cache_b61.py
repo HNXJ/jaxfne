@@ -735,3 +735,72 @@ def test_simulate_batch_per_edge_delays_compile_and_separate_keys():
     ]
     assert len(shared) == 2
     assert out_a["V_m"].shape == out_b["V_m"].shape
+
+
+def test_simulate_adex_seed_batch_zero_delay_shared_cache_across_models():
+    """AdEx models with delay-0 edges (intra_step_rounds / edge0_weight_nS) share one compile."""
+    cfg = (
+        jtfne.Configuration()
+        .network(name="adex_delay0_batch", n=8, cell_types={"E": 0.5, "PV": 0.5})
+        .emitter(family="adex", adex_decay="exp")
+        .runtime(seed=0)
+        .mechanisms(name="AMPA", kind="receptor", params={"tau_ms": 5.0, "reversal_mV": 0.0})
+        .connections(
+            name="ee0",
+            source={"cell_type": "E"},
+            target={"cell_type": "E"},
+            mechanism="AMPA",
+            weight=0.5,
+            probability=1.0,
+            delay_ms=0.0,
+            intra_step_rounds=2,
+        )
+    )
+    base = jtfne.construct(cfg)
+    em_base = base.params["emitter"]
+    st_base = base.static["adex"]
+    w_base = np.asarray(st_base["weight_nS"], dtype=np.float64)
+    models: list[Model] = []
+    for idx in range(2):
+        st_mod = {
+            **st_base,
+            "weight_nS": (w_base * (1.0 + 3.0 * idx)).copy(),
+            "triple_drive_pA": (
+                np.linspace(550.0, 750.0, 8, dtype=np.float64) + 120.0 * idx
+            ).copy(),
+        }
+        em_mod = em_base._replace(
+            C_pF=em_base.C_pF + jnp.asarray(10.0 * idx, dtype=em_base.C_pF.dtype),
+        )
+        models.append(
+            Model(
+                cfg=base.cfg,
+                params={**base.params, "emitter": em_mod},
+                static={**base.static, "adex": st_mod},
+            )
+        )
+    rt = jtfne.RuntimeConfig(
+        jit=True, vmap=False, recurrent_backend="edge_list", recompilation_guard="exception"
+    )
+    sim = jtfne.Simulation(duration_ms=5.0, dt_ms=0.1, seed=0, runtime=rt)
+    compilation_registry.reset()
+    compilation_registry.set_mode("exception")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        outs = [simulate_adex_seed_batch(m, sim, [1, 2]) for m in models]
+
+    assert _compiled_elsewhere_warnings(caught) == []
+    shared = [
+        k
+        for k in _SHARED_COMPILED_CACHE
+        if isinstance(k, tuple) and k and k[0] == "simulate_adex_seed_batch"
+    ]
+    assert len(shared) == 1
+    assert not np.array_equal(np.asarray(outs[0]["V_m"]), np.asarray(outs[1]["V_m"]))
+
+    for out, m in zip(outs, models):
+        ref = m.simulate(sim)
+        np.testing.assert_allclose(
+            np.asarray(out["V_m"][0]), np.asarray(ref.V_m), rtol=1e-4, atol=1e-4
+        )
+        np.testing.assert_array_equal(np.asarray(out["spikes"][0]), np.asarray(ref.spikes))

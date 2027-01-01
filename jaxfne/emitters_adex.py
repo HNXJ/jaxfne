@@ -852,7 +852,14 @@ def _check_zero_delay_edges(N, R, given):
     if missing:
         return None
     arrs = {}
+    weight_is_tracer = isinstance(given["edge0_weight_nS"], jax.core.Tracer)
     for k in _EDGE0_ARGS:
+        if k == "edge0_weight_nS" and weight_is_tracer:
+            w = given[k]
+            if len(w.shape) != 1:
+                raise ValueError(f"{k} must be one-dimensional, got shape {w.shape}")
+            arrs[k] = w
+            continue
         a = np.asarray(given[k])
         if a.ndim != 1:
             raise ValueError(f"{k} must be one-dimensional, got shape {a.shape}")
@@ -876,9 +883,12 @@ def _check_zero_delay_edges(N, R, given):
         raise ValueError(f"edge0_post must index cells in [0, {N}); got min {post.min()}, max {post.max()}")
     if rec.size and (rec.min() < 0 or rec.max() >= R):
         raise ValueError(f"edge0_receptor must index receptors in [0, {R}); got min {rec.min()}, max {rec.max()}")
-    weight = arrs["edge0_weight_nS"].astype(np.float64)
-    if weight.size and not bool(np.all(np.isfinite(weight))):
-        raise ValueError("edge0_weight_nS must hold finite values")
+    if weight_is_tracer:
+        weight = arrs["edge0_weight_nS"]
+    else:
+        weight = arrs["edge0_weight_nS"].astype(np.float64)
+        if weight.size and not bool(np.all(np.isfinite(weight))):
+            raise ValueError("edge0_weight_nS must hold finite values")
     return {
         "pre": pre,
         "post": post,
@@ -2255,7 +2265,10 @@ def simulate_adex(
         assert zero is not None
         pre0_j = jnp.asarray(zero["pre"], jnp.int32)
         seg0_j = jnp.asarray(zero["post"] * R + zero["receptor"], jnp.int32)
-        absw0_j = jnp.asarray(np.abs(zero["weight"]), dtype)
+        if isinstance(zero["weight"], jax.core.Tracer):
+            absw0_j = jnp.abs(jnp.asarray(zero["weight"], dtype))
+        else:
+            absw0_j = jnp.asarray(np.abs(zero["weight"]), dtype)
         has_out0_j = jnp.asarray(np.bincount(zero["pre"], minlength=N) > 0)
     decay_r = np.exp(-dt_ms / tau) if decay == "exp" else 1.0 - dt_ms / tau
     decay_j = jnp.asarray(decay_r, dtype)
@@ -2575,16 +2588,17 @@ def simulate_adex(
     if has_zero:
         result["fixed_point_unresolved"] = ys[2] if record_v else ys[1]
         result["fixed_point_rounds"] = ys[3] if record_v else ys[2]
-        _unres_h = np.asarray(
-            result["fixed_point_unresolved"], dtype=np.int64
-        ).reshape(-1)
-        _n_unres = int(_unres_h.sum())
-        if _n_unres:
-            raise ValueError(
-                f"intra-step fixed point reached its cap intra_step_rounds={n_rounds} "
-                f"with {_n_unres} undelivered same-step spikes, "
-                f"first at step {int(np.argmax(_unres_h > 0))}; raise intra_step_rounds"
-            )
+        if not isinstance(result["fixed_point_unresolved"], jax.core.Tracer):
+            _unres_h = np.asarray(
+                result["fixed_point_unresolved"], dtype=np.int64
+            ).reshape(-1)
+            _n_unres = int(_unres_h.sum())
+            if _n_unres:
+                raise ValueError(
+                    f"intra-step fixed point reached its cap intra_step_rounds={n_rounds} "
+                    f"with {_n_unres} undelivered same-step spikes, "
+                    f"first at step {int(np.argmax(_unres_h > 0))}; raise intra_step_rounds"
+                )
     return result
 
 

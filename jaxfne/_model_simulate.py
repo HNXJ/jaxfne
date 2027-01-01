@@ -5717,6 +5717,19 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
         recompilation_guard=getattr(runtime_cfg, "recompilation_guard", "warning"),
         guard_dims=(len(seed_list), _n_edges, _n_neurons, _n_steps_i),
     )
+    if "edge0_pre" in kernel_kwargs:
+        _unres = _np_host.asarray(
+            batched["fixed_point_unresolved"], dtype=_np_host.int64
+        )
+        _n_unres = int(_unres.sum())
+        if _n_unres:
+            _first_step = int(_np_host.argmax(_unres.sum(axis=0) > 0))
+            raise ValueError(
+                "intra-step fixed point reached its cap intra_step_rounds="
+                f"{int(kernel_kwargs['intra_step_rounds'])} "
+                f"with {_n_unres} undelivered same-step spikes, "
+                f"first at step {_first_step}; raise intra_step_rounds"
+            )
     return {
         "spikes": batched["spikes"],
         "V_m": _storage(batched["V_mV"], runtime_cfg),
