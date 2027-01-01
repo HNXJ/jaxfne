@@ -38,7 +38,7 @@ Provenance is additive: `tensor.provenance["genome_sha256"]` == `genome_rules_ha
 
 The developed column in 3-D: 1000 neurons and a sample of 800 realized edges, split by presynaptic cell-type name, `E*` types vs the rest (toggle each group in the legend). [Open full page](https://hnxj.github.io/jaxfne/figures/column_network/column_network.html).
 
-Next: inspect the realized tensor before any simulation.
+Next: [03 — Inspect](03_inspect_tensor.md) — inspect the realized tensor before any simulation.
 
 ## Interactive atlas (dark)
 

@@ -53,7 +53,7 @@ and runtime keys are distinct (`K_D ≠ K_S`; see the [PseudoGenome guide](../gu
 | [**05**](extend/05_observe_fields.md) | observe | Fields and probes | LFP/CSD/EEG/MEG/PSD on the frozen `X,Q`; `K_a≠K_b ⇒ Y_a≠Y_b` | `model, signals` |
 | [**06**](extend/06_add_state.md) | add state | H / RBS | `PlasticParams.H` → `h_state`, `with_hdp_initial_state`, checkpoint/restore | `tensor, model` |
 | [**07**](extend/07_add_dynamics.md) | add dynamics | HDP | `enable_hdp` (`DEFAULT_HDP` vs `DESYNC`), `H_trace/w_trace`, `K_HDP/K_ctrl/K_w_ctrl` | `model` |
-| [**08**](extend/08_compare_nulls.md) | compare | Nulls, lesions | shuffled, `LESION_SPEC`, multi-area 3000n via `merge_neuronal_tensors`, `kappa` | all |
+| [**08**](extend/08_compare_nulls.md) | compare | Nulls, lesions | shuffled, `with_emitter_parameters` lesions (`LESION_SPEC` is archived-notebook local), multi-area 2000n via `merge_neuronal_tensors`, `kappa` | all |
 
 The step table with receipts is audited in `artifacts/audit/reviews/tutorial_cumulative_audit.md`.
 The fluent `Configuration` builder is the other on-ramp; both converge on

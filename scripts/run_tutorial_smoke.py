@@ -186,8 +186,67 @@ class TutorialSmokeRunner:
 
         return all_ok
 
+    _RELATIVE_LINK_EXTS = frozenset(
+        {".md", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"}
+    )
+    _FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})")
+    _INLINE_CODE_RE = re.compile(r"(`+)(?!`)(.*?)(?<!`)\1(?!`)")
+    _MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+    _URL_SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+
+    @classmethod
+    def _strip_code_spans_and_fences(cls, text: str) -> str:
+        """Remove fenced code blocks and inline code spans before link scanning."""
+        lines: list[str] = []
+        fence_char: str | None = None
+        fence_len = 0
+        for line in text.splitlines():
+            m = cls._FENCE_OPEN_RE.match(line)
+            if fence_char is None:
+                if m:
+                    fence_char = m.group(1)[0]
+                    fence_len = len(m.group(1))
+                    continue
+                lines.append(line)
+            elif m and m.group(1)[0] == fence_char and len(m.group(1)) >= fence_len:
+                if not line[m.end() :].strip():
+                    fence_char = None
+                    fence_len = 0
+        prose = "\n".join(lines)
+        return cls._INLINE_CODE_RE.sub("", prose)
+
+    @classmethod
+    def _iter_relative_doc_links(cls, content: str):
+        """Yield relative .md and image targets from markdown outside code."""
+        prose = cls._strip_code_spans_and_fences(content)
+        for match in cls._MD_LINK_RE.finditer(prose):
+            raw = match.group(1).strip()
+            if not raw:
+                continue
+            if raw.startswith("<"):
+                end = raw.find(">")
+                if end == -1:
+                    continue
+                target = raw[1:end].strip()
+            else:
+                target = raw.split()[0]
+            if (
+                not target
+                or target.startswith("#")
+                or target.startswith("?")
+                or target.startswith("//")
+                or target.startswith("/")
+                or cls._URL_SCHEME_RE.match(target)
+            ):
+                continue
+            clean = target.split("#", 1)[0].split("?", 1)[0]
+            if not clean:
+                continue
+            if Path(clean).suffix.lower() in cls._RELATIVE_LINK_EXTS:
+                yield clean
+
     def check_docs_links(self, skip: bool = False) -> bool:
-        """Check tutorial documentation for broken links to examples/notebooks."""
+        """Check tutorial documentation for broken links to examples/notebooks/docs."""
         if skip:
             self.report["docs"]["skipped"] = ["tutorial markdown links"]
             return True
@@ -195,10 +254,11 @@ class TutorialSmokeRunner:
         docs_dir = self.repo_root / "docs" / "tutorials"
         all_ok = True
 
-        for md_file in docs_dir.glob("*.md"):
+        for md_file in sorted(docs_dir.rglob("*.md")):
             if md_file.name == "notebook_standard.md":
                 continue
 
+            rel_md = md_file.relative_to(docs_dir).as_posix()
             content = md_file.read_text(encoding="utf-8")
 
             # Look for example and notebook references
@@ -207,7 +267,7 @@ class TutorialSmokeRunner:
                 path = self.repo_root / "examples" / ref
                 if not path.exists():
                     self.report["docs"]["errors"].append(
-                        f"{md_file.name}: broken link to examples/{ref}"
+                        f"{rel_md}: broken link to examples/{ref}"
                     )
                     all_ok = False
 
@@ -216,7 +276,15 @@ class TutorialSmokeRunner:
                 path = self.repo_root / "artifacts/legacy" / "notebooks" / ref
                 if not path.exists():
                     self.report["docs"]["errors"].append(
-                        f"{md_file.name}: broken link to artifacts/legacy/notebooks/{ref}"
+                        f"{rel_md}: broken link to artifacts/legacy/notebooks/{ref}"
+                    )
+                    all_ok = False
+
+            # Look for relative markdown links (.md and image assets)
+            for target in self._iter_relative_doc_links(content):
+                if not (md_file.parent / target).exists():
+                    self.report["docs"]["errors"].append(
+                        f"{rel_md}: broken relative link to {target}"
                     )
                     all_ok = False
 

@@ -43,6 +43,65 @@ def test_tutorial_smoke_check_docs_catches_notebook_link(tmp_path):
     assert any("99_missing_tutorial.ipynb" in e for e in runner.report["docs"]["errors"])
 
 
+def test_tutorial_smoke_check_docs_catches_broken_relative_links_in_subdir(tmp_path):
+    mod = _load("run_tutorial_smoke_t5", "scripts/run_tutorial_smoke.py")
+    ext_dir = tmp_path / "docs" / "tutorials" / "extend"
+    ext_dir.mkdir(parents=True)
+    (ext_dir / "broken.md").write_text(
+        "See [next](missing_page.md) and ![fig](../../assets/missing.png#only-light).\n",
+        encoding="utf-8",
+    )
+    runner = mod.TutorialSmokeRunner(tmp_path)
+    ok = runner.check_docs_links()
+    errors = runner.report["docs"]["errors"]
+    assert ok is False
+    assert any("extend/broken.md" in e and "missing_page.md" in e for e in errors)
+    assert any("extend/broken.md" in e and "../../assets/missing.png" in e for e in errors)
+
+
+def test_tutorial_smoke_check_docs_ignores_fences_anchors_and_external_urls(tmp_path):
+    mod = _load("run_tutorial_smoke_t6", "scripts/run_tutorial_smoke.py")
+    ext_dir = tmp_path / "docs" / "tutorials" / "extend"
+    ext_dir.mkdir(parents=True)
+    assets_dir = tmp_path / "docs" / "assets"
+    assets_dir.mkdir(parents=True)
+    (ext_dir / "target.md").write_text("# Target\n", encoding="utf-8")
+    (assets_dir / "plot.png").write_bytes(b"png")
+    (ext_dir / "valid.md").write_text(
+        "\n".join(
+            [
+                "Valid [page](target.md#sec) and ![plot](../../assets/plot.png#only-light).",
+                "Ignore [anchor](#top), [web](https://example.com/nope.md), [mail](mailto:user@example.com).",
+                "Ignore inline `[code](not_checked.md)`.",
+                "```markdown",
+                "[fenced](also_not_checked.md)",
+                "![fenced](../../assets/not_checked.png)",
+                "```",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    runner = mod.TutorialSmokeRunner(tmp_path)
+    ok = runner.check_docs_links()
+    assert ok is True
+    assert runner.report["docs"]["errors"] == []
+
+
+def test_tutorial_smoke_check_docs_catches_example_ref_in_subdir(tmp_path):
+    mod = _load("run_tutorial_smoke_t7", "scripts/run_tutorial_smoke.py")
+    con_dir = tmp_path / "docs" / "tutorials" / "construct"
+    con_dir.mkdir(parents=True)
+    (con_dir / "step.md").write_text(
+        "Run examples/99_missing_step.py.\n",
+        encoding="utf-8",
+    )
+    runner = mod.TutorialSmokeRunner(tmp_path)
+    ok = runner.check_docs_links()
+    assert ok is False
+    assert any("99_missing_step.py" in e for e in runner.report["docs"]["errors"])
+
+
 def test_tutorial_smoke_check_examples_globs_all_py(tmp_path):
     mod = _load("run_tutorial_smoke_t2", "scripts/run_tutorial_smoke.py")
     ex_dir = tmp_path / "examples"

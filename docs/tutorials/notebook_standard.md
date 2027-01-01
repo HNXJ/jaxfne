@@ -84,7 +84,7 @@ Every tutorial notebook **should** follow this structure:
 
 ## Template
 
-See `tutorials/templates/jaxfne_notebook_template.ipynb` for a minimal working template.
+See `artifacts/tutorials/templates/jaxfne_notebook_template.ipynb` for a minimal working template.
 
 ## Validation
 
@@ -110,13 +110,18 @@ Before pushing a notebook:
 
 ## Example Notebooks
 
-The tutorial stack is:
+Legacy notebooks present under `artifacts/legacy/notebooks/`:
 
-1. **01_single_neuron_multimodal**: Single Izhikevich neuron with spikes, voltage, LFP-proxy
-2. **02_two_neuron_ei**: Excitatory-inhibitory pair, recurrent coupling
-3. **03_network_100_ei**: Balanced network (100 neurons), population dynamics
+1. **01_single_neuron_multimodal** (`01_single_neuron_multimodal.ipynb`): Single Izhikevich neuron with spikes, voltage, LFP-proxy
+2. **02_two_neuron_ei_multimodal** (`02_two_neuron_ei_multimodal.ipynb`): Excitatory-inhibitory pair, recurrent coupling
+3. **03_network_100_ei_multimodal** (`03_network_100_ei_multimodal.ipynb`): Balanced network (100 neurons), population dynamics
+
+Earlier stack entries without notebooks under `artifacts/legacy/notebooks/` (superseded by the cumulative track in [Tutorials Overview](index.md)):
+
 4. **04_v1_column**: Laminar V1 column (six layers), depth-specific readouts
 5. **05_v1_pfc_dual_column**: Two-column cross-area model, trial-chained HDP carryover
+
+Also under `artifacts/legacy/notebooks/`: `00_template_colab.ipynb` and `v030/` (`v0301_single_izhikevich_neuron.ipynb`, `v0302_single_neuron_parameter_sweep.ipynb`).
 
 Each notebook teaches a progressively more complex workflow using the same source-to-field/readout model.
 

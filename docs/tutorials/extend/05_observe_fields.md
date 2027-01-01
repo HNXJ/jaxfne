@@ -10,14 +10,14 @@ import jaxfne as jtfne, numpy as np
 from jaxfne.fields import project_laminar_sources
 
 # field proxy (density-preserving Gaussian kernel, not PDE-solved)
-lfp = signals.get("lfp_proxy")  # (2000, n_contacts)
+lfp = signals.get("lfp_proxy")  # (2000, 16)  — (T, n_contacts)
 csd = signals.get("csd_proxy")
 
 # or explicitly on frozen Q:
 # Y = project_laminar_sources(Q, positions, n_contacts=16, width=0.10)
 
 # spectra on burn-in-trimmed traces
-psd = jtfne.spectrolaminar_psd_jax(lfp, dt_ms=0.5)
+psd = jtfne.spectrolaminar_psd_jax(lfp[None, ...], fs=2000.0)  # (96, 16); fs = 1000.0 / dt_ms
 kappa = jtfne.kappa_synchrony(np.asarray(signals.get("spikes")), dt_ms=0.5)
 print(f"kappa={kappa:.3f}")  # expect ≈0 (async-irregular)
 ```
