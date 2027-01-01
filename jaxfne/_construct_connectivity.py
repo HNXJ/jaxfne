@@ -43,9 +43,18 @@ def _interarea_layer_set(name: str) -> set[str]:
     return set(superficial) if name in superficial else {name}
 
 
+def _is_bool_scalar(value: Any) -> bool:
+    """True for Python bool, NumPy bool_, or 0-D boolean arrays (including jnp.bool_)."""
+    import numpy as _np
+
+    return isinstance(value, (bool, _np.bool_)) or (
+        getattr(value, "ndim", None) == 0 and getattr(value, "dtype", None) == _np.dtype(bool)
+    )
+
+
 def _require_nonneg_int_seed(value: Any, label: str) -> int:
     """Validate a seed is a non-bool integer >= 0."""
-    if isinstance(value, bool) or not isinstance(value, numbers.Integral):
+    if _is_bool_scalar(value) or not isinstance(value, numbers.Integral):
         raise ValueError(f"{label} must be a non-negative integer; got {value!r}")
     seed = int(value)
     if seed < 0:
@@ -55,11 +64,13 @@ def _require_nonneg_int_seed(value: Any, label: str) -> int:
 
 def _require_finite_prob(value: Any, label: str) -> float:
     """Validate a probability is a finite non-bool real number in [0, 1]."""
-    if isinstance(value, bool) or isinstance(value, numbers.Complex) and not isinstance(value, numbers.Real):
+    if _is_bool_scalar(value) or (
+        isinstance(value, numbers.Complex) and not isinstance(value, numbers.Real)
+    ):
         raise ValueError(f"{label} must be a real number in [0, 1]; got {value!r}")
     try:
         p = float(value)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{label} must be a real number in [0, 1]; got {value!r}") from exc
     if not math.isfinite(p) or p < 0.0 or p > 1.0:
         raise ValueError(f"{label} must be finite and in [0, 1]; got {value!r}")
@@ -68,11 +79,13 @@ def _require_finite_prob(value: Any, label: str) -> float:
 
 def _require_finite_real(value: Any, label: str) -> float:
     """Validate a scalar is a finite non-bool real number."""
-    if isinstance(value, bool) or isinstance(value, numbers.Complex) and not isinstance(value, numbers.Real):
+    if _is_bool_scalar(value) or (
+        isinstance(value, numbers.Complex) and not isinstance(value, numbers.Real)
+    ):
         raise ValueError(f"{label} must be a finite real number; got {value!r}")
     try:
         val = float(value)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{label} must be a finite real number; got {value!r}") from exc
     if not math.isfinite(val):
         raise ValueError(f"{label} must be finite; got {value!r}")
@@ -81,6 +94,8 @@ def _require_finite_real(value: Any, label: str) -> float:
 
 def _require_weight_range(value: Any, label: str) -> tuple[float, float]:
     """Validate a (lo, hi) weight range has two finite non-bool endpoints with lo <= hi."""
+    if isinstance(value, (str, bytes, bytearray, Mapping)):
+        raise ValueError(f"{label} must be a (lo, hi) pair; got {value!r}")
     try:
         items = tuple(value)
     except TypeError as exc:
@@ -141,9 +156,17 @@ def _interarea_W(
     p_fb = spec.get("p_feedback")
     p_fb = 0.2 if p_fb is None else _require_finite_prob(p_fb, "interarea p_feedback")
     ff_raw = spec.get("feedforward_weight_range")
-    ff_range = (0.5, 2.0) if not ff_raw else _require_weight_range(ff_raw, "interarea feedforward_weight_range")
+    ff_range = (
+        (0.5, 2.0)
+        if ff_raw is None
+        else _require_weight_range(ff_raw, "interarea feedforward_weight_range")
+    )
     fb_raw = spec.get("feedback_weight_range")
-    fb_range = (0.3, 1.5) if not fb_raw else _require_weight_range(fb_raw, "interarea feedback_weight_range")
+    fb_range = (
+        (0.3, 1.5)
+        if fb_raw is None
+        else _require_weight_range(fb_raw, "interarea feedback_weight_range")
+    )
     seed_raw = spec.get("seed")
     seed = (
         _require_nonneg_int_seed(seed_raw, "interarea seed")
@@ -356,14 +379,18 @@ def _compile_connection_rules(
                     "is known at construction; a delay cannot be realized to steps "
                     "without its timestep"
                 )
-            if isinstance(rule_delay_ms, bool):
-                raise ValueError(
-                    f"connection rule {rule_name!r} delay_ms must be a number in ms; "
-                    f"got {rule_delay_ms!r}"
-                )
+            delay_val = _require_finite_real(
+                rule_delay_ms, f"connection rule {rule_name!r} delay_ms"
+            )
             from .connectivity import delay_steps_from_ms as _delay_steps_from_ms
 
-            rule_delay_steps = int(_delay_steps_from_ms(rule_delay_ms, dt_ms))
+            try:
+                rule_delay_steps = int(_delay_steps_from_ms(delay_val, dt_ms))
+            except OverflowError as exc:
+                raise ValueError(
+                    f"connection rule {rule_name!r} delay_ms is out of float range; "
+                    f"got {rule_delay_ms!r}"
+                ) from exc
         sampling = rule.get("sampling")
         sampling = "density" if sampling is None else sampling
         if not isinstance(sampling, str) or sampling not in ("density", "bernoulli"):

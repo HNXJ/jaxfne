@@ -106,9 +106,13 @@ def test_connect_nested_ensemble_rewrites_cross_model_scope_both_orders():
     )
     m01 = jtfne.connect(m0, m1, namespace=("A", "B"), edges=[r01])
     assert m01.cfg.metadata["ensemble"]["cross_model_edges"] > 0
+    m01_conns_before = [dict(r) for r in m01.cfg.metadata["circuit"]["connections"]]
 
     ens_left = jtfne.connect(m01, m2, namespace=("AB", "C"))
     ens_right = jtfne.connect(m2, m01, namespace=("C", "AB"))
+    # Rewriting scope for the merged ensemble must not mutate the input nested member.
+    assert m01.cfg.metadata["circuit"]["connections"] == m01_conns_before
+    assert any(r.get("scope") == "cross_model" for r in m01.cfg.metadata["circuit"]["connections"])
 
     for ens, sizes in (
         (ens_left, (m01.params["edge_list"].n_edges, m2.params["edge_list"].n_edges)),
@@ -168,7 +172,10 @@ def _compile_one(rule, *, dt_ms=0.5, default_seed=0, n=4):
     )
 
 
-@pytest.mark.parametrize("bad_p", [True, False, -0.1, 1.1, float("nan"), float("inf"), "bad"])
+@pytest.mark.parametrize(
+    "bad_p",
+    [True, False, np.bool_(True), np.bool_(False), -0.1, 1.1, float("nan"), float("inf"), 10**400, "bad"],
+)
 def test_compile_connection_rules_rejects_bad_probability(bad_p):
     with pytest.raises(ValueError, match="probability"):
         _compile_one({"name": "r", "source": {}, "target": {}, "probability": bad_p})
@@ -178,7 +185,10 @@ def test_compile_connection_rules_rejects_bad_probability(bad_p):
         )
 
 
-@pytest.mark.parametrize("bad_w", [True, False, float("nan"), float("inf"), "bad"])
+@pytest.mark.parametrize(
+    "bad_w",
+    [True, False, np.bool_(True), np.bool_(False), float("nan"), float("inf"), 10**400, "bad"],
+)
 def test_compile_connection_rules_rejects_bad_weight(bad_w):
     with pytest.raises(ValueError, match="weight"):
         _compile_one({"name": "r", "source": {}, "target": {}, "weight": bad_w})
@@ -192,7 +202,10 @@ def test_compile_connection_rules_rejects_bad_weight(bad_w):
         )
 
 
-@pytest.mark.parametrize("bad_delay", [-1.0, float("nan"), float("inf"), 0.01, True, "bad"])
+@pytest.mark.parametrize(
+    "bad_delay",
+    [-1.0, float("nan"), float("inf"), 0.01, True, np.bool_(True), np.bool_(False), 10**400, "bad"],
+)
 def test_compile_connection_rules_validates_delay_before_skip(bad_delay):
     # Empty selector
     with pytest.raises(ValueError):
@@ -277,12 +290,26 @@ def test_interarea_w_guards():
             {"source_area": "V1", "target_area": "V4", "layer_to_layer_map": [("L2", "L4"), ("L2", "L5")]},
             *base_args,
         )
-    for bad_p in (True, -0.1, 1.5, float("nan"), float("inf")):
+    for bad_p in (True, np.bool_(True), np.bool_(False), -0.1, 1.5, float("nan"), float("inf"), 10**400):
         with pytest.raises(ValueError):
             _interarea_W({"p_feedforward": bad_p}, *base_args)
         with pytest.raises(ValueError):
             _interarea_W({"p_feedback": bad_p}, *base_args)
-    for bad_range in ((1.0,), (2.0, 1.0), (0.0, float("inf")), (True, 1.0)):
+    for bad_range in (
+        (),
+        [],
+        False,
+        0,
+        "12",
+        b"12",
+        {1: 2, 3: 4},
+        (1.0,),
+        (2.0, 1.0),
+        (0.0, float("inf")),
+        (0.0, 10**400),
+        (True, 1.0),
+        (np.bool_(False), 1.0),
+    ):
         with pytest.raises(ValueError):
             _interarea_W({"feedforward_weight_range": bad_range}, *base_args)
         with pytest.raises(ValueError):
@@ -295,7 +322,7 @@ def test_interarea_w_guards():
         _interarea_W({}, area, layer, cell, 8, jnp.float32, True)
 
 
-@pytest.mark.parametrize("bad_seed", [-1, True])
+@pytest.mark.parametrize("bad_seed", [-1, True, np.bool_(True), np.bool_(False)])
 def test_compile_connection_rules_rejects_negative_or_bool_seed(bad_seed):
     with pytest.raises(ValueError, match="seed"):
         _compile_one({"name": "r", "source": {}, "target": {}}, default_seed=bad_seed)
