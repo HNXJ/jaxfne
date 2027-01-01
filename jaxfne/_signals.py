@@ -756,6 +756,36 @@ class Signals:
 Signal = Signals
 
 
+def _require_finite_objective_scalar(value: Any, *, field_name: str, owner: str) -> float:
+    """Validate an Objective loss/regularizer scalar is a finite real number."""
+    if isinstance(value, (bool, str, bytes, bytearray)):
+        raise ValueError(f"{owner} {field_name} must be a finite real number; got {value!r}")
+    if isinstance(value, numbers.Complex) and not isinstance(value, numbers.Real):
+        raise ValueError(f"{owner} {field_name} must be a finite real number; got {value!r}")
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None:
+        import numpy as _np
+
+        if getattr(value, "ndim", None) != 0:
+            raise ValueError(f"{owner} {field_name} must be a finite real scalar; got {value!r}")
+        try:
+            if _np.dtype(dtype).kind in ("b", "U", "S", "O", "c"):
+                raise ValueError(
+                    f"{owner} {field_name} must be a finite real number; got {value!r}"
+                )
+        except TypeError:
+            pass
+    try:
+        out = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(
+            f"{owner} {field_name} must be a finite real number; got {value!r}"
+        ) from exc
+    if not math.isfinite(out):
+        raise ValueError(f"{owner} {field_name} must be finite; got {value!r}")
+    return out
+
+
 @dataclass(frozen=True)
 class Objective:
     """Declarative objective specification: losses, regularizers, and diagnostic gates.
@@ -780,9 +810,16 @@ class Objective:
         metadata: Optional[dict[str, Any]] = None,
     ) -> "Objective":
         """Documented public function `loss`."""
-        spec: dict[str, Any] = {"name": name, "weight": float(weight)}
+        spec: dict[str, Any] = {
+            "name": name,
+            "weight": _require_finite_objective_scalar(
+                weight, field_name="weight", owner="Objective.loss"
+            ),
+        }
         if target is not None:
-            spec["target"] = float(target)
+            spec["target"] = _require_finite_objective_scalar(
+                target, field_name="target", owner="Objective.loss"
+            )
         if metric is not None:
             spec["metric"] = str(metric)
         if metadata:
@@ -798,7 +835,15 @@ class Objective:
         metadata: Optional[dict[str, Any]] = None,
     ) -> "Objective":
         """Documented public function `regularizer`."""
-        spec: dict[str, Any] = {"name": name, "target": float(target), "weight": float(weight)}
+        spec: dict[str, Any] = {
+            "name": name,
+            "target": _require_finite_objective_scalar(
+                target, field_name="target", owner="Objective.regularizer"
+            ),
+            "weight": _require_finite_objective_scalar(
+                weight, field_name="weight", owner="Objective.regularizer"
+            ),
+        }
         if metric is not None:
             spec["metric"] = str(metric)
         if metadata:

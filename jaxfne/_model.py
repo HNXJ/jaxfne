@@ -176,9 +176,7 @@ def _coerce_edge_bound(value: Any, raw_bounds: Any) -> float:
             np_dtype = np.dtype(dtype)
         except TypeError:
             np_dtype = None
-        if np_dtype is not None and (
-            np.issubdtype(np_dtype, np.bool_) or np.issubdtype(np_dtype, np.complexfloating)
-        ):
+        if np_dtype is not None and np_dtype.kind in ("b", "U", "S", "O", "c"):
             raise ValueError(
                 "EdgeParameterSpec.bounds must be finite positive "
                 f"(lower, upper), got {raw_bounds!r}"
@@ -1265,7 +1263,7 @@ class Model:
         return compile_connection_rules(
             self.neuron_table(),
             circuit.get("connections") or [],
-            circuit.get("mechanisms", []),
+            circuit.get("mechanisms") or [],
             seed=seed,
             **kwargs,
         )

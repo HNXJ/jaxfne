@@ -341,3 +341,33 @@ def test_connect_column_height_mm_none_handled():
     m0_none = replace(m0, params={**m0.params, "column_height_mm": None})
     ens = jtfne.connect(m0_none, m1_none, namespace=("A", "B"))
     assert "column_height_mm" not in ens.params
+
+
+_SCALAR_GUARD_MATRIX = (
+    True,
+    False,
+    np.bool_(True),
+    np.array(True),
+    jnp.bool_(True),
+    10**400,
+    1 + 2j,
+    np.array(1 + 2j),
+    b"12",
+    bytearray(b"12"),
+    np.str_("0.5"),
+    np.array("0.5"),
+    np.bytes_(b"0.5"),
+    np.array(b"0.5"),
+    np.array(True, dtype=object),
+    np.array("0.5", dtype=object),
+)
+
+
+@pytest.mark.parametrize("bad", _SCALAR_GUARD_MATRIX)
+def test_require_finite_prob_and_real_reject_scalar_matrix(bad):
+    from jaxfne._construct_connectivity import _require_finite_prob, _require_finite_real
+
+    with pytest.raises(ValueError, match="probability"):
+        _require_finite_prob(bad, "probability")
+    with pytest.raises(ValueError, match="weight"):
+        _require_finite_real(bad, "weight")

@@ -220,15 +220,30 @@ def preset_background_noise(cfg: Any) -> Optional[BackgroundNoise]:
 
 
 def _is_bool_or_str(value: Any) -> bool:
-    if isinstance(value, (bool, str)):
+    if isinstance(value, (bool, str, bytes, bytearray)):
         return True
-    return type(value).__module__ == "numpy" and type(value).__name__ in ("bool", "bool_")
+    if type(value).__module__ == "numpy" and type(value).__name__ in ("bool", "bool_", "bytes_"):
+        return True
+    if getattr(value, "ndim", None) == 0:
+        dtype = getattr(value, "dtype", None)
+        if dtype is not None:
+            import numpy as _np
+
+            try:
+                if _np.dtype(dtype).kind in ("b", "U", "S", "O", "c"):
+                    return True
+            except TypeError:
+                pass
+    return False
 
 
 def _check_finite_real(value: Any, *, label: str, name: str) -> float:
     if _is_bool_or_str(value) or not isinstance(value, numbers.Real):
         raise ValueError(f"{label} {name} must be a finite real number; got {value!r}")
-    out = float(value)
+    try:
+        out = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{label} {name} must be finite; got {value!r}") from exc
     if not math.isfinite(out):
         raise ValueError(f"{label} {name} must be finite; got {value!r}")
     return out
@@ -412,7 +427,7 @@ def _check_conduction_velocity(
         raise ValueError(f"{label} conduction_velocity_m_per_s must be a number; got {velocity!r}")
     try:
         v = float(velocity)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(f"{label} conduction_velocity_m_per_s must be a number; got {velocity!r}")
     if not (math.isfinite(v) and v > 0.0):
         raise ValueError(
@@ -445,14 +460,14 @@ def _check_connection_spatial_sigma(
     """
     if spatial_sigma is None:
         return None
-    if isinstance(spatial_sigma, bool) or isinstance(spatial_sigma, str):
+    if _is_bool_or_str(spatial_sigma):
         raise ValueError(
             f"{label} spatial_sigma must be a finite number > 0 in mm; "
             f"got {spatial_sigma!r}"
         )
     try:
         sigma = float(spatial_sigma)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(
             f"{label} spatial_sigma must be a finite number > 0 in mm; "
             f"got {spatial_sigma!r}"
@@ -517,13 +532,13 @@ def _check_spread_std(value: "float | None", *, label: str, key: str) -> "float 
     """
     if value is None:
         return None
-    if isinstance(value, bool) or isinstance(value, str):
+    if _is_bool_or_str(value):
         raise ValueError(
             f"{label} {key} must be a finite number >= 0; got {value!r}"
         )
     try:
         std = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(
             f"{label} {key} must be a finite number >= 0; got {value!r}"
         )
@@ -617,7 +632,7 @@ def _check_connection_probability(probability: "float | None", *, label: str) ->
         raise ValueError(f"{label} probability must be a number; got {probability!r}")
     try:
         p = float(probability)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(f"{label} probability must be a number; got {probability!r}")
     if not (math.isfinite(p) and 0.0 < p <= 1.0):
         raise ValueError(f"{label} probability must be in (0, 1]; got {probability!r}")
@@ -770,7 +785,7 @@ class InterConnection:
                 )
             try:
                 ms = float(self.delay_ms)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 raise ValueError(
                     f"InterConnection delay_ms must be a number in ms; got {self.delay_ms!r}"
                 )
@@ -1112,7 +1127,7 @@ class AreaConnection:
                 )
             try:
                 ms = float(self.delay_ms)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 raise ValueError(
                     f"AreaConnection delay_ms must be a number in ms; got {self.delay_ms!r}"
                 )
@@ -3437,7 +3452,13 @@ def _wire_connection(
                     f"P-023: {label} declares non-numeric reversal potential "
                     f"{reversal_mV!r} for mechanism {conn.mechanism!r}"
                 )
-            mech_params["reversal_mV"] = float(reversal_mV)
+            try:
+                mech_params["reversal_mV"] = float(reversal_mV)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(
+                    f"P-023: {label} declares non-numeric reversal potential "
+                    f"{reversal_mV!r} for mechanism {conn.mechanism!r}"
+                ) from exc
         cfg = cfg.mechanisms(name=mech_name, kind=conn.mechanism, params=mech_params)
         declared_mechanisms[mech_key] = mech_name
 
@@ -3710,7 +3731,7 @@ def _wire_adex_connection(
         )
     try:
         reversal_mV = float(reversal)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(
             f"P-023: {label} declares non-numeric reversal potential "
             f"{reversal!r} for mechanism {conn.mechanism!r}"

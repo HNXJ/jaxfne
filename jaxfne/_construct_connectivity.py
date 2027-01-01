@@ -62,11 +62,27 @@ def _require_nonneg_int_seed(value: Any, label: str) -> int:
     return seed
 
 
+def _is_rejected_real_scalar(value: Any) -> bool:
+    """True for bool/str/bytes/complex scalars and 0-D arrays of kind U/S/O/b/c."""
+    if _is_bool_scalar(value) or isinstance(value, (str, bytes, bytearray)):
+        return True
+    if isinstance(value, numbers.Complex) and not isinstance(value, numbers.Real):
+        return True
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None and getattr(value, "ndim", None) == 0:
+        import numpy as _np
+
+        try:
+            if _np.dtype(dtype).kind in ("U", "S", "O", "b", "c"):
+                return True
+        except TypeError:
+            pass
+    return False
+
+
 def _require_finite_prob(value: Any, label: str) -> float:
     """Validate a probability is a finite non-bool real number in [0, 1]."""
-    if _is_bool_scalar(value) or (
-        isinstance(value, numbers.Complex) and not isinstance(value, numbers.Real)
-    ):
+    if _is_rejected_real_scalar(value):
         raise ValueError(f"{label} must be a real number in [0, 1]; got {value!r}")
     try:
         p = float(value)
@@ -79,9 +95,7 @@ def _require_finite_prob(value: Any, label: str) -> float:
 
 def _require_finite_real(value: Any, label: str) -> float:
     """Validate a scalar is a finite non-bool real number."""
-    if _is_bool_scalar(value) or (
-        isinstance(value, numbers.Complex) and not isinstance(value, numbers.Real)
-    ):
+    if _is_rejected_real_scalar(value):
         raise ValueError(f"{label} must be a finite real number; got {value!r}")
     try:
         val = float(value)

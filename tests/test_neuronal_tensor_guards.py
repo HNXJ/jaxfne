@@ -432,3 +432,94 @@ def test_json_roundtrip_geometry_tuples_and_explicit_empty_w0(tmp_path):
     bad_path2.write_text(json.dumps(raw2), encoding="utf-8")
     with pytest.raises((ValueError, TypeError)):
         nt.load(bad_path2)
+
+
+_SCALAR_GUARD_MATRIX = (
+    True,
+    False,
+    np.bool_(True),
+    np.array(True),
+    jnp.bool_(True),
+    10**400,
+    1 + 2j,
+    np.array(1 + 2j),
+    b"12",
+    bytearray(b"12"),
+    np.str_("1.0"),
+    np.array("1.0"),
+    np.bytes_(b"1.0"),
+    np.array(b"1.0"),
+    np.array(True, dtype=object),
+    np.array("1.0", dtype=object),
+)
+
+
+@pytest.mark.parametrize("bad", _SCALAR_GUARD_MATRIX)
+def test_connection_and_bridge_scalar_guards_reject_matrix(bad):
+    """_is_bool_or_str callers and spread/sigma helpers reject the full scalar matrix."""
+    with pytest.raises(ValueError):
+        nt.InterConnection(
+            source_layer="L4", source_neuron_type="E",
+            target_layer="L4", target_neuron_type="E",
+            mechanism="AMPA", static=_ampa_static(),
+            conduction_velocity_m_per_s=bad,
+        )
+    with pytest.raises(ValueError):
+        nt.InterConnection(
+            source_layer="L4", source_neuron_type="E",
+            target_layer="L4", target_neuron_type="E",
+            mechanism="AMPA", static=_ampa_static(),
+            probability=bad,
+        )
+    with pytest.raises(ValueError):
+        nt.InterConnection(
+            source_layer="L4", source_neuron_type="E",
+            target_layer="L4", target_neuron_type="E",
+            mechanism="AMPA", static=_ampa_static(),
+            delay_ms=bad,
+        )
+    with pytest.raises(ValueError):
+        nt.AreaConnection(
+            source_area="V1", source_layer="L4", source_neuron_type="E",
+            target_area="V2", target_layer="L4", target_neuron_type="E",
+            mechanism="AMPA", static=_ampa_static(),
+            delay_ms=bad,
+        )
+    with pytest.raises(ValueError):
+        nt._check_connection_spatial_sigma(bad, label="InterConnection")
+    with pytest.raises(ValueError):
+        nt._check_spread_std(bad, label="AreaConnection", key="delay_std_ms")
+    with pytest.raises(ValueError):
+        nt._check_finite_real(bad, label="Geometry3D", name="x_range[0]")
+
+    bad_conn = nt.InterConnection(
+        source_layer="L4", source_neuron_type="E",
+        target_layer="L4", target_neuron_type="E",
+        mechanism="AMPA",
+        static=nt.StaticParams(dT_ms=5.0, reversal_potentials_mV={"AMPA": bad}),
+        delay_ms=1.0,
+    )
+    izhi_tensor = nt.NeuronalTensor(areas=[nt.Area(
+        name="V1",
+        layers=[nt.Layer(name="L4", n_neurons=4, neuron_types=[nt.NeuronType.make("E")])],
+        inter_connections=[bad_conn],
+    )])
+    with pytest.raises(ValueError, match="reversal"):
+        nt.neuronal_tensor_to_configuration(izhi_tensor)
+
+    adex_tensor = nt.NeuronalTensor(areas=[nt.Area(
+        name="V1",
+        layers=[nt.Layer(name="L4", n_neurons=4, neuron_types=[nt.NeuronType.make("E", emitter="adex")])],
+        inter_connections=[bad_conn],
+    )])
+    with pytest.raises(ValueError, match="reversal"):
+        nt.neuronal_tensor_to_adex_configuration(adex_tensor)
+
+    n_tensor = nt.NeuronalTensor(areas=[nt.Area(name="V1", layers=[nt.Layer(
+        name="L4", n_neurons=bad, neuron_types=[nt.NeuronType.make("E")],  # type: ignore[arg-type]
+    )])])
+    # A positive Python int above float range passes integral validation and is
+    # refused downstream when computing the layer's finite neuron share.
+    expected_match = "neuron share" if isinstance(bad, int) and not isinstance(bad, bool) and bad > 0 else "n_neurons"
+    with pytest.raises(ValueError, match=expected_match):
+        nt.neuronal_tensor_to_configuration(n_tensor)

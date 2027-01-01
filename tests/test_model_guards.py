@@ -53,6 +53,12 @@ def _small_model(n: int = 4) -> Model:
         (bytearray(b"12"), 2.0),
         ("1", 2.0),
         (np.array([1.0]), 2.0),
+        (np.str_("1.0"), 2.0),
+        (np.array("1.0"), 2.0),
+        (np.bytes_(b"1.0"), 2.0),
+        (np.array(b"1.0"), 2.0),
+        (np.array(True, dtype=object), 2.0),
+        (np.array("1.0", dtype=object), 2.0),
     ],
 )
 def test_edge_parameter_spec_rejects_bad_bounds(bad_bounds):
@@ -167,7 +173,7 @@ def test_stimulus_schedule_materializes_generator_layer_labels():
 
 def test_connectivity_summary_and_compile_connections_allow_explicit_none():
     base = _small_model(4)
-    cfg = replace(base.cfg, metadata={**base.cfg.metadata, "circuit": {"connections": None}})
+    cfg = replace(base.cfg, metadata={**base.cfg.metadata, "circuit": {"connections": None, "mechanisms": None}})
     model = replace(base, cfg=cfg)
     summary = model.connectivity_summary()
     assert summary["rules"] == []

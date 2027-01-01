@@ -492,3 +492,39 @@ def test_format_canonical_text_bundle_handles_missing_n_static_and_no_dup_blocks
     text = format_canonical_text_bundle(summary)
     assert "total Θ size ≈ ?" in text
     assert text.count("  STATE: V_m:[10, 2]") == 1
+
+
+_SCALAR_GUARD_MATRIX = (
+    True,
+    False,
+    np.bool_(True),
+    np.array(True),
+    jnp.bool_(True),
+    10**400,
+    1 + 2j,
+    np.array(1 + 2j),
+    b"12",
+    bytearray(b"12"),
+    np.str_("1.0"),
+    np.array("1.0"),
+    np.bytes_(b"1.0"),
+    np.array(b"1.0"),
+    np.array(True, dtype=object),
+    np.array("1.0", dtype=object),
+    np.array([1.0]),
+    float("nan"),
+    float("inf"),
+)
+
+
+@pytest.mark.parametrize("bad", _SCALAR_GUARD_MATRIX)
+def test_objective_loss_and_regularizer_reject_scalar_matrix(bad):
+    obj = Objective(name="guard_test")
+    with pytest.raises(ValueError, match="weight"):
+        obj.loss("l", weight=bad)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="target"):
+        obj.loss("l", target=bad)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="target"):
+        obj.regularizer("r", target=bad)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="weight"):
+        obj.regularizer("r", weight=bad)  # type: ignore[arg-type]
