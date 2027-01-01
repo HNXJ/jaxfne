@@ -262,7 +262,7 @@ def run_r11_pettersen_2006(
 
         # Boundary control: laminar projection linearity & shape via project_laminar_sources
         q_pos = jnp.asarray(np.random.default_rng(0).normal(size=(5, 24)), jnp.float64)
-        pos_3d = jnp.asarray(np.column_stack([np.zeros(24), np.zeros(24), np.linspace(0, 1000, 24)]), jnp.float64)
+        pos_3d = jnp.asarray(np.column_stack([np.zeros(24), np.zeros(24), np.linspace(0.0, 1.0, 24)]), jnp.float64)
         lfp_proj = project_laminar_sources(q_pos, pos_3d, n_contacts=12)
         lfp_proj_2x = project_laminar_sources(2.0 * q_pos, pos_3d, n_contacts=12)
         proj_lin_err = float(jnp.max(jnp.abs(lfp_proj_2x.csd_proxy - 2.0 * lfp_proj.csd_proxy)))
@@ -270,6 +270,8 @@ def run_r11_pettersen_2006(
             lfp_proj.csd_proxy.shape == (5, 12)
             and bool(jnp.all(jnp.isfinite(lfp_proj.csd_proxy)))
             and proj_lin_err < 1e-10
+            and bool(jnp.all(jnp.sum(jnp.abs(lfp_proj.kernel), axis=0) > 0.0))
+            and float(jnp.max(jnp.abs(lfp_proj.csd_proxy))) > 0.0
         )
 
         # Determinism
@@ -402,7 +404,7 @@ def run_r12_linden_2011(
             p_c = np.asarray(coherence_limited_lfp_power(spk_c, kernels_sub, pos_sub, coherence_radius_um=1000.0))
             # Null-transient control: independent fluctuations at R_c = 1000 um (must show no O(N^2) transient blow-up)
             p_null = np.asarray(coherence_limited_lfp_power(spk_u, kernels_sub, pos_sub, coherence_radius_um=1000.0))
-            # Total LFP power at soma/apical contact (sum over non-DC frequencies)
+            # Total LFP power averaged across all 12 contacts (sum over non-DC frequencies)
             pwr_uncorr.append(float(np.mean(np.sum(p_u[1:], axis=0))))
             pwr_corr.append(float(np.mean(np.sum(p_c[1:], axis=0))))
             pwr_null_indep.append(float(np.mean(np.sum(p_null[1:], axis=0))))

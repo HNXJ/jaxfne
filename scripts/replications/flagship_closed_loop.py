@@ -20,6 +20,7 @@ Demonstrates:
 from __future__ import annotations
 
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -285,6 +286,10 @@ def run_flagship_experiment(out_json: Path | None = DEFAULT_OUT_JSON) -> dict[st
         y_pert_clean = np.asarray(tr_pert_true["phi_tx"][:, train_idx]).reshape(-1)
 
         sigma_eps = 0.02 * float(np.std(y_base_clean))
+        if not (math.isfinite(sigma_eps) and sigma_eps > 0.0):
+            raise ValueError(
+                f"Observation noise scale sigma_eps must be finite and > 0; got {sigma_eps!r}"
+            )
         rng = np.random.default_rng(42)
         y_base_obs = y_base_clean + rng.normal(0.0, sigma_eps, size=y_base_clean.shape)
         y_pert_obs = y_pert_clean + rng.normal(0.0, sigma_eps, size=y_pert_clean.shape)
