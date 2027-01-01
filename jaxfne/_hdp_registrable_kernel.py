@@ -107,15 +107,28 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
     rule_params = check_hdp_rule_params(hdp_rule, hdp_rule_params)
     # 0.5.3 item 5: per-projection gate; None selects the bit-exact path.
     if plasticity_mask is not None:
-        _mask_raw = np.asarray(plasticity_mask)
-        if _mask_raw.ndim != 1 or _mask_raw.shape[0] != int(edges.n_edges):
-            raise ValueError(
-                "plasticity_mask must have shape "
-                f"({int(edges.n_edges)},), got {_mask_raw.shape}"
-            )
-        if not bool(np.all(np.isfinite(_mask_raw))):
-            raise ValueError("plasticity_mask must be finite (got NaN/inf)")
-        plastic_edge = jnp.asarray(_mask_raw > 0.5)
+        try:
+            _mask_raw = np.asarray(plasticity_mask)
+        except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError):
+            _mask_raw = None
+        if _mask_raw is None:
+            # A tracer under jit: static shape check only; value checks need concrete values.
+            _mask_traced = jnp.asarray(plasticity_mask)
+            if _mask_traced.ndim != 1 or int(_mask_traced.shape[0]) != int(edges.n_edges):
+                raise ValueError(
+                    "plasticity_mask must have shape "
+                    f"({int(edges.n_edges)},), got {_mask_traced.shape}"
+                )
+            plastic_edge = _mask_traced > 0.5
+        else:
+            if _mask_raw.ndim != 1 or _mask_raw.shape[0] != int(edges.n_edges):
+                raise ValueError(
+                    "plasticity_mask must have shape "
+                    f"({int(edges.n_edges)},), got {_mask_raw.shape}"
+                )
+            if not bool(np.all(np.isfinite(_mask_raw))):
+                raise ValueError("plasticity_mask must be finite (got NaN/inf)")
+            plastic_edge = jnp.asarray(_mask_raw > 0.5)
     else:
         plastic_edge = None
     if forced_spikes is not None:
@@ -158,6 +171,17 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
     d = params.d.astype(jdtype)
     drive = params.drive.astype(jdtype)
     source_scale = params.source_scale.astype(jdtype)
+    if isinstance(dt_ms, (bool, np.bool_)):
+        raise ValueError(f"dt_ms must be numeric and positive, got bool {dt_ms!r}")
+    try:
+        _dt_raw = np.asarray(dt_ms)
+    except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError):
+        _dt_raw = None
+    if _dt_raw is not None:
+        if _dt_raw.dtype == np.bool_:
+            raise ValueError(f"dt_ms must be numeric and positive, got bool {dt_ms!r}")
+        if _dt_raw.ndim != 0 or not bool(np.isfinite(_dt_raw)) or float(_dt_raw) <= 0.0:
+            raise ValueError(f"dt_ms must be finite and positive, got {dt_ms!r}")
     dt = jnp.asarray(dt_ms, dtype=jdtype)
     noise_coef = _noise_coef(noise_scale, dt_ms, jdtype)
     pre = edges.pre.astype(jnp.int32)
@@ -171,6 +195,12 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
     if v_floor is None:
         v_floor_arr = None
     else:
+        try:
+            _v_floor_raw = np.asarray(v_floor)
+        except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError):
+            _v_floor_raw = None
+        if _v_floor_raw is not None and not bool(np.all(np.isfinite(_v_floor_raw))):
+            raise ValueError("v_floor must be finite (got NaN/inf)")
         v_floor_arr = jnp.broadcast_to(jnp.asarray(v_floor, dtype=jdtype), (n_neurons,))
 
     # 0.5.3 item 2: declared H/W recording budgets (fail closed; defaults
@@ -185,7 +215,11 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
     hw_indices = (3, 4) if record_weight_trace else (3,)
 
     if silence_mask is not None:
-        s_mask = silence_mask.astype(jdtype)
+        s_mask = jnp.asarray(silence_mask, dtype=jdtype)
+        if tuple(int(d) for d in s_mask.shape) != (n_neurons,):
+            raise ValueError(
+                f"silence_mask must have shape ({n_neurons},), got {tuple(s_mask.shape)}"
+            )
     else:
         s_mask = jnp.ones((n_neurons,), dtype=jdtype)
 
@@ -310,6 +344,17 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
             )
         return got
 
+    def _checked_w0(from_init: bool) -> jax.Array:
+        if not from_init:
+            return w_baseline
+        got = jnp.asarray(init_state["w_final"], dtype=jdtype)  # type: ignore[index]
+        if tuple(got.shape) != tuple(w_baseline.shape):
+            raise ValueError(
+                f"w_final must have shape {tuple(w_baseline.shape)} for "
+                f"hdp_rule {hdp_rule!r}, got {tuple(got.shape)}"
+            )
+        return got
+
     def _checked_aux0(from_init: bool) -> jax.Array:
         default = jnp.zeros(aux_shape, dtype=jdtype)
         if not from_init:
@@ -336,8 +381,10 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
 
     if not has_delay:
         if init_state is not None:
+            if "v" not in init_state:
+                raise ValueError("init_state missing required key 'v'")
             H0 = _checked_h0("H_final" in init_state)
-            w0 = jnp.asarray(init_state.get("w_final", w_baseline), dtype=jdtype)
+            w0 = _checked_w0("w_final" in init_state)
             aux0 = _checked_aux0("aux_final" in init_state)
             b0 = _checked_b0("b_final" in init_state)
             init = (
@@ -365,15 +412,16 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
         # The drive-bias coordinate rides the carry uniformly (zeros when the
         # rule declares no "drive_bias" target); the current expression is
         # branched statically so undeclared paths stay bit-exact.
+        time_step_offset = _rbd_continuation_step_offset_array(init_state)
         if step_indices is not None:
-            step_ids = jnp.asarray(step_indices, dtype=jnp.int32).reshape(-1)
-            if int(step_ids.shape[0]) != int(n_steps):
+            step_ids = jnp.asarray(step_indices, dtype=jnp.int32)
+            if step_ids.ndim != 1 or int(step_ids.shape[0]) != int(n_steps):
                 raise ValueError(
                     "step_indices must have shape (n_steps,) when provided; got "
                     f"{step_ids.shape} for n_steps={n_steps}"
                 )
         else:
-            off = _rbd_continuation_step_offset_array(init_state)
+            off = time_step_offset
             if isinstance(off, int):
                 step_ids = jnp.arange(off, off + int(n_steps), dtype=jnp.int32)
             else:
@@ -485,6 +533,11 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
             "H_final": final[4],
             "w_final": final[5],
             "aux_final": final[6],
+            "continuation_step_offset": (
+                jnp.asarray(time_step_offset, dtype=jnp.int32)
+                if int(n_steps) == 0
+                else step_ids[-1] + jnp.asarray(1, dtype=jnp.int32)
+            ),
             "H_trace": H_trace,
             "w_trace": w_trace,
             "aux_trace": aux_trace,
@@ -501,7 +554,9 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
     max_delay = _edge_max_delay_steps(edges)
     bufsize = max_delay + 1
     time_step_offset = _rbd_continuation_step_offset_array(init_state)
-    if init_state is not None and "v" in init_state:
+    if init_state is not None:
+        if "v" not in init_state:
+            raise ValueError("init_state missing required key 'v'")
         if "delay_state" in init_state or "spike_history" in init_state:
             _validate_delayed_init_state(
                 init_state, bufsize=bufsize, n_neurons=n_neurons, n_edges=edges.n_edges
@@ -514,8 +569,8 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
             None, bufsize=bufsize, n_neurons=n_neurons, jdtype=jdtype
         )
     if step_indices is not None:
-        step_indices_arr = jnp.asarray(step_indices, dtype=jnp.int32).reshape(-1)
-        if int(step_indices_arr.shape[0]) != int(n_steps):
+        step_indices_arr = jnp.asarray(step_indices, dtype=jnp.int32)
+        if step_indices_arr.ndim != 1 or int(step_indices_arr.shape[0]) != int(n_steps):
             raise ValueError(
                 "step_indices must have shape (n_steps,) when provided; got "
                 f"{step_indices_arr.shape} for n_steps={n_steps}"
@@ -530,9 +585,9 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
                 int(n_steps), dtype=jnp.int32
             )
 
-    if init_state is not None and "v" in init_state:
+    if init_state is not None:
         H0 = _checked_h0("H_final" in init_state)
-        w0 = jnp.asarray(init_state.get("w_final", w_baseline), dtype=jdtype)
+        w0 = _checked_w0("w_final" in init_state)
         aux0 = _checked_aux0("aux_final" in init_state)
         b0 = _checked_b0("b_final" in init_state)
         init = (
@@ -676,7 +731,11 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
         "delay_state": final[8],
         "spike_history": final[8],
         "delay_steps_max": jnp.asarray(max_delay, dtype=jnp.int32),
-        "continuation_step_offset": step_indices_arr[-1] + jnp.asarray(1, dtype=jnp.int32),
+        "continuation_step_offset": (
+            jnp.asarray(time_step_offset, dtype=jnp.int32)
+            if int(n_steps) == 0
+            else step_indices_arr[-1] + jnp.asarray(1, dtype=jnp.int32)
+        ),
         "H_trace": H_trace,
         "w_trace": w_trace,
         "aux_trace": aux_trace,
