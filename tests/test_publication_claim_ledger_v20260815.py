@@ -251,7 +251,7 @@ def test_cli_emit_and_check_ontology_graph(tmp_path):
         capture_output=True,
         text=True,
     )
-    assert bad_chk.returncode == 1
+    assert bad_chk.returncode == 2
 
     # Planted-stale control: overlapping watched_paths invalidates VERIFIED -> STALE_VERSION
     ocma_og = root.parent / "ocma" / "tools" / "ontology_graph.py"

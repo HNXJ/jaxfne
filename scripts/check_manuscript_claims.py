@@ -29,7 +29,7 @@ import json
 import re
 import sys
 from collections import Counter
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_LEDGER = "artifacts/publication/publication_claim_ledger.json"
@@ -63,12 +63,44 @@ def safe(text: object) -> str:
     return str(text).encode("ascii", "backslashreplace").decode("ascii")
 
 
-def load_ledger(path: Path) -> list[dict]:
+def _read_lines(path: Path, label: str) -> list[str]:
+    try:
+        return path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise InputError(f"cannot read {label} {path}: {exc}") from exc
+
+
+def _load_json_dict(path: Path, label: str) -> dict:
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        raise InputError(f"cannot read ledger {path}: {exc}") from exc
-    rows = doc.get("ledger") if isinstance(doc, dict) else None
+        raise InputError(f"cannot read {label} {path}: {exc}") from exc
+    if not isinstance(doc, dict):
+        raise InputError(f"{label} {path} must be a JSON object")
+    return doc
+
+
+def _contained_repo_path(rel_path: str, repo_root: Path) -> Path | None:
+    if not rel_path or "\x00" in rel_path:
+        return None
+    norm = rel_path.replace("\\", "/")
+    if Path(rel_path).is_absolute() or norm.startswith("/") or PureWindowsPath(rel_path).drive:
+        return None
+    if ".." in norm.split("/"):
+        return None
+    try:
+        root_res = repo_root.resolve()
+        candidate = (repo_root / rel_path).resolve()
+    except (OSError, ValueError):
+        return None
+    if not candidate.is_relative_to(root_res):
+        return None
+    return candidate
+
+
+def load_ledger(path: Path) -> list[dict]:
+    doc = _load_json_dict(path, "ledger")
+    rows = doc.get("ledger")
     if not isinstance(rows, list) or not rows:
         raise InputError(f"ledger {path} has no non-empty 'ledger' list")
     for index, row in enumerate(rows):
@@ -97,10 +129,7 @@ def paragraphs(lines: list[str]):
 
 def load_trace(path: Path) -> tuple[dict[int, list[str]], list[tuple[str, int]]]:
     """(section number in "## " order of results.md -> its CL ids, [(CL id, map line)])."""
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError as exc:
-        raise InputError(f"cannot read trace map {path}: {exc}") from exc
+    lines = _read_lines(path, "trace map")
     sections: dict[int, list[str]] = {}
     citations: list[tuple[str, int]] = []
     for number, line in enumerate(lines, start=1):
@@ -109,11 +138,20 @@ def load_trace(path: Path) -> tuple[dict[int, list[str]], list[tuple[str, int]]]
             continue
         first = int(match.group(1))
         last = int(match.group(2) or first)
+        if last < first:
+            raise InputError(f"trace map {path}:{number} has inverted section range [P{first}]-[P{last}]")
         tags = match.group(3)
-        ids = [f"CL-{n:02d}" for a, b in CL_RANGE_RE.findall(tags) for n in range(int(a), int(b) + 1)]
+        ids: list[str] = []
+        for a_s, b_s in CL_RANGE_RE.findall(tags):
+            a, b = int(a_s), int(b_s)
+            if b < a:
+                raise InputError(f"trace map {path}:{number} has inverted claim range CL-{a_s}..CL-{b_s}")
+            ids.extend(f"CL-{n:02d}" for n in range(a, b + 1))
         ids += CL_RE.findall(CL_RANGE_RE.sub("", tags))
         citations += [(cid, number) for cid in ids]
         for section in range(first, last + 1):
+            if section in sections:
+                raise InputError(f"trace map {path}:{number} duplicates section [P{section}]")
             sections[section] = ids
     if not sections:
         raise InputError(f"trace map {path} labels no section")
@@ -148,7 +186,7 @@ def scan(ledger_path: Path, manuscript_dir: Path, trace_path: Path | None = None
     cited: dict[str, list[tuple[str, int]]] = {}
     if trace_path is not None:
         trace, citations = load_trace(trace_path)
-        results_lines = (manuscript_dir / "results.md").read_text(encoding="utf-8").splitlines()
+        results_lines = _read_lines(manuscript_dir / "results.md", "manuscript file")
         n_sections = sum(raw.startswith("## ") for raw in results_lines)
         if max(trace) > n_sections:
             raise InputError(
@@ -157,7 +195,7 @@ def scan(ledger_path: Path, manuscript_dir: Path, trace_path: Path | None = None
         for cid, number in citations:
             cited.setdefault(cid, []).append((trace_path.name, number))
     for md in md_files:
-        lines = md.read_text(encoding="utf-8").splitlines()
+        lines = _read_lines(md, "manuscript file")
         for number, line in enumerate(lines, start=1):
             for match in CL_RE.finditer(line):
                 cited.setdefault(match.group(), []).append((md.name, number))
@@ -182,9 +220,11 @@ def scan(ledger_path: Path, manuscript_dir: Path, trace_path: Path | None = None
     orphans = []
     examined = 0
     for name in ORPHAN_FILES:
-        lines = (manuscript_dir / name).read_text(encoding="utf-8").splitlines()
+        lines = _read_lines(manuscript_dir / name, "orphan-check file")
         sections = section_of(lines)
+        file_paragraphs = 0
         for number, text in paragraphs(lines):
+            file_paragraphs += 1
             examined += 1
             reasons = []
             if FIG_RE.search(text):
@@ -196,6 +236,8 @@ def scan(ledger_path: Path, manuscript_dir: Path, trace_path: Path | None = None
                 orphans.append(
                     {"file": name, "line": number, "reasons": reasons, "excerpt": text[:100]}
                 )
+        if file_paragraphs == 0:
+            raise InputError(f"orphan-check file {name} has no paragraphs in {manuscript_dir}")
 
     observed = Counter(safe(row.get("status")) for row in rows)
     return {
@@ -313,13 +355,32 @@ def build_v2_view(ledger_path: Path) -> dict:
 
 
 def _normalize_ledger_locators(raw_path: str, repo_root: Path) -> list[str]:
-    """Normalize #fragment and fig0* globs into existing repo-relative locators."""
+    """Normalize #fragment and fig0* globs into existing repo-relative locators inside repo_root."""
     base = raw_path.split("#", 1)[0]
+    if not base or "\x00" in base:
+        return []
+    norm = base.replace("\\", "/")
+    if Path(base).is_absolute() or norm.startswith("/") or PureWindowsPath(base).drive:
+        return []
+    if ".." in norm.split("/"):
+        return []
     if "*" in base:
-        matches = sorted(repo_root.glob(base))
-        return [f"repo:{m.relative_to(repo_root).as_posix()}" for m in matches if m.is_file()]
-    candidate = repo_root / base
-    return [f"repo:{base}"] if candidate.is_file() else []
+        root_res = repo_root.resolve()
+        try:
+            matches = sorted(repo_root.glob(base))
+        except (OSError, ValueError):
+            return []
+        out: list[str] = []
+        for m in matches:
+            try:
+                m_res = m.resolve()
+            except (OSError, ValueError):
+                continue
+            if m_res.is_relative_to(root_res) and m_res.is_file():
+                out.append(f"repo:{m.relative_to(repo_root).as_posix()}")
+        return out
+    candidate = _contained_repo_path(base, repo_root)
+    return [f"repo:{base}"] if candidate is not None and candidate.is_file() else []
 
 
 def _ast_watched_paths(rel_paths: list[str], repo_root: Path) -> list[str]:
@@ -328,12 +389,12 @@ def _ast_watched_paths(rel_paths: list[str], repo_root: Path) -> list[str]:
 
     watched: set[str] = set()
     for rel in rel_paths:
-        p = repo_root / rel
-        if not p.is_file() or p.suffix != ".py":
+        p = _contained_repo_path(rel, repo_root)
+        if p is None or not p.is_file() or p.suffix != ".py":
             continue
         try:
             tree = ast.parse(p.read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
+        except (OSError, SyntaxError):
             continue
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
@@ -418,18 +479,25 @@ def build_ontology_graph(
     for row in rows:
         if isinstance(row.get("reproduced_at"), str) and row["reproduced_at"].strip():
             base_shas.add(row["reproduced_at"].strip())
-    repl_entries: list[dict] = []
-    if repl_p.is_file():
-        repl_data = json.loads(repl_p.read_text(encoding="utf-8"))
-        repl_entries = list(repl_data.get("entries") or repl_data.get("papers") or [])
-        for entry in repl_entries:
-            lsha = (entry.get("lane") or {}).get("sha")
-            if isinstance(lsha, str) and lsha.strip():
-                base_shas.add(lsha.strip())
+    if not repl_p.is_file():
+        raise InputError(f"missing replications file {repl_p}")
+    repl_data = _load_json_dict(repl_p, "replications")
+    raw_entries = repl_data.get("entries") if "entries" in repl_data else repl_data.get("papers")
+    if raw_entries is None:
+        raw_entries = []
+    if not isinstance(raw_entries, list) or not all(isinstance(e, dict) for e in raw_entries):
+        raise InputError(f"replications {repl_p} must hold a list of entry objects")
+    repl_entries: list[dict] = raw_entries
+    for entry in repl_entries:
+        lsha = (entry.get("lane") or {}).get("sha")
+        if isinstance(lsha, str) and lsha.strip():
+            base_shas.add(lsha.strip())
     head_sha, version_changes = _git_head_and_changed(repo_root, base_shas)
 
     for row in rows:
         cid = row["claim_id"]
+        if not isinstance(row.get("claim"), str):
+            raise InputError(f"ledger row {cid} has no string claim")
         status = row.get("status", "UNSUPPORTED")
         ver = str(row.get("reproduced_at") or "0.4.17")
         eval_ver = f"{head_sha}@{ver}" if f"{head_sha}@{ver}" in version_changes else ver
@@ -485,33 +553,37 @@ def build_ontology_graph(
                     q_edge["domain_tags"] = ["representational"]
                 relations.append(q_edge)
 
-    if atlas_p.is_file():
-        atlas = json.loads(atlas_p.read_text(encoding="utf-8"))
-        for req in atlas.get("requirements", []):
-            rid = req["id"]
-            st = req.get("state", "PLANNED")
-            ev_rel = req.get("evidence")
-            locs = _normalize_ledger_locators(ev_rel, repo_root) if isinstance(ev_rel, str) else []
-            watched = _ast_watched_paths([nl[len("repo:") :] for nl in locs], repo_root)
-            prop_d = {"id": rid, "statement": req.get("requirement", rid), "version": str(req.get("release", "0.5.5"))}
-            if watched:
-                prop_d["watched_paths"] = watched
-            if st == "OUT_OF_SCOPE":
-                prop_d["required_domain"] = ["in_scope"]
-            propositions.append(prop_d)
-            current_versions[rid] = prop_d["version"]
-            if locs and st in ("VALIDATED", "CANONICAL", "SUPPORTED"):
-                eid, aid = f"E_{rid}", f"V_{rid}"
-                _add_ev(eid, f"Atlas evidence for {rid}", locs)
-                _add_art(aid, f"Atlas artifact for {rid}", locs)
-                relations.append({
-                    "type": "Supports", "source": eid, "target": rid,
-                    "assumptions": "atlas_coverage", "method": str(req.get("capability", "atlas")), "version": prop_d["version"],
-                })
-                relations.append({
-                    "type": "Qualifies", "source": aid, "target": rid,
-                    "domain": str(req.get("sim", "all")), "tolerance": "atlas_gate", "outcome": "PASS", "version": prop_d["version"],
-                })
+    if not atlas_p.is_file():
+        raise InputError(f"missing atlas coverage file {atlas_p}")
+    atlas = _load_json_dict(atlas_p, "atlas coverage")
+    reqs = atlas.get("requirements", [])
+    if not isinstance(reqs, list) or not all(isinstance(r, dict) and isinstance(r.get("id"), str) for r in reqs):
+        raise InputError(f"atlas coverage {atlas_p} must hold a list of requirement objects with string id")
+    for req in reqs:
+        rid = req["id"]
+        st = req.get("state", "PLANNED")
+        ev_rel = req.get("evidence")
+        locs = _normalize_ledger_locators(ev_rel, repo_root) if isinstance(ev_rel, str) else []
+        watched = _ast_watched_paths([nl[len("repo:") :] for nl in locs], repo_root)
+        prop_d = {"id": rid, "statement": req.get("requirement", rid), "version": str(req.get("release", "0.5.5"))}
+        if watched:
+            prop_d["watched_paths"] = watched
+        if st == "OUT_OF_SCOPE":
+            prop_d["required_domain"] = ["in_scope"]
+        propositions.append(prop_d)
+        current_versions[rid] = prop_d["version"]
+        if locs and st in ("VALIDATED", "CANONICAL", "SUPPORTED"):
+            eid, aid = f"E_{rid}", f"V_{rid}"
+            _add_ev(eid, f"Atlas evidence for {rid}", locs)
+            _add_art(aid, f"Atlas artifact for {rid}", locs)
+            relations.append({
+                "type": "Supports", "source": eid, "target": rid,
+                "assumptions": "atlas_coverage", "method": str(req.get("capability", "atlas")), "version": prop_d["version"],
+            })
+            relations.append({
+                "type": "Qualifies", "source": aid, "target": rid,
+                "domain": str(req.get("sim", "all")), "tolerance": "atlas_gate", "outcome": "PASS", "version": prop_d["version"],
+            })
 
     repl_prop_seen: set[str] = set()
     for entry_idx, entry in enumerate(repl_entries):
@@ -670,6 +742,9 @@ def main(argv: list[str] | None = None) -> int:
         try:
             graph = build_ontology_graph(resolve(args.ledger), repo_root=ROOT)
             report = validate_ontology_projection(graph, repo_root=ROOT)
+        except InputError as exc:
+            print(f"check_manuscript_claims: {exc}", file=sys.stderr)
+            return 2
         except Exception as exc:
             print(f"check_manuscript_claims: ontology projection failed: {exc}", file=sys.stderr)
             return 1
@@ -678,7 +753,6 @@ def main(argv: list[str] | None = None) -> int:
             if not args.check_ontology_graph:
                 return 0
         else:
-            from collections import Counter
             counts = dict(sorted(Counter(report["statuses"].values()).items()))
             print(json.dumps({
                 "ok": report["ok"],
