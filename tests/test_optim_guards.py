@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import ast
+import dataclasses
 import inspect
+import json
 import math
 import textwrap
+from dataclasses import replace
 
 import jax
 import jax.numpy as jnp
@@ -13,14 +16,48 @@ import pytest
 
 import jaxfne as jtfne
 from jaxfne._model import Model
+from jaxfne.analysis.cluster_profile_ci import (
+    _interpolate_crossings,
+    cluster_bootstrap_ci,
+    hessian_conditioning,
+    profile_likelihood_ci,
+)
+from jaxfne.analysis.fisher_design import fisher_report, whitened_jacobian
+from jaxfne.core import MatrixParameterSpec
 from jaxfne.objectives import (
     compute_synchrony_metric,
     spectrolaminar_objective,
     spectrolaminar_objective_factory,
     spectrolaminar_profile_score,
 )
-from jaxfne.optim import optax_loops
-from jaxfne.optim.core import _run_optax_clipped_loop
+from jaxfne.optim import (
+    OptimizerSpec,
+    _agsdr_candidates_from_noise,
+    _run_agsdr_optimization_loop,
+    agsdr,
+    apply_parameter_constraints,
+    enforce_parameter_bounds,
+    gsdr,
+    gsgd,
+    optax_adam,
+    optax_loops,
+    optax_sgd,
+    propose_blackbox_candidates,
+    random_search,
+)
+from jaxfne.optim import _resolve_optimizer as _resolve_optimizer_optim_core_guards
+from jaxfne.optim.bounds import (
+    enforce_parameter_bounds as enforce_parameter_bounds_optim_handles_manifests_bounds_guards,
+)
+from jaxfne.optim.core import _resolve_optimizer, _run_optax_clipped_loop
+from jaxfne.optim.handles import (
+    _evaluate_handle_candidate,
+    _handle_initial_midpoint,
+    _normalize_handle_bounds,
+    _rate_targets_groups,
+    _tune_handles_soft_rate_optax,
+)
+from jaxfne.optim.manifests import serialize_optimization_manifest
 
 # --- objectives_guards ---
 # Regression guards for spectrolaminar objectives, nulls, and synchrony checks.
@@ -582,10 +619,6 @@ def test_tune_scalar_soft_rate_optax_rejects_inverted_bounds():
 
 # --- optax_loops_guards ---
 # Regression tests for validation and fallback guards in jaxfne.optim.optax_loops.
-from dataclasses import replace
-
-from jaxfne.core import MatrixParameterSpec
-from jaxfne.optim.core import _resolve_optimizer
 
 
 # ---------------------------------------------------------------------------
@@ -1251,23 +1284,6 @@ def test_matrix_agsdr_optax_validates_scalar_bounds(bad_bounds):
 
 # --- optim_core_guards ---
 # Regression guards for jaxfne.optim.core and jaxfne.optim.bounds.
-import json
-
-from jaxfne.optim import (
-    OptimizerSpec,
-    _agsdr_candidates_from_noise,
-    _run_agsdr_optimization_loop,
-    agsdr,
-    apply_parameter_constraints,
-    enforce_parameter_bounds,
-    gsdr,
-    gsgd,
-    optax_adam,
-    optax_sgd,
-    propose_blackbox_candidates,
-    random_search,
-)
-from jaxfne.optim import _resolve_optimizer as _resolve_optimizer_optim_core_guards
 
 
 def _sphere(candidate: dict[str, float]) -> float:
@@ -1817,19 +1833,6 @@ class TestFactoryMetadataCopy:
 
 # --- optim_handles_manifests_bounds_guards ---
 # Regression guards for jaxfne.optim.handles, manifests, and bounds.
-import dataclasses
-
-from jaxfne.optim.bounds import (
-    enforce_parameter_bounds as enforce_parameter_bounds_optim_handles_manifests_bounds_guards,
-)
-from jaxfne.optim.handles import (
-    _evaluate_handle_candidate,
-    _handle_initial_midpoint,
-    _normalize_handle_bounds,
-    _rate_targets_groups,
-    _tune_handles_soft_rate_optax,
-)
-from jaxfne.optim.manifests import serialize_optimization_manifest
 
 _BAD_REAL_SCALARS = [
     True,
@@ -2303,13 +2306,6 @@ class TestEnforceParameterBoundsHardening:
 
 # --- ci_fisher_guards ---
 # Regression guards for cluster/profile CI, Hessian conditioning, and Fisher design.
-from jaxfne.analysis.cluster_profile_ci import (
-    _interpolate_crossings,
-    cluster_bootstrap_ci,
-    hessian_conditioning,
-    profile_likelihood_ci,
-)
-from jaxfne.analysis.fisher_design import fisher_report, whitened_jacobian
 
 
 # --- H3: _interpolate_crossings non-finite and degenerate-threshold guards ---

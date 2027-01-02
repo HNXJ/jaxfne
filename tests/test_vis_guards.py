@@ -1,6 +1,8 @@
 """Tests of vis guards, merged from 3 files; each part starts with its old file name."""
 from __future__ import annotations
 
+import builtins
+import importlib
 import types
 from types import SimpleNamespace
 
@@ -1194,8 +1196,6 @@ def test_hdp_state_trajectories_rejects_invalid_mode():
 # Covers binning/dt consistency, state-trace axes and keys, finite filtering,
 # large-N downsampling, Plotly fallback semantics, honest axis labels,
 # metadata lookup, and bundle validation/cleanup.
-import builtins
-import importlib
 
 vis_mod = importlib.import_module("jaxfne.vis.visualize")
 

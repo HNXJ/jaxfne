@@ -2,17 +2,40 @@
 from __future__ import annotations
 
 import ast
+import copy
+import dataclasses
 import hashlib
 import importlib.util
 import json
+import math
 import os
+import py_compile
+import stat
 import subprocess
 import sys
+import tarfile
+import zipfile
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import patch
 
+import jax.numpy as jnp
+import numpy as np
 import pytest
+
+import jaxfne as jtfne
+from jaxfne import sanity_runtime
+from jaxfne.experiment_a import canonical, observe, receipt
+from jaxfne.experiment_a.canonical import CanonicalDataset, array_sha256, freeze_canonical_dataset
+from jaxfne.experiment_a.metrics import r90_1d
+from jaxfne.experiment_a.protocol import load_protocol_spec
+from jaxfne.public_surface import (
+    capability_catalog_diagnostics,
+    read_bundled_skill,
+    validate_hdp_params_semantics,
+)
 
 # --- atlas_protocol_guards ---
 # Regression guards for atlas, state snapshot, publication protocol, dashboard, and polish helpers.
@@ -993,9 +1016,6 @@ def test_w8_harness_timeout_narrow_except_atomic_and_outside_root(tmp_path, monk
 
 # --- etude_scripts_fixes ---
 # Red-first regression tests for reliability fixes in etude and scientific scripts.
-import stat
-
-import numpy as np
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -1377,8 +1397,6 @@ def test_cortical_column_workflow_no_assert_and_atomic_save(tmp_path, monkeypatc
 
 # --- examples_smoke_coverage ---
 # Smoke coverage for example scripts, including fresh-cwd and public-API checks.
-import py_compile
-from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES_DIR = REPO_ROOT / "examples"
@@ -1547,14 +1565,6 @@ def test_fast_unreferenced_example_executes(
 
 # --- experiment_a_guards ---
 # Regression guards for jaxfne.experiment_a.
-import copy
-import math
-from dataclasses import replace
-
-from jaxfne.experiment_a import canonical, observe, receipt
-from jaxfne.experiment_a.canonical import CanonicalDataset, array_sha256, freeze_canonical_dataset
-from jaxfne.experiment_a.metrics import r90_1d
-from jaxfne.experiment_a.protocol import load_protocol_spec
 
 
 def _tiny_dataset(n_steps: int = 10, n_neurons: int = 4, *, column_height_mm: float | None = 1.0) -> CanonicalDataset:
@@ -1776,8 +1786,6 @@ def test_apply_independent_probe_raises_if_q_mutated(monkeypatch):
 
 # --- harness_scripts_guards ---
 # Regression tests for fail-closed guards in scripts/harness/.
-import tarfile
-import zipfile
 
 
 def _load_harness_module(name: str, filename: str):
@@ -2163,17 +2171,6 @@ def test_audit_81_docs_pages_importable_and_fails_on_empty_nav_and_lists_failure
 
 # --- sanity_and_public_surface_fixes ---
 # Regression tests for sanity_delta, sanity_runtime, and public_surface fixes.
-import dataclasses
-
-import jax.numpy as jnp
-
-import jaxfne as jtfne
-from jaxfne import sanity_runtime
-from jaxfne.public_surface import (
-    capability_catalog_diagnostics,
-    read_bundled_skill,
-    validate_hdp_params_semantics,
-)
 
 
 class TestSanityDeltaFixes:

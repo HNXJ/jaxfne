@@ -67,6 +67,12 @@ from jaxfne._model_tune import (
     _validate_parameter_specs,
 )
 from jaxfne.builders import Configuration, _layer_thickness_mm
+from jaxfne.connectivity import (
+    ConnectionCompileResult,
+    _candidate_pairs_localized,
+    compile_connection_rules,
+    compile_connection_rules_jax,
+)
 from jaxfne.emitters import (
     EdgeList,
     IzhikevichParams,
@@ -76,6 +82,13 @@ from jaxfne.emitters import (
 from jaxfne.emitters_hh import HHMorphology
 from jaxfne.emitters_lif import LIFNetworkParams, make_lif_params
 from jaxfne.emitters_rate import _checked_rate_scalar, check_rate_params
+from jaxfne.intervene import (
+    Intervention,
+    _observe,
+    _verdict,
+    intervention_from_manifest,
+    network_spec_digest,
+)
 from jaxfne.neuronal_tensor import (
     Area,
     InterConnection,
@@ -2291,19 +2304,6 @@ def test_intra_step_rounds_refusal_is_adex_only(family):
 
 # --- conn_intervene_guards ---
 # Guard tests for connectivity compilation and intervention verification.
-from jaxfne.connectivity import (
-    ConnectionCompileResult,
-    _candidate_pairs_localized,
-    compile_connection_rules,
-    compile_connection_rules_jax,
-)
-from jaxfne.intervene import (
-    Intervention,
-    _observe,
-    _verdict,
-    intervention_from_manifest,
-    network_spec_digest,
-)
 
 
 # --- compile_connection_rules_jax (padding, empties, validation) ---

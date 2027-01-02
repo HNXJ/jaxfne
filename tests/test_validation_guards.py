@@ -1,7 +1,15 @@
 """Tests of validation guards, merged from 4 files; each part starts with its old file name."""
 from __future__ import annotations
 
+import importlib
+import json
 import math
+import pathlib
+import subprocess
+import sys
+import types
+import warnings
+from types import SimpleNamespace
 
 import jax
 import jax.numpy as jnp
@@ -9,7 +17,10 @@ import numpy as np
 import pytest
 
 import jaxfne.hdp_rules_pkpd  # noqa: F401
+from jaxfne import connectivity as conn_mod
+from jaxfne import neuronal_tensor as nt
 from jaxfne.emitters_hh import make_hh_params, reference_4comp_morphology, simulate_hh
+from jaxfne.fields import ephaptic, proxy
 from jaxfne.fields.ephaptic import disc_averaged_potential_v, kirchhoff_planar_source_matrix
 from jaxfne.fields.kernel_lfp import ElectrodeProbe, make_dbc_probe, make_neuropixels_probe
 from jaxfne.fields.proxy import (
@@ -20,8 +31,32 @@ from jaxfne.fields.proxy import (
     spectrolaminar_psd,
     validate_source_field_status,
 )
+from jaxfne.fields.solvers import experimental_poisson_1d
 from jaxfne.hdp_rule import HDPRuleContext, get_hdp_rule
 from jaxfne.multiscale.pkpd import CompartmentPKParams, step_compartment_pk
+from jaxfne.tutorial_utils import (
+    build_laminar_column,
+    make_laminar_column_config,
+    make_stimulus,
+    simulate_laminar_trials,
+)
+from jaxfne.validation import (
+    CalibrationSpec,
+    build_poisson_admissibility_report,
+    compilation_registry,
+    is_valid_signal,
+    make_gauge_diagnostic,
+    make_manufactured_residual_diagnostic,
+    make_recompilation_guard,
+    make_source_balance_diagnostic,
+    validate_diagonal_conductivity,
+    validate_full_spd_conductivity,
+    validate_poisson_gauge_condition,
+    validate_poisson_source_conservation,
+    validate_poisson_spd_conductivity,
+    validate_scalar_conductivity,
+)
+from jaxfne.vis import exporters, spectra, traces
 
 # --- validation_edge_guards ---
 # Regression tests for scalar, shape, dtype, warning, overflow, and tracer-primal guards.
@@ -338,25 +373,6 @@ def test_hh_multi_jvp_rejects_bad_concrete_primal_ou_sigma_and_ou_tau() -> None:
 
 # --- validation_guards ---
 # Focused regression tests for validation guardrails and numerical checks.
-import warnings
-
-from jaxfne.fields.solvers import experimental_poisson_1d
-from jaxfne.validation import (
-    CalibrationSpec,
-    build_poisson_admissibility_report,
-    compilation_registry,
-    is_valid_signal,
-    make_gauge_diagnostic,
-    make_manufactured_residual_diagnostic,
-    make_recompilation_guard,
-    make_source_balance_diagnostic,
-    validate_diagonal_conductivity,
-    validate_full_spd_conductivity,
-    validate_poisson_gauge_condition,
-    validate_poisson_source_conservation,
-    validate_poisson_spd_conductivity,
-    validate_scalar_conductivity,
-)
 
 
 class TestPoissonToleranceAndSPDGuards:
@@ -701,18 +717,6 @@ class TestBoolAndNonFiniteLowGuards:
 
 # --- validation_polish_guards ---
 # Regression tests for validation and edge-case guards across fields, optim, vis, and helpers.
-import importlib
-
-from jaxfne import connectivity as conn_mod
-from jaxfne import neuronal_tensor as nt
-from jaxfne.fields import ephaptic, proxy
-from jaxfne.tutorial_utils import (
-    build_laminar_column,
-    make_laminar_column_config,
-    make_stimulus,
-    simulate_laminar_trials,
-)
-from jaxfne.vis import exporters, spectra, traces
 
 kernel_lfp = importlib.import_module("jaxfne.fields.kernel_lfp")
 
@@ -916,12 +920,6 @@ def test_export_figure_rejects_unsupported_format(tmp_path) -> None:
 
 # --- failopen_logic_guards ---
 # Red-first regression tests for fail-closed script guards and output hygiene.
-import json
-import pathlib
-import subprocess
-import sys
-import types
-from types import SimpleNamespace
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO_ROOT / "scripts"

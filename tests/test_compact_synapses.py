@@ -14,6 +14,7 @@ from jaxfne import w2_parameter_expression as w2
 from jaxfne._edge_class_storage import (
     audit_edge_list_storage,
     delay_steps_are_uniform_zero,
+    materialize_edge_list_arrays,
     tau_ms_matches_declared_mechanism_table,
     weight_matches_presynaptic_sign_magnitude,
     weight_matches_sign_receptor_magnitude,
@@ -23,6 +24,7 @@ from jaxfne._model_tune import (
     CANDIDATE_BATCH_STATUS,
     _candidate_state_evidence,
     _model_with_matrix_parameter,
+    _model_with_scalar_parameter,
 )
 from jaxfne.emitters import (
     EdgeList,
@@ -30,6 +32,7 @@ from jaxfne.emitters import (
     resolve_edge_delay_steps,
     resolve_edge_tau_ms,
     resolve_edge_weight,
+    resolve_receptor_index,
     sign_only_tau_exc_ms,
     sign_only_tau_inh_ms,
 )
@@ -1364,9 +1367,6 @@ def test_candidate_batch_status_reflects_zero_delay_edge_list_support():
 
 # --- tune_compact_gampa_fix ---
 # Regression tests for compact-storage gAMPA scaling and tune batch recording flags.
-from jaxfne._edge_class_storage import materialize_edge_list_arrays
-from jaxfne._model_tune import _model_with_scalar_parameter
-from jaxfne.emitters import resolve_receptor_index
 
 
 def _build_edge_model(
