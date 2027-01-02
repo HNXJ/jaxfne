@@ -3591,6 +3591,130 @@ def test_generate_meg_eeg_figures_site_packages_guard_raises_runtime_error():
     assert "raise RuntimeError(" in src
 
 
+@pytest.mark.parametrize("height_mm", [1.60, 1.0])
+def test_generate_meg_eeg_figures_f1_normalizes_depth_by_column_height_mm(
+    tmp_path, monkeypatch, height_mm
+):
+    monkeypatch.setattr(sys, "argv", ["pytest"])
+    mod = _load("generate_meg_eeg_figures_t3", "scripts/generate_meg_eeg_figures.py")
+
+    n_neurons = 160
+    z_mm = np.linspace(0.0, height_mm, n_neurons, dtype=np.float64)
+    pos = np.zeros((n_neurons, 3), dtype=np.float64)
+    pos[:, 2] = z_mm
+
+    order, z_sorted, layer_labels = mod.laminar_raster_layout(z_mm, height_mm)
+    assert np.array_equal(order, np.arange(n_neurons))
+    assert np.isclose(z_sorted[0], 0.0) and np.isclose(z_sorted[-1], 1.0)
+    assert dict((lab, y) for y, lab in layer_labels) == {"L2/3": 27, "L4": 80, "L5": 133}
+
+    n_steps = int(mod.DUR / mod.DT)
+    sources = np.zeros((n_steps, n_neurons), dtype=np.float64)
+    sources[:, -1] = 1.0
+    sources[::40, -1] = -1.0
+    t_idx = np.arange(n_steps)
+    sources[:, 0] = np.sin(2.0 * np.pi * t_idx * mod.DT / 50.0)
+    spikes = np.zeros((n_steps, n_neurons), dtype=np.float32)
+    spikes[int(mod.BURN / mod.DT) + 10, :] = 1.0
+
+    monkeypatch.setattr(mod, "K_SEEDS", 1)
+    monkeypatch.setattr(mod, "M_COLS", 12)
+    monkeypatch.setattr(mod, "simulate", lambda seed: (sources, spikes, pos, height_mm))
+    xyz = np.array(
+        [
+            [0.06, 0.0, 0.0],
+            [-0.06, 0.0, 0.0],
+            [0.0, 0.06, 0.0],
+            [0.0, -0.06, 0.0],
+            [0.04, 0.04, 0.02],
+            [-0.04, 0.04, 0.02],
+            [0.04, -0.04, 0.02],
+            [-0.04, -0.04, 0.02],
+            [0.03, 0.03, -0.04],
+            [-0.03, 0.03, -0.04],
+            [0.03, -0.03, -0.04],
+            [-0.03, -0.03, -0.04],
+        ],
+        dtype=np.float64,
+    )
+    nrm = xyz / np.linalg.norm(xyz, axis=1, keepdims=True)
+    monkeypatch.setattr(mod, "folded_sphere_surface", lambda m: (xyz, nrm))
+
+    def fake_sensor_cap(n_ch, radius, *a):
+        ang = np.linspace(0.0, 2.0 * np.pi, n_ch, endpoint=False)
+        nrm_s = np.column_stack([0.3 * np.cos(ang), 0.3 * np.sin(ang), np.full(n_ch, np.sqrt(0.91))])
+        return nrm_s * radius, nrm_s
+
+    monkeypatch.setattr(mod, "sphere_sensor_cap", fake_sensor_cap)
+    monkeypatch.setattr(
+        mod,
+        "meg_sphere_leadfield",
+        lambda mp, mn, cx, cn: np.ones((len(mp), len(cx)), dtype=np.float64),
+    )
+    monkeypatch.setattr(
+        mod,
+        "eeg_sphere_leadfield",
+        lambda ep, cx, cn, **kw: np.ones((len(ep), len(cx)), dtype=np.float64),
+    )
+    monkeypatch.setattr(
+        mod,
+        "tile_column_dipoles",
+        lambda p, m, key, **kw: (
+            np.repeat(p[0][:, None], m, axis=1),
+            np.zeros(m, dtype=np.int32),
+            np.zeros(m, dtype=np.int32),
+        ),
+    )
+
+    class _StopAfterF1(Exception):
+        pass
+
+    captured = {"colors": None, "labels": {}}
+    orig_scatter = mod.plt.Axes.scatter
+    orig_text = mod.plt.Axes.text
+    orig_savefig = mod.plt.Figure.savefig
+
+    def spy_scatter(self, x, y, *args, **kwargs):
+        if "c" in kwargs and len(np.asarray(kwargs["c"])) == n_neurons:
+            captured["colors"] = np.asarray(kwargs["c"])
+        return orig_scatter(self, x, y, *args, **kwargs)
+
+    def spy_text(self, x, y, s, *args, **kwargs):
+        if s in ("L2/3", "L4", "L5"):
+            captured["labels"][s] = int(y)
+        return orig_text(self, x, y, s, *args, **kwargs)
+
+    def stop_on_column_png(self, fname, *args, **kwargs):
+        if Path(fname).name == "column.png":
+            raise _StopAfterF1()
+        return orig_savefig(self, fname, *args, **kwargs)
+
+    monkeypatch.setattr(mod.plt.Axes, "scatter", spy_scatter)
+    monkeypatch.setattr(mod.plt.Axes, "text", spy_text)
+    monkeypatch.setattr(mod.plt.Figure, "savefig", stop_on_column_png)
+
+    with pytest.raises(_StopAfterF1):
+        mod.main(["--output-dir", str(tmp_path)])
+
+    colors = captured["colors"]
+    assert colors is not None
+    counts = {
+        "L2/3": int(np.sum(colors == "#1f618d")),
+        "L4": int(np.sum(colors == "#117a65")),
+        "L5": int(np.sum(colors == "#922b21")),
+    }
+    assert counts == {"L2/3": 53, "L4": 54, "L5": 53}
+    assert captured["labels"] == {"L2/3": 27, "L4": 80, "L5": 133}
+
+
+@pytest.mark.parametrize("bad_height", [0.0, -1.6, float("nan"), float("inf"), True, "bad"])
+def test_generate_meg_eeg_figures_rejects_invalid_column_height_mm(monkeypatch, bad_height):
+    monkeypatch.setattr(sys, "argv", ["pytest"])
+    mod = _load("generate_meg_eeg_figures_t4", "scripts/generate_meg_eeg_figures.py")
+    with pytest.raises(ValueError, match="column_height_mm"):
+        mod.normalize_relative_depth(np.array([0.0, 0.8, 1.6]), bad_height)
+
+
 # ---------------------------------------------------------------------------
 # scripts/generate_release_gallery.py
 # ---------------------------------------------------------------------------
