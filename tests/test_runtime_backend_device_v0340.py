@@ -325,10 +325,16 @@ def test_gate9_run_continuation_execution_matches_model_simulate():
 
     next_state, outputs = run_continuation(step_fn, init_state, drive)
 
-    # Invariance check
-    np.testing.assert_array_equal(np.asarray(sig_base.V_m), np.asarray(outputs[0]))
+    # Invariance check: CPU matches bitwise; on non-CPU backends XLA may fuse
+    # _run_cached_segment's dynamic-arg outer jit differently from
+    # compile_step_fn's constant-folded closure (1-ULP float32 rounding).
     np.testing.assert_array_equal(np.asarray(sig_base.spikes), np.asarray(outputs[1]))
-    np.testing.assert_array_equal(np.asarray(sig_base.sources), np.asarray(outputs[2]))
+    if jax.default_backend() == "cpu":
+        np.testing.assert_array_equal(np.asarray(sig_base.V_m), np.asarray(outputs[0]))
+        np.testing.assert_array_equal(np.asarray(sig_base.sources), np.asarray(outputs[2]))
+    else:
+        np.testing.assert_allclose(np.asarray(sig_base.V_m), np.asarray(outputs[0]), rtol=1e-6, atol=1e-6)
+        np.testing.assert_allclose(np.asarray(sig_base.sources), np.asarray(outputs[2]), rtol=1e-6, atol=1e-6)
     assert next_state.step_index == state_out.step_index
 
 
