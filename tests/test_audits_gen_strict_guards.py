@@ -427,6 +427,42 @@ def test_gen_methods_055_rejects_non_strict_json(tmp_path):
         mod._row(bad_dup)
 
 
+def test_gen_methods_055_check_is_version_independent_and_detects_drift(tmp_path, monkeypatch):
+    mod = _load_script("gen_methods_055_drift_t", "scripts/gen_methods_055.py")
+
+    # Committed table matches current generator output.
+    monkeypatch.setattr(sys, "argv", ["gen_methods_055.py", "--check"])
+    assert mod.main() == 0
+
+    # Output must not drift when only the runtime jaxfne version changes.
+    baseline = mod.render()
+    monkeypatch.setattr(mod.jaxfne, "__version__", "9.9.9-test")
+    assert mod.render() == baseline
+
+    # Non-vacuous: --check catches real result-file and table-body drift.
+    res_dir = tmp_path / "res"
+    res_dir.mkdir()
+    sample = res_dir / "sample.json"
+    sample.write_text(
+        json.dumps({"scenario": "AT-01", "level": "RELATIVE_PROXY", "_meta": {"jaxfne_version": "0.5.0", "runner": "r"}}),
+        encoding="utf-8",
+    )
+    out = tmp_path / "methods_055.md"
+    monkeypatch.setattr(mod, "RES", res_dir)
+    monkeypatch.setattr(mod, "OUT", out)
+    out.write_text(mod.render(), encoding="utf-8")
+    assert mod.main() == 0
+
+    sample.write_text(
+        json.dumps({"scenario": "AT-02", "level": "RELATIVE_PROXY", "_meta": {"jaxfne_version": "0.5.0", "runner": "r"}}),
+        encoding="utf-8",
+    )
+    assert mod.main() == 1
+
+    out.write_text(mod.render() + "extra\n", encoding="utf-8")
+    assert mod.main() == 1
+
+
 # ---------------------------------------------------------------------------
 # 7. scripts/mkdocs_atlas_stubs.py
 # ---------------------------------------------------------------------------

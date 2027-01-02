@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import jaxfne  # noqa: E402
+import jaxfne  # noqa: E402, F401
 from scripts._eol import write_text_keep_eol  # noqa: E402
 
 _jaxfne_file = getattr(sys.modules["jaxfne"], "__file__", None)
@@ -118,8 +118,6 @@ def render() -> str:
         "column quotes the file's noise seed: top-level `noise_seed`/`seed`, "
         "or `spec.noise.seed` shown as path=value when nested. The recorded "
         "jaxfne version and runner come from `_meta` only.",
-        "",
-        f"Generator ran against jaxfne {jaxfne.__version__}.",
         "",
         "| result file | scenario | level | predeclared tolerances | seed | jaxfne (recorded) | runner |",
         "|---|---|---|---|---|---|---|",
