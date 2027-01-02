@@ -107,15 +107,20 @@ def test_record_weight_trace_false_drops_w_trace_but_keeps_dynamics_identical():
     scale -- plans.json:hdp-edge-trace-memory-scaling), while w_final/H_trace
     and the actual simulated V_m trajectory are bit-identical to the default
     (True) run with the same seed."""
-    hp = {"alpha": 0.05, "gamma": 0.5, "K_ctrl": 0.15, "K_HDP": 0.01, "tau_0_ms": 5.0}
-    model_true = _build({"enable_hdp": True, "hdp_params": hp})
-    sig_true = jtfne.simulate(model_true, duration_ms=D, dt_ms=DT, seed=SEED)
-    diag_true = model_true.last_hdp_diagnostics()
+    from jaxfne._runtime_config import _device_scope
 
-    model_false = _build({"enable_hdp": True,
-                          "hdp_params": {**hp, "record_weight_trace": False}})
-    sig_false = jtfne.simulate(model_false, duration_ms=D, dt_ms=DT, seed=SEED)
-    diag_false = model_false.last_hdp_diagnostics()
+    hp = {"alpha": 0.05, "gamma": 0.5, "K_ctrl": 0.15, "K_HDP": 0.01, "tau_0_ms": 5.0}
+    # Exact bit-equality compares two edge_list float32 runs; pin CPU to avoid
+    # nondeterministic GPU atomicAdd order across identical calls.
+    with _device_scope("cpu"):
+        model_true = _build({"enable_hdp": True, "hdp_params": hp})
+        sig_true = jtfne.simulate(model_true, duration_ms=D, dt_ms=DT, seed=SEED)
+        diag_true = model_true.last_hdp_diagnostics()
+
+        model_false = _build({"enable_hdp": True,
+                              "hdp_params": {**hp, "record_weight_trace": False}})
+        sig_false = jtfne.simulate(model_false, duration_ms=D, dt_ms=DT, seed=SEED)
+        diag_false = model_false.last_hdp_diagnostics()
 
     assert diag_true["w_trace"] is not None
     assert diag_false["w_trace"] is None
@@ -132,6 +137,8 @@ def test_simulate_batch_engages_hdp_and_default_is_unaffected():
     (2026-07-22): prior to this pass, simulate_batch never read enable_hdp at
     all, so a caller enabling HDP via simulate() and calling simulate_batch()
     on the same Model/config would silently diverge (HDP-active vs not)."""
+    from jaxfne._runtime_config import _device_scope
+
     model = _build()
     sim_on = jtfne.Simulation(duration_ms=D, dt_ms=DT, seed=SEED,
                               runtime=jtfne.RuntimeConfig(
@@ -139,26 +146,29 @@ def test_simulate_batch_engages_hdp_and_default_is_unaffected():
                                   hdp_params={"alpha": 0.05, "gamma": 0.5,
                                               "K_ctrl": 0.15, "K_HDP": 0.01,
                                               "tau_0_ms": 5.0}))
-    b_on = model.simulate_batch(sim_on, n_seeds=3)
-    assert b_on["metadata"]["enable_hdp"] is True
-    assert bool(np.isfinite(np.asarray(b_on["V_m"])).all())
+    # Exact bit-equality compares two edge_list float32 runs; pin CPU to avoid
+    # nondeterministic GPU atomicAdd order across identical calls.
+    with _device_scope("cpu"):
+        b_on = model.simulate_batch(sim_on, n_seeds=3)
+        assert b_on["metadata"]["enable_hdp"] is True
+        assert bool(np.isfinite(np.asarray(b_on["V_m"])).all())
 
-    # Non-null HDP batch V_m must actually differ from the non-HDP baseline
-    # batch (proves the HDP kernel really ran, not just that no error occurred).
-    sim_base = jtfne.Simulation(duration_ms=D, dt_ms=DT, seed=SEED,
-                                runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"))
-    b_base = model.simulate_batch(sim_base, n_seeds=3)
-    assert not np.array_equal(np.asarray(b_on["V_m"]), np.asarray(b_base["V_m"]))
+        # Non-null HDP batch V_m must actually differ from the non-HDP baseline
+        # batch (proves the HDP kernel really ran, not just that no error occurred).
+        sim_base = jtfne.Simulation(duration_ms=D, dt_ms=DT, seed=SEED,
+                                    runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"))
+        b_base = model.simulate_batch(sim_base, n_seeds=3)
+        assert not np.array_equal(np.asarray(b_on["V_m"]), np.asarray(b_base["V_m"]))
 
-    # enable_hdp omitted (default False) must be unaffected -- matches the
-    # non-HDP edge_list baseline bit-exactly when the same recurrent_backend
-    # is used (RuntimeConfig()'s own default backend is "dense", a different
-    # kernel entirely, so pin edge_list on both sides for a fair comparison).
-    sim_default = jtfne.Simulation(duration_ms=D, dt_ms=DT, seed=SEED,
-                                   runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"))
-    b_default = model.simulate_batch(sim_default, n_seeds=3)
-    assert b_default["metadata"]["enable_hdp"] is False
-    assert np.array_equal(np.asarray(b_default["V_m"]), np.asarray(b_base["V_m"]))
+        # enable_hdp omitted (default False) must be unaffected -- matches the
+        # non-HDP edge_list baseline bit-exactly when the same recurrent_backend
+        # is used (RuntimeConfig()'s own default backend is "dense", a different
+        # kernel entirely, so pin edge_list on both sides for a fair comparison).
+        sim_default = jtfne.Simulation(duration_ms=D, dt_ms=DT, seed=SEED,
+                                       runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"))
+        b_default = model.simulate_batch(sim_default, n_seeds=3)
+        assert b_default["metadata"]["enable_hdp"] is False
+        assert np.array_equal(np.asarray(b_default["V_m"]), np.asarray(b_base["V_m"]))
 
 
 def test_cache_key_isolated_across_hdp_params_on_reused_model():
