@@ -199,7 +199,7 @@ Emitter variation is a **later** étude on the same observation stack.
 
 === "Still"
 
-    ![Multiscale observation bundle figure](../assets/etudes/multiscale_observation.png)
+    ![Six-panel multiscale observation figure: frozen spikes and source Q, narrow vs wide LFP-proxy traces, mean R90 bar chart, LFP vs CSD spectra, and spectra under O_k](../assets/etudes/multiscale_observation.png)
 
 === "Interactive"
 
@@ -208,7 +208,7 @@ Emitter variation is a **later** étude on the same observation stack.
 *The Interactive tab shows the spike-raster panel; every panel is linked under Interactive panels below.*
 
 
-Committed bundle still of the frozen run (`artifacts/etudes/bundles/multiscale_observation/figure.png`); its Interactive tab shows the spike-raster panel.
+Committed bundle still of the frozen run (`artifacts/etudes/bundles/multiscale_observation/figure.png`; overall title "Multiscale observation (relative proxy; Q frozen)"); its Interactive tab shows the spike-raster panel. Six panels: (A, top-left) spike raster of frozen `X` (40 neurons over 0–2000 ms); (A, top-middle) heatmap of frozen source `Q` over time index (0–3999, `dt=0.5` ms; unlabeled colorbar, ticks 5–25, relative); (B, top-right) mid-contact LFP proxy (contact 8 of 16, relative, unlabeled axes) for `narrow` (blue) and `wide` (orange) over 0–400 ms (initial transient ~50/~280; baseline ~20/~115–120 with periodic bursts to ~50/~185); (B, bottom-left) `mean R90` bar chart across `lfp_ref` (0.163), `lfp_narrow` (0.080), `lfp_wide` (0.371), `lfp_sparse` (0.156), and `lfp_dense` (0.158); (C, bottom-middle) `LFP` vs `CSD` power spectra (relative power, unlabeled y-axis) over 1–150 Hz, with `CSD` peaking near 118 at low frequency; (E, bottom-right) `Q`, `LFP`, `CSD`, `EEG_sup`, and `EEG_deep` spectra on one linear axis (0–120, relative) over 1–150 Hz, where `CSD` dominates and the remaining traces stay below ~10 near low frequency.
 
 ## Interactive panels (dark)
 

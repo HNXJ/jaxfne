@@ -161,7 +161,7 @@ PYTHONPATH=. python3 scripts/run_heterogeneous_emitters_etude.py
 
 === "Still"
 
-    ![Heterogeneous emitters bundle figure](../assets/etudes/heterogeneous_emitters.png)
+    ![Six-panel heterogeneous emitters figure: spike rasters, declared sources Q, and mid-contact LFP proxy for izh (top) and hei (bottom)](../assets/etudes/heterogeneous_emitters.png)
 
 === "Interactive"
 
@@ -170,7 +170,7 @@ PYTHONPATH=. python3 scripts/run_heterogeneous_emitters_etude.py
 *The Interactive tab shows the spike-raster panel; every panel is linked under Interactive panels below.*
 
 
-Committed bundle still of the frozen run (`artifacts/etudes/bundles/heterogeneous_emitters/figure.png`); its Interactive tab shows the spike-raster panel.
+Committed bundle still of the frozen run (`artifacts/etudes/bundles/heterogeneous_emitters/figure.png`; overall title "Heterogeneous emitters, same O_k (relative; Q not equated)"); its Interactive tab shows the spike-raster panel. Six panels, top row `izh` (N=10) and bottom row `hei` (N=2), without axis labels or colorbars: (left) spike rasters — `izh` over 0–1000 ms with dense firing during the 100–600 ms step and 700–750 ms pulse, and `hei` autoscaled to ~1.5–7 ms around its two threshold crossings (neuron 0 near 1.5 ms, neuron 1 at 7.0 ms); (middle) heatmaps of declared source `Q` over time step index (0–1999, `dt=0.5` ms; relative, uncalibrated per family); (right) mid-contact `lfp_ref` proxy trace (contact 8 of 16) over 0–1000 ms in relative units (`izh` ~15 baseline, peaking near 68 during step/pulse; `hei` rising from ~−1.5×10⁻⁵ to ~3×10⁻⁵).
 
 ## Interactive panels (dark)
 
