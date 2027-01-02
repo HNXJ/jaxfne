@@ -54,15 +54,20 @@ def _zero_rule_params(rule):
 
 @pytest.mark.parametrize("rule", ["synthetic_presyn_gain", EPHAPTIC_RULE_NAME])
 def test_zero_gain_rule_equals_rule_free_on_edge_list(rule):
+    from jaxfne._runtime_config import _device_scope
+
     model = _model()
-    free = jtfne.simulate(
-        model, duration_ms=DURATION_MS, dt_ms=DT_MS, seed=SEED,
-        runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"),
-    )
-    zero = jtfne.simulate(
-        model, duration_ms=DURATION_MS, dt_ms=DT_MS, seed=SEED,
-        runtime=jtfne.RuntimeConfig(enable_hdp=True, hdp_params=_zero_rule_params(rule), recurrent_backend="edge_list"),
-    )
+    # Exact bit-equality compares two edge_list float32 runs; pin CPU to avoid
+    # nondeterministic GPU atomicAdd order across identical calls.
+    with _device_scope("cpu"):
+        free = jtfne.simulate(
+            model, duration_ms=DURATION_MS, dt_ms=DT_MS, seed=SEED,
+            runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"),
+        )
+        zero = jtfne.simulate(
+            model, duration_ms=DURATION_MS, dt_ms=DT_MS, seed=SEED,
+            runtime=jtfne.RuntimeConfig(enable_hdp=True, hdp_params=_zero_rule_params(rule), recurrent_backend="edge_list"),
+        )
     s_free, s_zero = np.asarray(free.spikes), np.asarray(zero.spikes)
     assert (s_free > 0.5).sum() > 0, "fixture must spike"
     np.testing.assert_array_equal(s_zero, s_free)
@@ -284,6 +289,8 @@ def test_auto_rule_free_equals_explicit_dense():
 
 @pytest.mark.parametrize("rule", ["synthetic_presyn_gain", EPHAPTIC_RULE_NAME])
 def test_auto_hdp_equals_explicit_edge_list_including_state(rule):
+    from jaxfne._runtime_config import _device_scope
+
     model = _model(n=N, duration_ms=60.0)
     params = _zero_rule_params(rule)
     if rule == "synthetic_presyn_gain":
@@ -295,7 +302,10 @@ def test_auto_hdp_equals_explicit_edge_list_including_state(rule):
         return jtfne.simulate(model, duration_ms=60.0, dt_ms=DT_MS, seed=SEED, return_state=True,
                               runtime=jtfne.RuntimeConfig(enable_hdp=True, hdp_params=params, **rt))
 
-    (auto, s_auto), (edge, s_edge) = run(), run(recurrent_backend="edge_list")
+    # Exact bit-equality compares two edge_list float32 runs; pin CPU to avoid
+    # nondeterministic GPU atomicAdd order across identical calls.
+    with _device_scope("cpu"):
+        (auto, s_auto), (edge, s_edge) = run(), run(recurrent_backend="edge_list")
     assert auto.metadata["recurrent_backend"] == "edge_list"
     _assert_same_run(auto, edge)
     import jax
@@ -308,15 +318,20 @@ def test_auto_hdp_equals_explicit_edge_list_including_state(rule):
 
 def test_return_state_parity_bounded_on_edge_list():
     """P-076: ``return_state=True`` matches no-state ``simulate()`` within measured 2-ULP / rtol=1e-6 bound."""
+    from jaxfne._runtime_config import _device_scope
+
     model = _small_model()
-    plain = jtfne.simulate(
-        model, duration_ms=PROV_DURATION_MS, dt_ms=DT_MS, seed=SEED,
-        runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"),
-    )
-    with_state, state = jtfne.simulate(
-        model, duration_ms=PROV_DURATION_MS, dt_ms=DT_MS, seed=SEED, return_state=True,
-        runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"),
-    )
+    # Exact 2-ULP bound was measured on CPU float32; pin CPU to avoid
+    # nondeterministic GPU atomicAdd order pushing max_ulp past 2.
+    with _device_scope("cpu"):
+        plain = jtfne.simulate(
+            model, duration_ms=PROV_DURATION_MS, dt_ms=DT_MS, seed=SEED,
+            runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"),
+        )
+        with_state, state = jtfne.simulate(
+            model, duration_ms=PROV_DURATION_MS, dt_ms=DT_MS, seed=SEED, return_state=True,
+            runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"),
+        )
     assert state is not None
     s_plain, s_state = np.asarray(plain.spikes), np.asarray(with_state.spikes)
     assert (s_plain > 0.5).sum() > 0, "fixture must spike"
