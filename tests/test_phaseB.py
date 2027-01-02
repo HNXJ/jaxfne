@@ -150,6 +150,7 @@ def test_cubic_penalty_coupled_rule_converges_to_interior() -> None:
 #     assertion required; BCM is documented as the stabilizing rule).
 #   - For hebbian/linear/hebbian_pairwise: assert G is NOT finite (diverges),
 #     documenting the instability under this configuration.
+# Deterministic isolation params (match B-08)
 DT_MS_phaseB_stage2_G_stability = 1.0
 G_MIN = -5.0
 G_MAX = 5.0
