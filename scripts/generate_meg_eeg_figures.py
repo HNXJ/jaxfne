@@ -54,6 +54,10 @@ COL_NAM = 1e-9  # declared per-column dipole RMS: 1 nA m
 SIGMA = 0.33  # S/m, homogeneous head
 GREEN, ORANGE, PURPLE, GREY = "#1b7f5a", "#d35400", "#7d3c98", "#555555"
 FIG = (12.4, 5.0)
+DEFAULT_COLUMN_HEIGHT_MM = 1.60
+LAYER_THRESHOLDS = (0.33, 0.67)
+LAYER_COLORS = ("#1f618d", "#117a65", "#922b21")
+LAYER_LABEL_ANCHORS = ((0.165, "L2/3"), (0.5, "L4"), (0.835, "L5"))
 GENERATED_FILES = (
     "column.png",
     "cortex.png",
@@ -63,6 +67,45 @@ GENERATED_FILES = (
     "scaling.png",
     "spectra.png",
 )
+
+
+def normalize_relative_depth(
+    z_mm: np.ndarray, column_height_mm: float = DEFAULT_COLUMN_HEIGHT_MM
+) -> np.ndarray:
+    """Convert neuron z coordinates in mm to relative column depth in [0, 1]."""
+    if isinstance(column_height_mm, bool):
+        raise ValueError(f"column_height_mm must be finite and > 0; got {column_height_mm!r}")
+    try:
+        height = float(column_height_mm)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"column_height_mm must be finite and > 0; got {column_height_mm!r}") from exc
+    if not np.isfinite(height) or height <= 0.0:
+        raise ValueError(f"column_height_mm must be finite and > 0; got {column_height_mm!r}")
+    return np.asarray(z_mm, dtype=np.float64) / height
+
+
+def layer_colors(z_rel: np.ndarray) -> np.ndarray:
+    """Assign raster colors for normalized relative depths in [0, 1]."""
+    z = np.asarray(z_rel, dtype=np.float64)
+    return np.where(
+        z < LAYER_THRESHOLDS[0],
+        LAYER_COLORS[0],
+        np.where(z < LAYER_THRESHOLDS[1], LAYER_COLORS[1], LAYER_COLORS[2]),
+    )
+
+
+def laminar_raster_layout(
+    z_mm: np.ndarray, column_height_mm: float = DEFAULT_COLUMN_HEIGHT_MM
+) -> tuple[np.ndarray, np.ndarray, list[tuple[int, str]]]:
+    """Sort neurons by depth, normalize to [0, 1], and compute layer label anchors."""
+    z_rel = normalize_relative_depth(z_mm, column_height_mm)
+    order = np.argsort(z_rel)
+    z_sorted = z_rel[order]
+    labels = [
+        (int(np.searchsorted(z_sorted, anchor)), name)
+        for anchor, name in LAYER_LABEL_ANCHORS
+    ]
+    return order, z_sorted, labels
 
 
 # ---------------- one column, K realizations ----------------
@@ -92,10 +135,14 @@ def simulate(seed: int):
         runtime=jtfne.RuntimeConfig(dtype="float32", jit=True, seed=seed),
     )
     s = model.simulate(sim)
+    height_mm = model.params.get("column_height_mm", DEFAULT_COLUMN_HEIGHT_MM)
+    if height_mm is None:
+        height_mm = DEFAULT_COLUMN_HEIGHT_MM
     return (
         np.asarray(s.sources, np.float64),
         np.asarray(s.spikes),
         np.asarray(model.params["positions"]),
+        height_mm,
     )
 
 
@@ -183,13 +230,13 @@ def main(argv=None) -> int:
     burn = int(BURN / DT)
     P, SPK = [], []
     for k in range(K_SEEDS):
-        Q, spk, pos = simulate(100 + k)
+        Q, spk, pos, col_h = simulate(100 + k)
         Qd = Q - Q[burn:].mean(axis=0, keepdims=True)
         p = sosfiltfilt(sos, np.asarray(column_dipole(Qd, pos)))[burn:]
         P.append(p / p.std())  # unit RMS; physical scale declared below
         SPK.append(spk)
         if k == 0:
-            SPK0, Z0 = spk, pos[:, 2]
+            SPK0, Z0, H0 = spk, pos[:, 2], col_h
         print("seed", 100 + k, "spikes", int(spk.sum()))
     P = np.asarray(P)  # [K, T]
     T = P.shape[1]
@@ -250,20 +297,20 @@ def main(argv=None) -> int:
         2, 1, figsize=(12.4, 5.7), sharex=True, gridspec_kw=dict(height_ratios=[2.2, 1], hspace=0.08)
     )
     t_full = np.arange(SPK0.shape[0]) * DT
-    order = np.argsort(Z0)
+    order, z_sorted, layer_labels = laminar_raster_layout(Z0, H0)
     ti, ni = np.nonzero(SPK0[:, order])
-    zl = Z0[order][ni]
+    zl = z_sorted[ni]
     ax[0].scatter(
         t_full[ti],
         ni,
         s=1.5,
         lw=0,
-        c=np.where(zl < 0.33, "#1f618d", np.where(zl < 0.67, "#117a65", "#922b21")),
+        c=layer_colors(zl),
     )
     ax[0].invert_yaxis()
     ax[0].set_ylabel("neuron (superficial → deep)")
-    for d, lab in [(0.165, "L2/3"), (0.5, "L4"), (0.835, "L5")]:
-        ax[0].text(1405, np.searchsorted(Z0[order], d), lab, fontsize=10, va="center")
+    for y_pos, lab in layer_labels:
+        ax[0].text(1405, y_pos, lab, fontsize=10, va="center")
     ax[1].plot(tt, P[0], color=GREEN, lw=0.9)
     ax[1].set_ylabel("dipole p(t)\n(unit RMS)")
     ax[1].set_xlabel("time (ms)")
