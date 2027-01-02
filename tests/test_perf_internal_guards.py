@@ -7,6 +7,7 @@ import importlib.util
 import json
 import os
 import subprocess
+import sys
 import types
 from pathlib import Path
 
@@ -270,6 +271,69 @@ def test_consolidate_hdp_subprocess_calls_set_timeout(monkeypatch, tmp_path: Pat
     assert len(check_output_kwargs) == 2
     for kw in check_output_kwargs:
         assert isinstance(kw.get("timeout"), (int, float)) and kw["timeout"] > 0
+
+
+def test_consolidate_hdp_main_fails_closed_on_missing_receipts(monkeypatch, tmp_path: Path):
+    mod = _load_script("consolidate_hdp_missing_receipts_test", "scripts/consolidate_hdp_controllability_etude.py")
+    missing_receipts = {k: tmp_path / f"{k}.json" for k in mod.FROZEN_RECEIPTS}
+    monkeypatch.setattr(mod, "DIAG", tmp_path)
+    monkeypatch.setattr(mod, "FROZEN_RECEIPTS", missing_receipts)
+    monkeypatch.setattr(sys, "argv", ["consolidate_hdp_controllability_etude.py"])
+
+    with pytest.raises(SystemExit) as exc:
+        mod.main()
+
+    msg = str(exc.value)
+    assert "missing local frozen receipts" in msg
+    assert "local-only" in msg
+    assert str(tmp_path) in msg
+
+
+def test_consolidate_hdp_main_fails_closed_on_missing_runner(monkeypatch, tmp_path: Path):
+    mod = _load_script("consolidate_hdp_missing_runner_test", "scripts/consolidate_hdp_controllability_etude.py")
+    diag = tmp_path / "diag"
+    diag.mkdir()
+    receipts = {}
+    for k in mod.FROZEN_RECEIPTS:
+        p = diag / f"{k}.json"
+        if k != "etude_diagnostic":
+            p.write_text("{}", encoding="utf-8")
+        receipts[k] = p
+    missing_runner = tmp_path / "hdp_mvc_etude.py"
+    run_called = False
+
+    def fail_if_called(*args, **kwargs):
+        nonlocal run_called
+        run_called = True
+        raise AssertionError("subprocess.run must not be called when runner is missing")
+
+    monkeypatch.setattr(mod, "DIAG", diag)
+    monkeypatch.setattr(mod, "FROZEN_RECEIPTS", receipts)
+    monkeypatch.setattr(mod, "RUNNERS", {**mod.RUNNERS, "etude_simulation": missing_runner})
+    monkeypatch.setattr(mod.subprocess, "run", fail_if_called)
+    monkeypatch.setattr(sys, "argv", ["consolidate_hdp_controllability_etude.py"])
+
+    with pytest.raises(SystemExit) as exc:
+        mod.main()
+
+    msg = str(exc.value)
+    assert not run_called
+    assert "hdp_mvc_etude.py" in msg
+    assert "local-only" in msg
+
+
+def test_consolidate_hdp_docs_match_contract():
+    mod = _load_script("consolidate_hdp_docs_test", "scripts/consolidate_hdp_controllability_etude.py")
+    doc = mod.__doc__ or ""
+    assert "--force-etude" in doc
+    assert "--force is" not in doc
+    assert "local-only" in doc
+
+    readme = mod.write_readme({"repository": {"branch": "dev", "sha": "0" * 40}})
+    assert "verifies their hashes" not in readme
+    assert "committed bundle remains authoritative" not in readme
+    assert "--force-etude" in readme
+    assert "fails closed" in readme
 
 
 # --- 5. scripts/mcc3_10s_scientific_checkpoint.py ----------------------------

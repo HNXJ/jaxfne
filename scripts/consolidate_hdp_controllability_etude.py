@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
-"""Consolidate HDP-MVC receipts into the canonical Etude artifact bundle.
+"""Consolidate local HDP-MVC receipts into the Etude artifact bundle.
 
-Read-only with respect to frozen protocol/controller. Re-runs the Etude
-simulation runner only when the diagnostic receipt is missing or --force is set.
+Read-only with respect to frozen protocol/controller. Requires local diagnostic
+receipts under ``artifacts/msvc_hdp_diagnostic/`` (local-only and gitignored).
+Re-runs ``scripts/hdp_mvc_etude.py`` only when ``hdp_mvc_etude.json`` or
+``hdp_mvc_etude.png`` is missing or ``--force-etude`` is set. Fails closed when
+required local receipts or a needed runner are absent; does not fall back to or
+verify a previously committed bundle.
+
+The 9 receipt paths and 4 runner paths below are uncommitted upstream
+provenance (never committed to this repository's git history).
 """
 
 from __future__ import annotations
@@ -27,6 +34,10 @@ DIAG = ROOT / "artifacts/msvc_hdp_diagnostic"
 ETUDE_DIR = ROOT / "artifacts/etudes/bundles/hdp_controllability_reachability"
 DOCS_MD = ROOT / "docs/etudes/hdp_controllability_reachability.md"
 
+# Both artifacts/msvc_hdp_diagnostic/ and scripts/hdp_mvc_*.py are local-only
+# and gitignored. None of the 9 receipt files or 4 runner scripts below exist in
+# repository git history (four earlier exploratory scripts were committed in
+# 6b7a6b32 and removed in 2f19ca64).
 FROZEN_RECEIPTS = {
     "protocol": DIAG / "hdp_mvc_protocol_v2.json",
     "controller_spec": DIAG / "hdp_mvc_frozen_controller_spec.json",
@@ -213,6 +224,8 @@ def compact_metrics(etude: dict[str, Any], spec: dict[str, Any], auth: dict[str,
 
 
 def build_manifest(etude: dict[str, Any]) -> dict[str, Any]:
+    # Record SHA-256 digests of files present locally (None if absent); does not
+    # verify against a previously committed manifest.
     receipt_hashes = {name: sha256_file(path) if path.exists() else None for name, path in FROZEN_RECEIPTS.items()}
     runner_hashes = {name: sha256_file(path) if path.exists() else None for name, path in RUNNERS.items()}
     return {
@@ -268,9 +281,9 @@ From repository root:
 python scripts/consolidate_hdp_controllability_etude.py
 ```
 
-This packages the committed `metrics.json`, `figure.png`, and `manifest.json`. If local diagnostic receipts exist under `artifacts/msvc_hdp_diagnostic/`, consolidation verifies their hashes and refreshes the figure from the etude simulation receipt; otherwise the committed bundle remains authoritative.
+This script reads local diagnostic receipts under `artifacts/msvc_hdp_diagnostic/` (local-only and gitignored), invokes `scripts/hdp_mvc_etude.py` only when `hdp_mvc_etude.json` or `hdp_mvc_etude.png` is missing or `--force-etude` is set, and writes `metrics.json`, `manifest.json`, `README.md`, and `figure.png`. It fails closed if required local receipts or a needed runner are missing; it does not fall back to or verify a previously committed bundle.
 
-Prior control-theoretic receipts are referenced by hash in `manifest.json` (local provenance, not committed).
+Prior control-theoretic receipts and runner scripts are referenced by hash in `manifest.json` (`null` when absent on disk; uncommitted local-only provenance).
 
 ## Claim status
 
@@ -289,7 +302,19 @@ def main() -> int:
 
     missing = [k for k, p in FROZEN_RECEIPTS.items() if k != "etude_diagnostic" and not p.exists()]
     if missing:
-        raise SystemExit(f"missing frozen receipts: {missing}")
+        raise SystemExit(
+            f"missing local frozen receipts under {DIAG}: {missing} "
+            "(artifacts/msvc_hdp_diagnostic/ is local-only and gitignored)"
+        )
+
+    etude_json = FROZEN_RECEIPTS["etude_diagnostic"]
+    etude_fig = DIAG / "hdp_mvc_etude.png"
+    runner = RUNNERS["etude_simulation"]
+    if (args.force_etude or not etude_json.exists() or not etude_fig.exists()) and not runner.exists():
+        raise SystemExit(
+            f"missing uncommitted upstream etude runner: {runner} "
+            "(scripts/hdp_mvc_*.py are local-only and gitignored)"
+        )
 
     etude_path = ensure_etude_receipt(force=args.force_etude)
     etude = load_json(etude_path)
